@@ -15,7 +15,7 @@ class P:
     def hairpins(self, s): P.ev = json.loads(s)
 
 
-vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "app", "src", "main", "assets", "models"), P())
+vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "models", "src", "main", "assets", "models"), P())
 img = cv2.imread(sys.argv[1])
 for e in P.ev:
     c = (0, 170, 0) if e["type"] == "cresc" else (0, 0, 230)

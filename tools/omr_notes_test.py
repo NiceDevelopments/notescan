@@ -15,7 +15,7 @@ class P:
     def hairpins(self, s): pass
 
 
-vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "app", "src", "main", "assets", "models"), P())
+vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "models", "src", "main", "assets", "models"), P())
 out = sys.argv[2] + ".png"
 # Druck-Rahmen aus der Texterkennung gibt es nur in der App (ML Kit); optional als JSON-Datei übergeben
 boxes = open(sys.argv[3]).read() if len(sys.argv) > 3 else "[]"

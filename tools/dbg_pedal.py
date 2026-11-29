@@ -17,4 +17,4 @@ class P:
     def update(self, *a): pass
     def overlay(self, s): pass
     def pedals(self, s): pass
-v.recognize(sys.argv[1], os.path.join(root, "app", "src", "main", "assets", "models"), P())
+v.recognize(sys.argv[1], os.path.join(root, "models", "src", "main", "assets", "models"), P())

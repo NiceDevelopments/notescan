@@ -32,6 +32,12 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         @Suppress("unused")
         fun hairpins(json: String) { hairpins = json }
 
+        /** Segno-/Coda-Zeichen (vomblatt_signs): [{"type","l","t","r","b","system"}] in Fotopixeln. */
+        var signs: String? = null
+
+        @Suppress("unused")
+        fun signs(json: String) { signs = json }
+
         @Suppress("unused")
         fun pedals(json: String) { pedals = json }
 
@@ -117,6 +123,9 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
                     }
                 }.onFailure { android.util.Log.w("VomBlatt", "Text", it) }
                 lap("Text")
+                // Segno/Coda als Grafik gefunden: wie gelesene Wörter weiterreichen (Zuordnung zum Takt, Druck-Rahmen,
+                // mehrere Seiten – alles wie bei Text)
+                lines = lines + signWords(sink.signs)
                 val printed = com.nicedevelopments.vomblatt.model.PhotoMarks.printBoxes(lines, systems)
                 val boxes = org.json.JSONArray(printed.map { org.json.JSONArray(it.toList()) })
                 val out = File(photo.parentFile, photo.name + ".notes.png")
@@ -165,6 +174,18 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
             OrtBridge.cancelled = { false }
         }
     }
+
+    /** Gefundene Sprungzeichen als Text „Segno“/„Coda“ (WordKind.of erkennt beide; gezeichnet wird das Zeichen). */
+    private fun signWords(json: String?): List<com.nicedevelopments.vomblatt.model.OcrText> = runCatching {
+        val a = org.json.JSONArray(json ?: return emptyList())
+        (0 until a.length()).mapNotNull { i ->
+            val o = a.getJSONObject(i)
+            val text = when (o.optString("type")) { "segno" -> "Segno"; "coda" -> "Coda"; else -> return@mapNotNull null }
+            com.nicedevelopments.vomblatt.model.OcrText(
+                text, o.getDouble("l").toFloat(), o.getDouble("t").toFloat(), o.getDouble("r").toFloat(), o.getDouble("b").toFloat(),
+            )
+        }.also { if (it.isNotEmpty()) android.util.Log.d("VomBlatt", "Sprungzeichen: ${it.map { w -> w.text }}") }
+    }.getOrElse { android.util.Log.w("VomBlatt", "Sprungzeichen", it); emptyList() }
 
     private fun explain(msg: String): String = when {
         "No noteheads or clefs" in msg -> context.getString(com.nicedevelopments.vomblatt.R.string.err_no_notes)

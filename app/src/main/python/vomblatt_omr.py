@@ -939,6 +939,33 @@ def _detect_hairpins(multi_staffs, to_input_image) -> list:
     return found
 
 
+def _detect_signs(multi_staffs, to_input_image) -> list:
+    """Segno- und Coda-Zeichen über den Zeilen (vomblatt_signs), in Fotokoordinaten."""
+    import cv2
+    import numpy as np
+
+    import vomblatt_signs
+
+    pred = _last_predictions.get("p")
+    if pred is None:
+        return []
+    gray = pred.preprocessed
+    if gray.ndim == 3:
+        gray = cv2.cvtColor(gray, cv2.COLOR_BGR2GRAY)
+    rows = sorted(multi_staffs, key=lambda ms: ms.staffs[0].min_y)
+    geo = []
+    prev_bottom = 0.0
+    for ms in rows:
+        st = min(ms.staffs, key=lambda s: s.min_y)  # oberstes System der Zeile
+        grid = st.grid
+        ls = float(np.median([np.median(np.diff(p.y[:5])) for p in grid])) or 10.0
+        xs = np.array([float(p.x) for p in grid])
+        top = np.array([float(p.y[0]) for p in grid])
+        geo.append((xs, top, ls, np.full_like(top, prev_bottom + 1.0 * ls)))
+        prev_bottom = float(max(s.max_y for s in ms.staffs))
+    return vomblatt_signs.detect(gray, geo, to_input_image, _debug())
+
+
 class _ProgressStream(io.TextIOBase):
     """Liest homrs Statusmeldungen mit und übersetzt sie in Fortschritt (Phase, erledigt, gesamt)."""
 
@@ -2373,6 +2400,17 @@ def _recognize(image_path: str, models_dir: str, progress=None, inherited_time=N
                     progress.hairpins(json.dumps(pins))
             except Exception as e:
                 print("Gabeln:", e, file=sys.stderr)
+            try:
+                import json
+
+                signs = _detect_signs(multi_staffs, to_input_image)
+                print(f"Sprungzeichen: {[g['type'] for g in signs]}", file=sys.stderr)
+                if hasattr(progress, "signs"):
+                    progress.signs(json.dumps(signs))
+            except Exception as e:
+                import traceback
+
+                print("Sprungzeichen:", e, traceback.format_exc() if _debug() else "", file=sys.stderr)
             _notes_state.update(image=image_path, staffs=multi_staffs, map=to_input_image)
         title = ""
         try:

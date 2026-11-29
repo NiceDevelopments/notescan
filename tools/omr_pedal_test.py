@@ -11,7 +11,7 @@ class P:
     def overlay(self, s): pass
     def pedals(self, s): P.ev = json.loads(s)
 
-vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "app", "src", "main", "assets", "models"), P())
+vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "models", "src", "main", "assets", "models"), P())
 img = cv2.imread(sys.argv[1])
 col = {"down": (0, 170, 0), "change": (0, 140, 255), "up": (0, 0, 230)}
 for e in P.ev:

@@ -3,10 +3,11 @@
 build/
 /app/build/
 local.properties
-keystore.properties
-*.jks
 .idea/
 *.iml
 tools/_download/
 tools/_homr/
+keystore.properties
+*.jks
+private/
 __pycache__/

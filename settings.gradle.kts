@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "NoteScan"
 include(":app")
+include(":models")

@@ -7,7 +7,7 @@ v._fix_accidentals = lambda *a: 0
 class P:
     def update(self, *a): pass
     def overlay(self, s): pass
-v.recognize(sys.argv[1], os.path.join(root, "app", "src", "main", "assets", "models"), P())
+v.recognize(sys.argv[1], os.path.join(root, "models", "src", "main", "assets", "models"), P())
 p = v._last_predictions["p"]
 img = cv2.cvtColor(p.preprocessed, cv2.COLOR_GRAY2BGR) if p.preprocessed.ndim == 2 else p.preprocessed.copy()
 img = (img * 0.5).astype(np.uint8) + 127

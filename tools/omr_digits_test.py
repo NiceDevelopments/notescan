@@ -17,7 +17,7 @@ class P:
 
 
 p = P()
-xml = vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "app", "src", "main", "assets", "models"), p)
+xml = vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "models", "src", "main", "assets", "models"), p)
 open(sys.argv[2] + ".musicxml", "w", encoding="utf-8").write(xml)
 open(sys.argv[2] + ".overlay.json", "w", encoding="utf-8").write(p.ov)
 out = sys.argv[2] + ".png"

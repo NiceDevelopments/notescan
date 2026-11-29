@@ -52,6 +52,8 @@ object G {
     const val STACCATISSIMO_BELOW = "\uE4A9"
     const val MARCATO_ABOVE = "\uE4AC"
     const val MARCATO_BELOW = "\uE4AD"
+    const val SEGNO = "\uE047"
+    const val CODA = "\uE048"
     const val FERMATA_ABOVE = "\uE4C0"
     const val FERMATA_BELOW = "\uE4C1"
     const val BREATH = "\uE4CE"
@@ -1157,6 +1159,12 @@ class Engraver(
                         continue
                     }
                     var x = xAt(slotMap, w.measure, w.tick) ?: continue
+                    // Segno und Coda als Zeichen (Bravura), nicht als Wort
+                    if (w.kind == com.nicedevelopments.vomblatt.model.WordKind.SEGNO || w.kind == com.nicedevelopments.vomblatt.model.WordKind.CODA) {
+                        val g = if (w.kind == com.nicedevelopments.vomblatt.model.WordKind.SEGNO) G.SEGNO else G.CODA
+                        ops.add(Op.Glyph(g, x - sp * 0.2f, base, 1.0f))
+                        continue
+                    }
                     val tw = measureText(w.text, wordSize, style)
                     // Fine, D.C. usw. stehen am Taktende rechtsbündig
                     if (w.kind in setOf(com.nicedevelopments.vomblatt.model.WordKind.FINE, com.nicedevelopments.vomblatt.model.WordKind.DC,

@@ -1,4 +1,11 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
+// Signatur aus keystore.properties (nicht eingecheckt; Upload-Schlüssel der Harmonica-App).
+// Fehlt die Datei, bleibt der Release-Build unsigniert statt fehlzuschlagen.
+val keystoreProperties = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
 
 plugins {
     alias(libs.plugins.android.application)
@@ -14,18 +21,35 @@ android {
         applicationId = "com.nicedevelopments.vomblatt"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 3
+        versionName = "0.1.2"
 
         // Python (Chaquopy) und ONNX Runtime gibt es nativ nur für diese Architekturen:
         // arm64 für echte Handys, x86_64 für den Emulator.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
+    signingConfigs {
+        create("release") {
+            keystoreProperties.getProperty("storeFile")?.let { store ->
+                storeFile = file(store)
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
+    // Modelle: im Bundle als Asset-Pack „models“ (siehe models/build.gradle.kts), in Debug-APKs direkt
+    assetPacks += listOf(":models")
+    sourceSets.getByName("debug").assets.srcDir("../models/src/main/assets")
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (keystoreProperties.getProperty("storeFile") != null) signingConfig = signingConfigs.getByName("release")
         }
         debug {
             applicationIdSuffix = ".debug"
@@ -63,7 +87,6 @@ android {
 chaquopy {
     defaultConfig {
         version = "3.10"
-        // Python 3.10 für den Build: Pfad aus der Umgebungsvariable CHAQUOPY_PYTHON, sonst „python3.10“ im PATH
         buildPython(System.getenv("CHAQUOPY_PYTHON") ?: "python3.10")
         pip {
             install("numpy==1.26.2")

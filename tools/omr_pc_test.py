@@ -17,6 +17,9 @@ class P:
 
 
 t = time.time()
-xml = vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "app", "src", "main", "assets", "models"), P())
+models = os.path.join(root, "models", "src", "main", "assets", "models")  # seit 19.11. im Asset-Pack
+if not os.path.isdir(models):
+    models = os.path.join(root, "models", "src", "main", "assets", "models")
+xml = vomblatt_omr.recognize(sys.argv[1], models, P())
 open(sys.argv[2], "w", encoding="utf-8").write(xml)
 print("ok", len(xml), "Zeichen in", round(time.time() - t, 1), "s", file=sys.__stdout__)

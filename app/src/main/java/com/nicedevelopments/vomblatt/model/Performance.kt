@@ -103,28 +103,42 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 else -> null
             }
             val fine = score.words.firstOrNull { it.kind == WordKind.FINE }?.measure
-            val toCoda = score.words.firstOrNull { it.kind == WordKind.TO_CODA }?.measure
-            val coda = score.words.lastOrNull { it.kind == WordKind.CODA && (toCoda == null || it.measure > toCoda) }?.measure
+            // Absprung zur Coda: „To Coda“ als Wort, sonst das erste von zwei Coda-Zeichen (das zweite steht über der
+            // Coda selbst). Ein Zeichen genau am Taktanfang gehört zum Taktstrich davor.
+            val codaMarks = score.words.filter { it.kind == WordKind.CODA }.sortedWith(compareBy({ it.measure }, { it.tick }))
+            fun endOf(w: WordMark) = if (w.tick == 0 && w.measure > 0) w.measure - 1 else w.measure
+            // „To Coda“ als Text ragt oft über den Taktstrich und landet am Anfang des Folgetakts – das Zeichen selbst
+            // sitzt genauer über dem letzten Schlag und gilt, wenn beide nicht weiter als einen Takt auseinander liegen
+            val toCodaWord = score.words.firstOrNull { it.kind == WordKind.TO_CODA }?.measure
+            val toCodaSign = codaMarks.takeIf { cm -> cm.map { it.measure }.distinct().size >= 2 }?.first()?.let(::endOf)
+            val toCoda = when {
+                toCodaSign != null && (toCodaWord == null || kotlin.math.abs(toCodaSign - toCodaWord) <= 1) -> toCodaSign
+                else -> toCodaWord
+            }
+            val coda = codaMarks.lastOrNull { toCoda == null || it.measure > toCoda }?.measure
 
             val out = mutableListOf<Int>()
             var i = 0
             var sectionStart = 0
             val repeated = mutableSetOf<Int>()
+            val repeatedStarts = mutableSetOf<Int>() // Anfänge schon wiederholter Abschnitte
             val useVolta = score.measures.any { it.repeatEnd }
             var pass = 1
             var passUntil = -1
             var jumped = false
+            // Klammergruppe, deren Wiederholung vor dem Sprung schon gespielt wurde
+            fun oldVolta(i: Int) = repeated.any { r -> score.measures[r].volta != 0 && kotlin.math.abs(r - i) < 8 }
             while (i < n) {
                 val m = score.measures[i]
-                if (!jumped && m.volta == 0 && i > passUntil) pass = 1
-                if (jumped && m.volta != 0) {
-                    // nach D.C./D.S.: nur der letzte Schluss einer Klammergruppe
+                if (m.volta == 0 && i > passUntil) pass = 1
+                if (jumped && m.volta != 0 && oldVolta(i)) {
+                    // nach D.C./D.S.: nur der letzte Schluss einer schon gespielten Klammergruppe
                     if ((i + 1 until minOf(n, i + 8)).any { score.measures[it].volta > m.volta }) { i++; continue }
                 } else if (useVolta && m.volta != 0 && m.volta != pass) {
                     if (m.repeatEnd && i in repeated) sectionStart = i + 1
                     i++; continue
                 }
-                if (m.repeatStart && !jumped) sectionStart = i
+                if (m.repeatStart && (!jumped || i !in repeatedStarts)) sectionStart = i
                 out.add(i)
                 if (out.size > 4000) break
                 if (jumped) {
@@ -133,10 +147,19 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                     if (toCoda != null && coda != null && i == toCoda && jumpKind in setOf(WordKind.DC_AL_CODA, WordKind.DS_AL_CODA)) {
                         i = coda; continue
                     }
+                    // Schon gespielte Wiederholungen nicht noch einmal – neue (z. B. in der Coda, die erst nach dem
+                    // Sprung erreicht wird) schon, sonst wären ihre Zeichen sinnlos (Summer Reggae T. 10–11)
+                    if (m.repeatEnd && i !in repeated) {
+                        repeated.add(i); repeatedStarts.add(sectionStart)
+                        pass += 1; passUntil = i
+                        i = sectionStart
+                        continue
+                    }
+                    if (m.repeatEnd) sectionStart = i + 1
                     i++; continue
                 }
                 if (m.repeatEnd && i !in repeated) {
-                    repeated.add(i)
+                    repeated.add(i); repeatedStarts.add(sectionStart)
                     pass += 1; passUntil = i
                     i = sectionStart
                     continue

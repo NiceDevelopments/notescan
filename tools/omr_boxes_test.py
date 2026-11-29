@@ -15,5 +15,5 @@ class P:
     def hairpins(self, s): pass
 
 
-xml = vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "app", "src", "main", "assets", "models"), P())
+xml = vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "models", "src", "main", "assets", "models"), P())
 print("Takte:", len(re.findall(r"<measure ", xml)), file=sys.__stdout__)

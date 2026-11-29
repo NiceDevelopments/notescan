@@ -122,8 +122,15 @@ object PhotoMarks {
             val a = nearest(si, t.l + s.ls * 0.4f) ?: return
             val staff = if (zone == 2) 1 else 0
             // „Fine“, „D.C.“ stehen am Taktende: der Takt, in dem der Text endet
-            val anchor = if (kind in setOf(WordKind.FINE, WordKind.DC, WordKind.DC_AL_CODA, WordKind.DS, WordKind.DS_AL_CODA, WordKind.TO_CODA))
-                bySystem[si]?.filter { it.x < t.r }?.maxByOrNull { it.x } ?: a else a
+            val anchor = when (kind) {
+                WordKind.FINE, WordKind.DC, WordKind.DC_AL_CODA, WordKind.DS, WordKind.DS_AL_CODA, WordKind.TO_CODA ->
+                    // letzte Note links von der Textmitte: „To Coda“ steht mittig über dem letzten Schlag und ragt oft
+                    // über den Taktstrich (Prüfblatt Sprungzeichen, Mate 9)
+                    bySystem[si]?.filter { it.x < t.cx }?.maxByOrNull { it.x } ?: a
+                // Segno markiert den Anfang: die Note unter bzw. gleich rechts vom Zeichen (steht oft über dem Taktstrich)
+                WordKind.SEGNO -> bySystem[si]?.filter { it.x >= t.cx - s.ls * 1.0f }?.minByOrNull { it.x } ?: a
+                else -> a
+            }
             words.add(WordMark(anchor.measure, anchor.tick, staff, t.text.trim(), kind))
         }
 

@@ -19,7 +19,7 @@ class P:
         P.data = json.loads(s)
 
 
-vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "app", "src", "main", "assets", "models"), P())
+vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "models", "src", "main", "assets", "models"), P())
 img = cv2.imread(sys.argv[1])
 for st in P.data["staffs"]:
     for line in st["lines"]:

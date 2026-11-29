@@ -53,6 +53,51 @@ class Stufe2Test {
         assertEquals(listOf(0, 1, 2, 0, 1, 3), Performance.order(sc))
     }
 
+    /** Summer Reggae (Pixel 29.11.): 1./2. Schluss, Wiederholung, D.C., danach Coda mit eigener Wiederholung. */
+    @Test fun dc_ueberspringt_gespielte_wiederholungen_aber_nicht_die_der_coda() {
+        val base = s.measures[0]
+        val ms = (0 until 12).map { i ->
+            base.copy(
+                repeatStart = i == 5 || i == 9,
+                repeatEnd = i == 3 || i == 8 || i == 10,
+                volta = when (i) { 3 -> 1; 4 -> 2; else -> 0 },
+            )
+        }
+        val sc = s.copy(measures = ms, words = listOf(WordMark(8, 72, 1, "D.C.", WordKind.DC), WordMark(9, 0, 0, "Coda", WordKind.CODA)))
+        val first = listOf(0, 1, 2, 3, 0, 1, 2, 4, 5, 6, 7, 8, 5, 6, 7, 8)
+        val afterDc = listOf(0, 1, 2, 4, 5, 6, 7, 8) // nur der 2. Schluss, T. 6–9 einmal
+        val coda = listOf(9, 10, 9, 10, 11)          // Wiederholung der Coda gilt
+        assertEquals(first + afterDc + coda, Performance.order(sc))
+    }
+
+    /** Sprungzeichen als Grafik (vomblatt_signs): zwei Coda-Zeichen ohne „To Coda“, Segno als Sprungziel. */
+    @Test fun coda_zeichen_ohne_wort_und_segno() {
+        val ms = s.measures.take(12).map { it.copy(repeatStart = false, repeatEnd = false, volta = 0) }
+        val dc = s.copy(measures = ms, words = listOf(
+            WordMark(3, 72, 0, "Coda", WordKind.CODA), WordMark(7, 72, 0, "D.C. al Coda", WordKind.DC_AL_CODA),
+            WordMark(8, 0, 0, "Coda", WordKind.CODA),
+        ))
+        assertEquals((0..7).toList() + (0..3).toList() + (8..11).toList(), Performance.order(dc))
+        // Absprung-Zeichen genau über dem Taktstrich (am Anfang von T. 5) gilt für das Ende von T. 4
+        val dc2 = dc.copy(words = dc.words.map { if (it.measure == 3) it.copy(measure = 4, tick = 0) else it })
+        assertEquals((0..7).toList() + (0..3).toList() + (8..11).toList(), Performance.order(dc2))
+        val ds = s.copy(measures = ms, words = listOf(
+            WordMark(2, 0, 0, "Segno", WordKind.SEGNO), WordMark(5, 72, 0, "To Coda", WordKind.TO_CODA),
+            WordMark(5, 72, 0, "Coda", WordKind.CODA), WordMark(7, 72, 0, "D.S. al Coda", WordKind.DS_AL_CODA),
+            WordMark(8, 0, 0, "Coda", WordKind.CODA),
+        ))
+        assertEquals((0..7).toList() + (2..5).toList() + (8..11).toList(), Performance.order(ds))
+        // so kam es auf dem Mate 9 an: „To Coda“ am Anfang von T. 7 (Text ragt über den Taktstrich), Zeichen in T. 6
+        val ds2 = ds.copy(words = ds.words.map { if (it.kind == WordKind.TO_CODA) it.copy(measure = 6, tick = 0) else it })
+        assertEquals((0..7).toList() + (2..5).toList() + (8..11).toList(), Performance.order(ds2))
+    }
+
+    /** Echtes Erkennungsergebnis (Mate 9, 29.11.) des Prüfblatts tools/make_sign_test.py „ds“ als Foto. */
+    @Test fun ds_al_coda_vom_foto() {
+        val sc = ScoreJson.read(File("src/test/resources/signs/ds_mate9.json").readText())
+        assertEquals((0..7).toList() + (2..5).toList() + (8..11).toList(), Performance.order(sc))
+    }
+
     @Test fun gabeln_und_rit_wirken() {
         val p = Performance.build(s)
         // Gabel cresc. Takt 1–2: Takt 2 lauter als Takt 1 (gleiche Schlagposition, rechte Hand)
