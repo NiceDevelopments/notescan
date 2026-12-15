@@ -5,6 +5,10 @@
     <string name="more_actions">Fler åtgärder</string>
     <string name="settings">Inställningar</string>
     <string name="licenses">Licenser</string>
+    <string name="rate_app">Betygsätt appen</string>
+    <string name="more_apps">Mer från Nice Developments</string>
+    <string name="app_harmonica_desc">Skalor, ackord och kanaler för munspel.</string>
+    <string name="app_harmonichords_desc">Hittar ackorden i en ljudfil.</string>
     <string name="library_empty_count">Inga stycken än</string>
     <plurals name="pieces">
         <item quantity="one">%d stycke</item>

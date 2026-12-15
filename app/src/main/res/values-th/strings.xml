@@ -5,6 +5,10 @@
     <string name="more_actions">การทำงานเพิ่มเติม</string>
     <string name="settings">การตั้งค่า</string>
     <string name="licenses">สัญญาอนุญาต</string>
+    <string name="rate_app">ให้คะแนนแอป</string>
+    <string name="more_apps">แอปอื่นจาก Nice Developments</string>
+    <string name="app_harmonica_desc">สเกล คอร์ด และช่องเป่าสำหรับฮาร์โมนิกา</string>
+    <string name="app_harmonichords_desc">ตรวจจับคอร์ดในไฟล์เสียง</string>
     <string name="library_empty_count">ยังไม่มีเพลง</string>
     <plurals name="pieces">
         <item quantity="other">%d เพลง</item>

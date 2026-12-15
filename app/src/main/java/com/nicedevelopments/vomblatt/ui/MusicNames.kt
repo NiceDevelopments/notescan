@@ -16,9 +16,13 @@ object MusicNames {
     /** Dur-Tonarten von 7 ♭ bis 7 ♯ als (Stammton 0–6, Vorzeichen). */
     private val KEYS = arrayOf(0 to -1, 4 to -1, 1 to -1, 5 to -1, 2 to -1, 6 to -1, 3 to 0, 0 to 0, 4 to 0, 1 to 0, 5 to 0, 2 to 0, 6 to 0, 3 to 1, 0 to 1)
 
-    /** Gespeicherte Tonart der Bibliothek (deutsch, z. B. „Fis-Dur“) → Zahl der Vorzeichen. */
+    /** Gespeicherte Tonart der Bibliothek (deutsch, z. B. „Fis-Dur“, „fis-Moll“) → (Zahl der Vorzeichen, Moll). */
     private val STORED = arrayOf("Ces", "Ges", "Des", "As", "Es", "B", "F", "C", "G", "D", "A", "E", "H", "Fis", "Cis")
-    fun fifthsOfStored(key: String): Int? = STORED.indexOf(key.removeSuffix("-Dur")).takeIf { it >= 0 }?.minus(7)
+    private val STORED_MINOR = arrayOf("as", "es", "b", "f", "c", "g", "d", "a", "e", "h", "fis", "cis", "gis", "dis", "ais")
+    fun keyOfStored(key: String): Pair<Int, Boolean>? = when {
+        key.endsWith("-Moll") -> STORED_MINOR.indexOf(key.removeSuffix("-Moll")).takeIf { it >= 0 }?.let { (it - 7) to true }
+        else -> STORED.indexOf(key.removeSuffix("-Dur")).takeIf { it >= 0 }?.let { (it - 7) to false }
+    }
 
     private val GERMANIC = setOf("de", "pl", "cs", "da", "nb", "no", "fi", "sv")
     private val SOLFEGE = mapOf(
@@ -57,7 +61,8 @@ object MusicNames {
         else -> LETTERS[p.step] + accSymbol(p.alter) + p.octave
     }
 
-    fun key(fifths: Int, lang: String): String {
+    fun key(fifths: Int, lang: String, minor: Boolean = false): String {
+        if (minor) return minorKey(fifths, lang)
         val (step, alter) = KEYS.getOrNull(fifths + 7) ?: return "?"
         return when (lang) {
             "de" -> germanic(step, alter, lang) + "-Dur"
@@ -80,13 +85,40 @@ object MusicNames {
             else -> LETTERS[step] + accSymbol(alter) + " major"
         }
     }
+
+    /** Moll-Tonart mit [fifths] Vorzeichen (a-Moll bei 0), in der Schreibweise des Landes. */
+    fun minorKey(fifths: Int, lang: String): String {
+        if (fifths !in -7..7) return "?"
+        val (step, alter) = com.nicedevelopments.vomblatt.model.KeyMode.minorTonic(fifths)
+        return when (lang) {
+            "de" -> germanic(step, alter, lang).lowercase() + "-Moll"
+            "pl", "nb", "no", "sv" -> germanic(step, alter, lang).lowercase() + "-moll"
+            "da" -> germanic(step, alter, lang).lowercase() + "-mol"
+            "cs" -> germanic(step, alter, lang).lowercase() + " moll"
+            "fi" -> germanic(step, alter, lang).lowercase() + "-molli"
+            "nl" -> dutch(step, alter) + " klein"
+            "fr" -> SOLFEGE.getValue(lang)[step].lowercase() + accSymbol(alter) + " mineur"
+            "es" -> SOLFEGE.getValue(lang)[step] + accSymbol(alter) + " menor"
+            "it" -> SOLFEGE.getValue(lang)[step] + accSymbol(alter) + " minore"
+            "pt" -> SOLFEGE.getValue(lang)[step] + accSymbol(alter) + " menor"
+            "ru" -> SOLFEGE.getValue(lang)[step] + (when (alter) { -1 -> "-бемоль"; 1 -> "-диез"; else -> "" }) + " минор"
+            "ar" -> SOLFEGE.getValue(lang)[step] + accSymbol(alter) + " الصغير"
+            "ja" -> (when (alter) { -1 -> "変"; 1 -> "嬰"; else -> "" }) + "ハニホヘトイロ"[step] + "短調"
+            "ko" -> (when (alter) { -1 -> "내림"; 1 -> "올림"; else -> "" }) + "다라마바사가나"[step] + "단조"
+            "zh" -> (when (alter) { -1 -> "降"; 1 -> "升"; else -> "" }) + LETTERS[step].lowercase() + "小调"
+            "hi" -> LETTERS[step] + accSymbol(alter) + " माइनर"
+            "th" -> LETTERS[step] + accSymbol(alter) + " ไมเนอร์"
+            "id", "in" -> LETTERS[step] + accSymbol(alter) + " minor"
+            else -> LETTERS[step] + accSymbol(alter) + " minor"
+        }
+    }
 }
 
 @Composable
 private fun lang(): String = LocalConfiguration.current.locales[0].language
 
 @Composable
-fun keyLabel(fifths: Int?): String = if (fifths == null) "?" else MusicNames.key(fifths, lang())
+fun keyLabel(fifths: Int?, minor: Boolean = false): String = if (fifths == null) "?" else MusicNames.key(fifths, lang(), minor)
 
 @Composable
 fun pitchLabel(p: Pitch): String = MusicNames.pitch(p, lang())

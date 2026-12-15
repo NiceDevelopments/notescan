@@ -71,7 +71,19 @@ class LanguagesTest {
         assertEquals("Es", MusicNames.pitch(Pitch(2, 4, -1), "de").dropLast(1))
         assertEquals("E♭4", MusicNames.pitch(Pitch(2, 4, -1), "en"))
         assertEquals("Do3", MusicNames.pitch(Pitch(0, 4, 0), "fr"))
-        assertEquals(-2, MusicNames.fifthsOfStored("B-Dur"))
-        assertEquals(6, MusicNames.fifthsOfStored("Fis-Dur"))
+        assertEquals(-2 to false, MusicNames.keyOfStored("B-Dur"))
+        assertEquals(6 to false, MusicNames.keyOfStored("Fis-Dur"))
+        assertEquals(0 to true, MusicNames.keyOfStored("a-Moll"))
+        assertEquals(-5 to true, MusicNames.keyOfStored("b-Moll"))
+        // Moll in den Landesschreibweisen
+        assertEquals("a-Moll", MusicNames.minorKey(0, "de"))
+        assertEquals("fis-Moll", MusicNames.minorKey(3, "de"))
+        assertEquals("A minor", MusicNames.minorKey(0, "en"))
+        assertEquals("la mineur", MusicNames.minorKey(0, "fr"))
+        assertEquals("イ短調", MusicNames.minorKey(0, "ja"))
+        assertEquals("가단조", MusicNames.minorKey(0, "ko"))
+        assertEquals("a小调", MusicNames.minorKey(0, "zh"))
+        assertEquals("ля минор", MusicNames.minorKey(0, "ru"))
+        assertEquals("C♯ minor", MusicNames.minorKey(4, "en"))
     }
 }

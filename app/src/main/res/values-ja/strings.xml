@@ -5,6 +5,10 @@
     <string name="more_actions">その他の操作</string>
     <string name="settings">設定</string>
     <string name="licenses">ライセンス</string>
+    <string name="rate_app">アプリを評価</string>
+    <string name="more_apps">Nice Developments のその他のアプリ</string>
+    <string name="app_harmonica_desc">ハーモニカの音階、コード、穴の配置。</string>
+    <string name="app_harmonichords_desc">音声ファイルのコードを判定します。</string>
     <string name="library_empty_count">まだ曲がありません</string>
     <plurals name="pieces">
         <item quantity="other">%d曲</item>

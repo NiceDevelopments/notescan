@@ -5,6 +5,10 @@
     <string name="more_actions">Lisää toimintoja</string>
     <string name="settings">Asetukset</string>
     <string name="licenses">Lisenssit</string>
+    <string name="rate_app">Arvioi sovellus</string>
+    <string name="more_apps">Lisää Nice Developmentsilta</string>
+    <string name="app_harmonica_desc">Asteikot, soinnut ja kanavat huuliharpulle.</string>
+    <string name="app_harmonichords_desc">Tunnistaa äänitiedoston soinnut.</string>
     <string name="library_empty_count">Ei vielä kappaleita</string>
     <plurals name="pieces">
         <item quantity="one">%d kappale</item>

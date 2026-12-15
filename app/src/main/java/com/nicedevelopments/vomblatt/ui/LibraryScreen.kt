@@ -29,6 +29,8 @@ import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Settings
@@ -78,6 +80,9 @@ fun LibraryScreen(
     val ink = LocalInk.current
     var menu by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
+    var moreApps by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (moreApps) MoreAppsDialog { moreApps = false }
     Box(Modifier.fillMaxSize().background(ink.bg)) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -129,6 +134,16 @@ fun LibraryScreen(
                                 text = { Text(stringResource(R.string.licenses), style = Type.body) },
                                 leadingIcon = { Icon(Icons.Outlined.Info, null) },
                                 onClick = { menu = false; onLicenses() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.rate_app), style = Type.body) },
+                                leadingIcon = { Icon(Icons.Outlined.StarOutline, null) },
+                                onClick = { menu = false; PlayReview.openStore(context, PlayReview.PACKAGE, reviews = true) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.more_apps), style = Type.body) },
+                                leadingIcon = { Icon(Icons.Outlined.Apps, null) },
+                                onClick = { menu = false; moreApps = true },
                             )
                         }
                     }
@@ -200,7 +215,7 @@ private fun PieceRow(p: PieceInfo, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(p.title, style = Type.item, color = ink.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
-            Text((MusicNames.fifthsOfStored(p.key)?.let { keyLabel(it) } ?: p.key) + " · ${p.time} · " + pluralStringResource(R.plurals.measures, p.measures, p.measures), style = Type.label, color = ink.ink2)
+            Text((MusicNames.keyOfStored(p.key)?.let { (f, minor) -> keyLabel(f, minor) } ?: p.key) + " · ${p.time} · " + pluralStringResource(R.plurals.measures, p.measures, p.measures), style = Type.label, color = ink.ink2)
         }
     }
 }
@@ -225,6 +240,36 @@ private fun SettingsDialog(onClose: () -> Unit) {
                     else stringResource(R.string.settings_2_or_3_desc),
                     style = Type.body, color = ink.ink2,
                 )
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.done)) } },
+    )
+}
+
+/** „Mehr von Nice Developments“: je App Name, eine sachliche Zeile, Tippen öffnet die Play-Seite (keine Bilder, keine Werbung). */
+@Composable
+private fun MoreAppsDialog(onClose: () -> Unit) {
+    val ink = LocalInk.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val apps = listOf(
+        Triple("Harmonica Cheatsheet", stringResource(R.string.app_harmonica_desc), "com.nicedevelopments.cheatsheet"),
+        Triple("HarmoniChords", stringResource(R.string.app_harmonichords_desc), "com.nicedevelopments.harmonichords"),
+    )
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.more_apps), style = Type.item) },
+        text = {
+            Column {
+                for ((name, desc, pkg) in apps) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .clickable { PlayReview.openStore(context, pkg) }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                    ) {
+                        Text(name, style = Type.item, color = ink.ink)
+                        Text(desc, style = Type.body, color = ink.ink2)
+                    }
+                }
             }
         },
         confirmButton = { TextButton(onClose) { Text(stringResource(R.string.done)) } },

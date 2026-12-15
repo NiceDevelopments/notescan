@@ -1,0 +1,2 @@
+Minor keys are recognized: “Für Elise” now shows A minor instead of C major.
+New in the menu: rate the app and more apps from Nice Developments.

@@ -5,6 +5,10 @@
     <string name="more_actions">Další akce</string>
     <string name="settings">Nastavení</string>
     <string name="licenses">Licence</string>
+    <string name="rate_app">Ohodnotit aplikaci</string>
+    <string name="more_apps">Další od Nice Developments</string>
+    <string name="app_harmonica_desc">Stupnice, akordy a kanálky pro foukací harmoniku.</string>
+    <string name="app_harmonichords_desc">Rozpozná akordy ve zvukovém souboru.</string>
     <string name="library_empty_count">Zatím žádné skladby</string>
     <plurals name="pieces">
         <item quantity="one">%d skladba</item>

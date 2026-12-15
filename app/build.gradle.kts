@@ -21,8 +21,8 @@ android {
         applicationId = "com.nicedevelopments.vomblatt"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
 
         // Python (Chaquopy) und ONNX Runtime gibt es nativ nur für diese Architekturen:
         // arm64 für echte Handys, x86_64 für den Emulator.
@@ -111,6 +111,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     // Einmalkauf „NoteScan Pro“ – siehe pro/Pro.kt
     implementation(libs.play.billing)
+    // Googles Bewertungskarte – siehe ui/PlayReview.kt
+    implementation(libs.play.review)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

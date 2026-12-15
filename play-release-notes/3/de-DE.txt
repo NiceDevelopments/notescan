@@ -1,0 +1,2 @@
+Segno- und Coda-Zeichen werden jetzt auch im Foto erkannt: D.S. springt zum Segno, „al Coda“ zur Coda – auch wenn nur die Zeichen ohne Wort dastehen.
+Wiederholungen in der Coda werden nach D.C./D.S. gespielt.

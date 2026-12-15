@@ -1,0 +1,2 @@
+Segno and coda signs are now recognized in photos: D.S. jumps to the segno, "al Coda" to the coda – even when only the signs are printed, without words.
+Repeats inside the coda are now played after D.C./D.S.

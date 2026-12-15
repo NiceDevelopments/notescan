@@ -63,7 +63,16 @@ class Library(context: Context) {
         }.getOrNull()
     }
 
-    fun loadScore(info: PieceInfo): Score = checkOrnamentsLater(info, readTextLater(info, loadStored(info)))
+    fun loadScore(info: PieceInfo): Score = checkOrnamentsLater(info, readTextLater(info, loadStored(info))).also { keyLater(info, it) }
+
+    /** Ältere Stücke: Tonart in meta.json nachziehen (seit 29.11. auch Moll – „a-Moll“ statt „C-Dur“). */
+    private fun keyLater(info: PieceInfo, score: Score) {
+        if (info.key == score.keyName) return
+        runCatching {
+            val f = File(info.dir, "meta.json")
+            f.writeText(JSONObject(f.readText()).put("key", score.keyName).toString())
+        }.onFailure { android.util.Log.w("VomBlatt", "Tonart nachziehen", it) }
+    }
 
     /** Stücke aus älteren Fassungen: einmalig Zeichen aus Bleistift verwerfen ([dropPencilOrnaments]). */
     private fun checkOrnamentsLater(info: PieceInfo, score: Score): Score {

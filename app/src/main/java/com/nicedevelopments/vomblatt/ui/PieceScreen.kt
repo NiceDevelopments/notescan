@@ -289,7 +289,7 @@ fun PieceScreen(
             IconAction(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), { engine.pause(); onBack() })
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Text(s.title, style = Type.item, color = ink.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(keyLabel(s.measures.firstOrNull()?.fifths ?: 0) + " · " + pluralStringResource(R.plurals.measures, s.measures.size, s.measures.size), style = Type.small, color = ink.ink2)
+                Text(keyLabel(s.measures.firstOrNull()?.fifths ?: 0, s.minor) + " · " + pluralStringResource(R.plurals.measures, s.measures.size, s.measures.size), style = Type.small, color = ink.ink2)
             }
             if (info.hasPhoto) Segmented(listOf(stringResource(R.string.view_score), stringResource(R.string.view_photo)), view, { view = it })
             Box {

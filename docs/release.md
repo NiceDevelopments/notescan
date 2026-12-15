@@ -110,3 +110,21 @@ macht Gideon selbst im Browser (Google-Konto des Entwicklers, dasselbe wie für 
 
 Geschlossener Test seit 20.11.2026 00:00 aktiv (0.1). Teilnahme-Links: Web `https://play.google.com/apps/testing/com.nicedevelopments.vomblatt`,
 Android `https://play.google.com/store/apps/details?id=com.nicedevelopments.vomblatt` (nur für Mitglieder der Testergruppe).
+- **29.11.2026: versionCode 3 (0.1.2)** im geschlossenen Test „Alpha“ zur Prüfung (Segno/Coda im Foto, Coda-Wiederholungen
+  nach D.C.). Bundle von Gideon per Hand hochgeladen – das Upload-Werkzeug `D:\Claude\Play-Upload` kennt NoteScan
+  (`apps.json`), das Dienstkonto hat aber noch keine Rechte für die App. Release-Hinweise: `play-release-notes/3/`.
+- **09.12.2026: Produktionszugriff beantragt** (Gideon: „mach das alles für mich“, ausgefüllt von Claude, Prüfung meist
+  bis 7 Tage, Ergebnis per Mail). Antworten:
+  - Tester: zwei Google-Gruppen (testers-community, nicedevelopments); Anwerben „weder schwierig noch einfach“.
+  - Interaktion: laut Play-Statistik regelmäßig geöffnet (Aktive Nutzer Tag/Monat ~89 %), Details nicht einsehbar;
+    echter Ablauf (eigene Noten über Wochen üben) von Gideon täglich selbst durchgespielt.
+  - Feedback: schriftlich kaum von Testern; vor allem eigenes Üben und Prüfrunden (Sprünge D.C./Coda, Korrigieren,
+    Moll-Tonart).
+  - Zielgruppe: Klavierschüler, Wiedereinsteiger, Hobbypianisten, auch Lehrkräfte/Eltern. Installationen 1. Jahr: 0–10 000.
+  - Änderungen: 0.1.2 Segno/Coda + Coda-Wiederholungen; fürs nächste Update Moll-Erkennung; Store-Bilder korrigiert.
+  - Bereitschaft: Kernabläufe stabil, alle automatischen Tests und Prüfblätter bestehen, Geräte Pixel 7a und Mate 9.
+- **10.12.2026: Produktionszugriff erteilt; 0.1.2 (versionCode 3) aus dem geschlossenen Test in die Produktion
+  hochgestuft**, vollständiger Roll-out (für alle), 177 Länder + „Rest der Welt“, ohne Versionshinweise (erster
+  Produktions-Release). Zur Prüfung an Google gesendet (meist bis 7 Tage). Kein 16-KB-Fehler bei Ziel-SDK 36, nur die
+  Warnung „keine Debug-Symbole für nativen Code“. Play-Console-Konto im eingebauten Browser: `/u/1/` (gideon.hoja@).
+  Nächstes Update (Moll-Erkennung) = versionCode 4.

@@ -1,6 +1,7 @@
 # Notationselemente – was die App können soll
 
-Stand 17.11.2026. Ziel (Gideon): Die App soll alles beachten, was auf Klaviernoten üblicherweise steht –
+Stand 17.11.2026, Tabellen teils älter als die Umsetzung – maßgeblich ist der Umsetzungsplan unten und die CLAUDE.md
+(Nachtrag 29.11.: Akkordsymbole, Fingersätze, Segno/Coda nachgezogen). Ziel (Gideon): Die App soll alles beachten, was auf Klaviernoten üblicherweise steht –
 erkennen, sauber darstellen und beim Abspielen hörbar umsetzen.
 
 Legende: **E** = Erkennung durch homr · **D** = Darstellung in der App · **W** = Wiedergabe in der App
@@ -74,10 +75,10 @@ Legende: **E** = Erkennung durch homr · **D** = Darstellung in der App · **W**
 | Wiederholungszeichen | 𝄆 … 𝄇, „repeat“ | ✓ | ✓ | ✓ |
 | Volta-Klammern | 1. / 2. Klammer, „prima / seconda volta“, „1st / 2nd ending“, „1.–3.“ | ✓ | ✗ | ✗ |
 | Da Capo | „D.C.“, „Da Capo“, „vom Anfang“ | *eigen* (Text) | ✗ | ✗ |
-| Dal Segno | „D.S.“, „Dal Segno“, Zeichen 𝄋 | *eigen* | ✗ | ✗ |
+| Dal Segno | „D.S.“, „Dal Segno“, Zeichen 𝄋 | *eigen* ✓ (Zeichen seit 0.1.2) | ✓ | ✓ |
 | Fine | „Fine“, „Ende“ | *eigen* (Text) | ✗ | ✗ |
-| Coda | „To Coda ⊕“, „al Coda“, Zeichen 𝄌 | *eigen* | ✗ | ✗ |
-| Kombinationen | D.C. al Fine, D.C. al Coda, D.S. al Fine, D.S. al Coda | *eigen* | ✗ | ✗ |
+| Coda | „To Coda ⊕“, „al Coda“, Zeichen 𝄌 | *eigen* ✓ (Zeichen seit 0.1.2) | ✓ | ✓ |
+| Kombinationen | D.C. al Fine, D.C. al Coda, D.S. al Fine, D.S. al Coda | *eigen* ✓ | ✓ | ✓ |
 | Mehrtaktpause | Balken mit Zahl | ✓ | ✗ | ◐ |
 | Simile | „sim.“, „simile“ (in „Hey Roger!“) | *eigen* (Text) | ✗ | ✗ (Artikulation weiterführen) |
 
@@ -90,8 +91,8 @@ Legende: **E** = Erkennung durch homr · **D** = Darstellung in der App · **W**
 | Triolen / N-tolen | Klammer mit „3“, „5“, „6“ | ✓ | ◐ | ◐ |
 | Punktierung | ein/zwei Punkte | ✓ | ✓ | ✓ |
 | Mehrere Stimmen in einer Zeile | Hälse nach oben/unten | ◐ | ◐ | ✓ |
-| Akkordsymbole | „C“, „Am“, „F/G“, „Em/B“ über den Noten | ✗ | ✗ | ✗ (könnte als Begleitung/Anzeige dienen) |
-| Fingersatz | Ziffern 1–5 an Noten | ✗ (wird jetzt nicht mehr als ♭ fehlgelesen) | ✗ | – (Anzeige wäre beim Üben wertvoll) |
+| Akkordsymbole | „C“, „Am“, „F/G“, „Em/B“ über den Noten | *eigen* ✓ (ML Kit, `PhotoMarks.chordOf`) | ✓ | ✗ (nur Anzeige, keine Begleitung) |
+| Fingersatz | Ziffern 1–5 an Noten | *eigen* ✓ (`vomblatt_digits`) | ✓ | – |
 
 ## 8. Eigene Bleistift-Notizen (Wunsch Gideon, 17.11.2026)
 
@@ -121,7 +122,7 @@ Dynamik (Lautstärke + Anzeige), Fermate, Tenuto/Staccatissimo/Marcato, Bindebö
 Darstellung), Vorschläge, Triolen vollständig, Volta-Klammern, Oktavierung 8va/8vb, Triller/Mordent/
 Doppelschlag/Arpeggio, Mehrtaktpausen.
 
-**Stufe 2 – eigene Erkennung per Bildverarbeitung + Texterkennung (ML Kit)** – ✓ umgesetzt am 17.11.2026 (offen: gedruckte „Ped.“/✱-Zeichen, Segno-/Coda-Zeichen als Grafik):
+**Stufe 2 – eigene Erkennung per Bildverarbeitung + Texterkennung (ML Kit)** – ✓ umgesetzt am 17.11.2026 (offen: gedruckte „Ped.“/✱-Zeichen; Segno-/Coda-Zeichen als Grafik seit 29.11.):
 Haltepedal (Ped./✱ und Pedallinien mit Kerben – kommt in Gideons Heften häufig vor), Gabeln
 cresc./dim., Tempowörter (→ Tempo-Vorschlag), rit./accel./a tempo, D.C./D.S./Fine/Coda/Segno,
 una corda/tre corde, sim., Akkordsymbole.

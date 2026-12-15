@@ -275,11 +275,17 @@ data class Score(
         }
     )
 
-    val keyName: String get() = keyName(measures.firstOrNull()?.fifths ?: 0)
+    /** Moll statt Dur (parallele Tonart mit gleichen Vorzeichen), aus den Noten geschätzt – siehe [KeyMode]. */
+    val minor: Boolean by lazy { KeyMode.isMinor(this) }
+
+    /** Tonart deutsch, so in meta.json gespeichert: „Fis-Dur“ bzw. „fis-Moll“. */
+    val keyName: String get() = keyName(measures.firstOrNull()?.fifths ?: 0, minor)
 
     companion object {
         private val MAJOR = arrayOf("Ces", "Ges", "Des", "As", "Es", "B", "F", "C", "G", "D", "A", "E", "H", "Fis", "Cis")
-        fun keyName(fifths: Int): String = MAJOR.getOrElse(fifths + 7) { "?" } + "-Dur"
+        private val MINOR = arrayOf("as", "es", "b", "f", "c", "g", "d", "a", "e", "h", "fis", "cis", "gis", "dis", "ais")
+        fun keyName(fifths: Int, minor: Boolean = false): String =
+            if (minor) MINOR.getOrElse(fifths + 7) { "?" } + "-Moll" else MAJOR.getOrElse(fifths + 7) { "?" } + "-Dur"
     }
 }
 

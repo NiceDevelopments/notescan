@@ -160,6 +160,8 @@ class MainActivity : ComponentActivity() {
                     ) }
                     refresh()
                     screen = Screen.Piece(info)
+                    // Googles Bewertungskarte ab dem 3. erkannten Stück (Regeln in ui/PlayReview.kt)
+                    com.nicedevelopments.vomblatt.ui.PlayReview.afterRecognition(this@MainActivity)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     withContext(kotlinx.coroutines.NonCancellable) { app.recognizer.release() }
                     throw e
