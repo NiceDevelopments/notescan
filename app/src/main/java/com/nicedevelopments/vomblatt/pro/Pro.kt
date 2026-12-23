@@ -48,11 +48,12 @@ const val PRO_PRODUCT_ID = "notescan_pro"
 /**
  * „NoteScan Pro“: einmaliger Kauf über Google Play. Kostenlos bleibt Fotografieren (eine Seite),
  * Erkennen, Anhören, Korrigieren und die Bibliothek; Pro schaltet mehrere Seiten/PDF und die
- * Übe-Werkzeuge frei (Hand stumm, Schleife, Tempo, Metronom).
+ * Übe-Werkzeuge frei (Hand stumm, Schleife, Tempo, Metronom) sowie den MIDI-Export.
  *
  * Der zuletzt von Play gemeldete Stand liegt in den App-Einstellungen („pro“), damit Pro auch ohne
  * Verbindung zum Play Store gilt. Die Bibliothek spricht mit der Play-Store-App, nicht mit uns.
- * Testfassung: Datei `files/pro` im App-Speicher schaltet Pro ein (für Screenshots und Tests).
+ * Testfassung: Datei `files/pro` im App-Speicher schaltet Pro ein (für Screenshots und Tests);
+ * dort legt sie auch der Kaufknopf an, ohne Kauf.
  */
 class ProBilling(context: Context) {
     private val app = context.applicationContext
@@ -94,6 +95,13 @@ class ProBilling(context: Context) {
     }
 
     fun buy(activity: Activity) {
+        // Testfassung (z. B. über Firebase verteilt) kann nicht bei Play kaufen: der Knopf schaltet Pro frei.
+        if (BuildConfig.DEBUG) {
+            File(app.filesDir, "pro").createNewFile()
+            isPro.value = true
+            message.value = R.string.pro_thanks
+            return
+        }
         val product = details ?: run { message.value = R.string.pro_unavailable; start(); return }
         val params = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(product).build()))
@@ -161,7 +169,7 @@ fun ProSheet(pro: ProBilling, activity: Activity) {
             Column {
                 Text(stringResource(R.string.pro_lead), style = Type.body, color = ink.ink2)
                 Spacer(Modifier.height(14.dp))
-                for (f in listOf(R.string.pro_f_pages, R.string.pro_f_hands, R.string.pro_f_loop, R.string.pro_f_tempo)) {
+                for (f in listOf(R.string.pro_f_pages, R.string.pro_f_hands, R.string.pro_f_loop, R.string.pro_f_tempo, R.string.pro_f_midi)) {
                     Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Check, null, tint = ink.accent, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))

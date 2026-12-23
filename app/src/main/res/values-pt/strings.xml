@@ -17,7 +17,6 @@
     </plurals>
     <string name="menu_open_pdf">Abrir arquivo PDF</string>
     <string name="menu_open_musicxml">Abrir arquivo MusicXML</string>
-    <string name="menu_light">Tema claro</string>
     <string name="menu_dark">Tema escuro</string>
     <string name="take_photo">Fotografar partitura</string>
     <string name="pick_gallery">Escolher foto da galeria</string>
@@ -133,8 +132,8 @@
         <item quantity="other">%1$d cabeças de nota encontradas em %2$d linhas</item>
     </plurals>
     <string name="progress_of">%1$d de %2$d</string>
-    <string name="rec_hint">Leva cerca de um minuto. Tudo fica no seu celular.</string>
-    <string name="rec_hint_pages">Leva cerca de um minuto por página. Tudo fica no seu celular.</string>
+    <string name="rec_hint">Leva cerca de um minuto em celulares atuais; nos mais antigos pode demorar mais. Tudo fica no seu celular.</string>
+    <string name="rec_hint_pages">Leva cerca de um minuto por página em celulares atuais; nos mais antigos pode demorar mais. Tudo fica no seu celular.</string>
     <string name="phase_prepare">Preparando a foto</string>
     <string name="phase_segment">Encontrando pautas e símbolos</string>
     <string name="phase_staffs">Organizando as pautas</string>
@@ -163,6 +162,12 @@
     <string name="pro_f_hands">Silenciar uma mão</string>
     <string name="pro_f_loop">Repetir compassos em loop</string>
     <string name="pro_f_tempo">Mudar o andamento, metrônomo</string>
+    <string name="export_midi">Exportar como MIDI</string>
+    <string name="export_midi_desc">Arquivo MIDI (.mid) para programas de música: uma faixa por mão, no andamento definido.</string>
+    <string name="share">Compartilhar</string>
+    <string name="export_saved">Arquivo MIDI salvo</string>
+    <string name="export_failed">Não foi possível criar o arquivo MIDI.</string>
+    <string name="pro_f_midi">Exportar como arquivo MIDI</string>
     <string name="pro_buy">Desbloquear por %1$s</string>
     <string name="pro_buy_noprice">Desbloquear</string>
     <string name="pro_restore">Restaurar compra</string>

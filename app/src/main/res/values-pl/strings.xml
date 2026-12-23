@@ -18,7 +18,6 @@
     </plurals>
     <string name="menu_open_pdf">Otwórz plik PDF</string>
     <string name="menu_open_musicxml">Otwórz plik MusicXML</string>
-    <string name="menu_light">Jasny motyw</string>
     <string name="menu_dark">Ciemny motyw</string>
     <string name="take_photo">Sfotografuj nuty</string>
     <string name="pick_gallery">Wybierz zdjęcie z galerii</string>
@@ -137,8 +136,8 @@
         <item quantity="other">Znaleziono %1$d główek nut w %2$d pięciolinii</item>
     </plurals>
     <string name="progress_of">%1$d z %2$d</string>
-    <string name="rec_hint">Trwa około minuty. Wszystko zostaje w telefonie.</string>
-    <string name="rec_hint_pages">Trwa około minuty na stronę. Wszystko zostaje w telefonie.</string>
+    <string name="rec_hint">Na nowszych telefonach trwa około minuty, na starszych może potrwać dłużej. Wszystko zostaje w telefonie.</string>
+    <string name="rec_hint_pages">Na nowszych telefonach trwa około minuty na stronę, na starszych może potrwać dłużej. Wszystko zostaje w telefonie.</string>
     <string name="phase_prepare">Przygotowanie zdjęcia</string>
     <string name="phase_segment">Szukanie pięciolinii i znaków</string>
     <string name="phase_staffs">Porządkowanie pięciolinii</string>
@@ -168,6 +167,12 @@
     <string name="pro_f_hands">Wyciszenie jednej ręki</string>
     <string name="pro_f_loop">Odtwarzanie taktów w pętli</string>
     <string name="pro_f_tempo">Zmiana tempa, metronom</string>
+    <string name="export_midi">Eksportuj jako MIDI</string>
+    <string name="export_midi_desc">Plik MIDI (.mid) do programów muzycznych: osobna ścieżka dla każdej ręki, w ustawionym tempie.</string>
+    <string name="share">Udostępnij</string>
+    <string name="export_saved">Zapisano plik MIDI</string>
+    <string name="export_failed">Nie udało się utworzyć pliku MIDI.</string>
+    <string name="pro_f_midi">Eksport do pliku MIDI</string>
     <string name="pro_buy">Odblokuj za %1$s</string>
     <string name="pro_buy_noprice">Odblokuj</string>
     <string name="pro_restore">Przywróć zakup</string>

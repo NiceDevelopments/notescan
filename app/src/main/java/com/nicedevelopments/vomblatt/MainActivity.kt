@@ -231,6 +231,7 @@ class MainActivity : ComponentActivity() {
                 onGallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onImportXml = { openXml.launch(arrayOf("application/vnd.recordare.musicxml+xml", "application/xml", "text/xml", "*/*")) },
                 onImportPdf = { app.pro.require { openPdf.launch(arrayOf("application/pdf")) } },
+                isPro = app.pro.isPro.value,
                 onPro = { app.pro.require {}; app.pro.sheet.value = true },
                 onLicenses = { screen = Screen.Licenses },
                 dark = dark,

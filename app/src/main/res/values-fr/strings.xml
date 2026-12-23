@@ -17,7 +17,6 @@
     </plurals>
     <string name="menu_open_pdf">Ouvrir un fichier PDF</string>
     <string name="menu_open_musicxml">Ouvrir un fichier MusicXML</string>
-    <string name="menu_light">Thème clair</string>
     <string name="menu_dark">Thème sombre</string>
     <string name="take_photo">Photographier une partition</string>
     <string name="pick_gallery">Choisir une photo dans la galerie</string>
@@ -133,8 +132,8 @@
         <item quantity="other">%1$d têtes de notes trouvées sur %2$d portées</item>
     </plurals>
     <string name="progress_of">%1$d sur %2$d</string>
-    <string name="rec_hint">Environ une minute. Tout reste sur ton téléphone.</string>
-    <string name="rec_hint_pages">Environ une minute par page. Tout reste sur ton téléphone.</string>
+    <string name="rec_hint">Environ une minute sur les téléphones récents, parfois plus sur les anciens. Tout reste sur ton téléphone.</string>
+    <string name="rec_hint_pages">Environ une minute par page sur les téléphones récents, parfois plus sur les anciens. Tout reste sur ton téléphone.</string>
     <string name="phase_prepare">Préparation de la photo</string>
     <string name="phase_segment">Recherche des portées et des signes</string>
     <string name="phase_staffs">Classement des portées</string>
@@ -163,6 +162,12 @@
     <string name="pro_f_hands">Couper une main</string>
     <string name="pro_f_loop">Jouer des mesures en boucle</string>
     <string name="pro_f_tempo">Changer le tempo, métronome</string>
+    <string name="export_midi">Exporter en MIDI</string>
+    <string name="export_midi_desc">Fichier MIDI (.mid) pour logiciels de musique : une piste par main, au tempo réglé.</string>
+    <string name="share">Partager</string>
+    <string name="export_saved">Fichier MIDI enregistré</string>
+    <string name="export_failed">Impossible de créer le fichier MIDI.</string>
+    <string name="pro_f_midi">Exporter en fichier MIDI</string>
     <string name="pro_buy">Débloquer pour %1$s</string>
     <string name="pro_buy_noprice">Débloquer</string>
     <string name="pro_restore">Restaurer l’achat</string>

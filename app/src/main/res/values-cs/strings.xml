@@ -18,7 +18,6 @@
     </plurals>
     <string name="menu_open_pdf">Otevřít soubor PDF</string>
     <string name="menu_open_musicxml">Otevřít soubor MusicXML</string>
-    <string name="menu_light">Světlý motiv</string>
     <string name="menu_dark">Tmavý motiv</string>
     <string name="take_photo">Vyfotit noty</string>
     <string name="pick_gallery">Vybrat fotku z galerie</string>
@@ -137,8 +136,8 @@
         <item quantity="other">Nalezeno %1$d notových hlaviček v %2$d řádcích</item>
     </plurals>
     <string name="progress_of">%1$d z %2$d</string>
-    <string name="rec_hint">Trvá asi minutu. Vše zůstává v telefonu.</string>
-    <string name="rec_hint_pages">Trvá asi minutu na stránku. Vše zůstává v telefonu.</string>
+    <string name="rec_hint">Na novějších telefonech trvá asi minutu, na starších může trvat déle. Vše zůstává v telefonu.</string>
+    <string name="rec_hint_pages">Na novějších telefonech trvá asi minutu na stránku, na starších může trvat déle. Vše zůstává v telefonu.</string>
     <string name="phase_prepare">Příprava fotky</string>
     <string name="phase_segment">Hledání osnov a značek</string>
     <string name="phase_staffs">Řazení notových řádků</string>
@@ -168,6 +167,12 @@
     <string name="pro_f_hands">Ztlumení jedné ruky</string>
     <string name="pro_f_loop">Přehrávání taktů ve smyčce</string>
     <string name="pro_f_tempo">Změna tempa, metronom</string>
+    <string name="export_midi">Exportovat jako MIDI</string>
+    <string name="export_midi_desc">Soubor MIDI (.mid) pro hudební programy: jedna stopa pro každou ruku, v nastaveném tempu.</string>
+    <string name="share">Sdílet</string>
+    <string name="export_saved">Soubor MIDI byl uložen</string>
+    <string name="export_failed">Soubor MIDI se nepodařilo vytvořit.</string>
+    <string name="pro_f_midi">Export do souboru MIDI</string>
     <string name="pro_buy">Odemknout za %1$s</string>
     <string name="pro_buy_noprice">Odemknout</string>
     <string name="pro_restore">Obnovit nákup</string>

@@ -16,7 +16,6 @@
     </plurals>
     <string name="menu_open_pdf">PDF फ़ाइल खोलें</string>
     <string name="menu_open_musicxml">MusicXML फ़ाइल खोलें</string>
-    <string name="menu_light">लाइट थीम</string>
     <string name="menu_dark">डार्क थीम</string>
     <string name="take_photo">शीट म्यूज़िक की फ़ोटो लें</string>
     <string name="pick_gallery">गैलरी से फ़ोटो चुनें</string>
@@ -129,8 +128,8 @@
         <item quantity="other">%2$d लाइनों में %1$d नोटहेड मिले</item>
     </plurals>
     <string name="progress_of">%2$d में से %1$d</string>
-    <string name="rec_hint">लगभग एक मिनट लगता है। सब कुछ आपके फ़ोन पर ही रहता है।</string>
-    <string name="rec_hint_pages">हर पेज में लगभग एक मिनट लगता है। सब कुछ आपके फ़ोन पर ही रहता है।</string>
+    <string name="rec_hint">नए फ़ोन पर लगभग एक मिनट लगता है, पुराने फ़ोन पर ज़्यादा समय लग सकता है। सब कुछ आपके फ़ोन पर ही रहता है।</string>
+    <string name="rec_hint_pages">नए फ़ोन पर हर पेज में लगभग एक मिनट लगता है, पुराने फ़ोन पर ज़्यादा समय लग सकता है। सब कुछ आपके फ़ोन पर ही रहता है।</string>
     <string name="phase_prepare">फ़ोटो तैयार की जा रही है</string>
     <string name="phase_segment">स्टाफ़ लाइनें और चिह्न खोजे जा रहे हैं</string>
     <string name="phase_staffs">स्टाफ़ क्रम में लगाए जा रहे हैं</string>
@@ -158,6 +157,12 @@
     <string name="pro_f_hands">एक हाथ म्यूट करें</string>
     <string name="pro_f_loop">बार लूप में बजाएँ</string>
     <string name="pro_f_tempo">गति बदलें, मेट्रोनोम</string>
+    <string name="export_midi">MIDI के रूप में निर्यात करें</string>
+    <string name="export_midi_desc">संगीत सॉफ़्टवेयर के लिए MIDI फ़ाइल (.mid): हर हाथ का अलग ट्रैक, आपकी चुनी हुई गति में।</string>
+    <string name="share">शेयर करें</string>
+    <string name="export_saved">MIDI फ़ाइल सेव हो गई</string>
+    <string name="export_failed">MIDI फ़ाइल नहीं बनाई जा सकी।</string>
+    <string name="pro_f_midi">MIDI फ़ाइल के रूप में निर्यात</string>
     <string name="pro_buy">%1$s में अनलॉक करें</string>
     <string name="pro_buy_noprice">अनलॉक करें</string>
     <string name="pro_restore">ख़रीद वापस लाएँ</string>

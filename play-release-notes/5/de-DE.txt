@@ -1,0 +1,3 @@
+Neu in NoteScan Pro: Stücke als MIDI-Datei speichern oder teilen – eine Spur je Hand, im eingestellten Tempo.
+Der Hinweis zur Dauer der Erkennung nennt jetzt auch ältere Smartphones.
+Aufgeräumtes Menü: Darstellung, Bewertung, weitere Apps und Lizenzen stehen jetzt in den Einstellungen.

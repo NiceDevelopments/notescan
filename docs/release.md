@@ -128,3 +128,7 @@ Android `https://play.google.com/store/apps/details?id=com.nicedevelopments.vomb
   Produktions-Release). Zur Prüfung an Google gesendet (meist bis 7 Tage). Kein 16-KB-Fehler bei Ziel-SDK 36, nur die
   Warnung „keine Debug-Symbole für nativen Code“. Play-Console-Konto im eingebauten Browser: `/u/1/` (gideon.hoja@).
   Nächstes Update (Moll-Erkennung) = versionCode 4.
+- **15.12.2026: versionCode 4 (0.1.3)** per `D:\Claude\Play-Upload\play_upload.py upload notescan --status completed`
+  in die Produktion, für alle (Moll-Erkennung, Googles Bewertungskarte, „App bewerten“, „Mehr von Nice Developments“).
+  Vorher öffentliches Repo aktualisiert (9154622). Store-Bilder aller 21 Sprachen (Für Elise ohne Tonart) über
+  `play_upload.py bilder notescan` ersetzt – vorher hatte nur en-US Bilder.

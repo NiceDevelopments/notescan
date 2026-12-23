@@ -16,7 +16,6 @@
     </plurals>
     <string name="menu_open_pdf">Öppna PDF-fil</string>
     <string name="menu_open_musicxml">Öppna MusicXML-fil</string>
-    <string name="menu_light">Ljust tema</string>
     <string name="menu_dark">Mörkt tema</string>
     <string name="take_photo">Fotografera noter</string>
     <string name="pick_gallery">Välj foto från galleriet</string>
@@ -129,8 +128,8 @@
         <item quantity="other">%1$d nothuvuden hittade på %2$d rader</item>
     </plurals>
     <string name="progress_of">%1$d av %2$d</string>
-    <string name="rec_hint">Tar ungefär en minut. Allt stannar i telefonen.</string>
-    <string name="rec_hint_pages">Tar ungefär en minut per sida. Allt stannar i telefonen.</string>
+    <string name="rec_hint">Tar ungefär en minut på nyare telefoner, eventuellt längre på äldre. Allt stannar i telefonen.</string>
+    <string name="rec_hint_pages">Tar ungefär en minut per sida på nyare telefoner, eventuellt längre på äldre. Allt stannar i telefonen.</string>
     <string name="phase_prepare">Förbereder fotot</string>
     <string name="phase_segment">Söker notlinjer och tecken</string>
     <string name="phase_staffs">Ordnar notraderna</string>
@@ -158,6 +157,12 @@
     <string name="pro_f_hands">Stäng av en hand</string>
     <string name="pro_f_loop">Spela takter i slinga</string>
     <string name="pro_f_tempo">Ändra tempo, metronom</string>
+    <string name="export_midi">Exportera som MIDI</string>
+    <string name="export_midi_desc">MIDI-fil (.mid) för musikprogram: ett spår per hand, i det tempo du har ställt in.</string>
+    <string name="share">Dela</string>
+    <string name="export_saved">MIDI-filen har sparats</string>
+    <string name="export_failed">Det gick inte att skapa MIDI-filen.</string>
+    <string name="pro_f_midi">Exportera som MIDI-fil</string>
     <string name="pro_buy">Lås upp för %1$s</string>
     <string name="pro_buy_noprice">Lås upp</string>
     <string name="pro_restore">Återställ köp</string>

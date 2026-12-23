@@ -15,7 +15,6 @@
     </plurals>
     <string name="menu_open_pdf">PDFファイルを開く</string>
     <string name="menu_open_musicxml">MusicXMLファイルを開く</string>
-    <string name="menu_light">ライトテーマ</string>
     <string name="menu_dark">ダークテーマ</string>
     <string name="take_photo">楽譜を撮影</string>
     <string name="pick_gallery">ギャラリーから写真を選ぶ</string>
@@ -125,8 +124,8 @@
         <item quantity="other">%2$d段で%1$d個の符頭を検出</item>
     </plurals>
     <string name="progress_of">%1$d / %2$d</string>
-    <string name="rec_hint">約1分かかります。データはすべてスマホの中に残ります。</string>
-    <string name="rec_hint_pages">1ページあたり約1分かかります。データはすべてスマホの中に残ります。</string>
+    <string name="rec_hint">最近のスマホで約1分、古い機種ではさらに時間がかかることがあります。データはすべてスマホの中に残ります。</string>
+    <string name="rec_hint_pages">最近のスマホで1ページあたり約1分、古い機種ではさらに時間がかかることがあります。データはすべてスマホの中に残ります。</string>
     <string name="phase_prepare">写真を準備中</string>
     <string name="phase_segment">五線と記号を検出中</string>
     <string name="phase_staffs">段を整理中</string>
@@ -153,6 +152,12 @@
     <string name="pro_f_hands">片手をミュート</string>
     <string name="pro_f_loop">小節をループ再生</string>
     <string name="pro_f_tempo">テンポ変更とメトロノーム</string>
+    <string name="export_midi">MIDIで書き出す</string>
+    <string name="export_midi_desc">音楽ソフト用のMIDIファイル（.mid）です。左右の手を別トラックにし、設定中のテンポで書き出します。</string>
+    <string name="share">共有</string>
+    <string name="export_saved">MIDIファイルを保存しました</string>
+    <string name="export_failed">MIDIファイルを作成できませんでした。</string>
+    <string name="pro_f_midi">MIDIファイルの書き出し</string>
     <string name="pro_buy">%1$sでロック解除</string>
     <string name="pro_buy_noprice">ロック解除</string>
     <string name="pro_restore">購入を復元</string>

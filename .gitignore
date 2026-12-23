@@ -11,3 +11,4 @@ keystore.properties
 *.jks
 private/
 __pycache__/
+firebase-debug.log

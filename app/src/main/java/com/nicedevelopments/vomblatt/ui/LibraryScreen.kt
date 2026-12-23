@@ -27,13 +27,16 @@ import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
@@ -73,6 +76,7 @@ fun LibraryScreen(
     onImportXml: () -> Unit,
     onImportPdf: () -> Unit,
     onLicenses: () -> Unit,
+    isPro: Boolean,
     onPro: () -> Unit,
     dark: Boolean,
     onDark: (Boolean) -> Unit,
@@ -120,30 +124,11 @@ fun LibraryScreen(
                                 leadingIcon = { Icon(Icons.Outlined.Settings, null) },
                                 onClick = { menu = false; settings = true },
                             )
-                            DropdownMenuItem(
-                                text = { Text(if (dark) stringResource(R.string.menu_light) else stringResource(R.string.menu_dark), style = Type.body) },
-                                leadingIcon = { Icon(if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, null) },
-                                onClick = { menu = false; onDark(!dark) },
-                            )
-                            DropdownMenuItem(
+                            // Nach dem Kauf steht Pro nur noch in den Einstellungen
+                            if (!isPro) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.pro_title), style = Type.body) },
                                 leadingIcon = { Icon(Icons.Outlined.WorkspacePremium, null) },
                                 onClick = { menu = false; onPro() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.licenses), style = Type.body) },
-                                leadingIcon = { Icon(Icons.Outlined.Info, null) },
-                                onClick = { menu = false; onLicenses() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.rate_app), style = Type.body) },
-                                leadingIcon = { Icon(Icons.Outlined.StarOutline, null) },
-                                onClick = { menu = false; PlayReview.openStore(context, PlayReview.PACKAGE, reviews = true) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.more_apps), style = Type.body) },
-                                leadingIcon = { Icon(Icons.Outlined.Apps, null) },
-                                onClick = { menu = false; moreApps = true },
                             )
                         }
                     }
@@ -169,8 +154,14 @@ fun LibraryScreen(
             IconAction(Icons.Outlined.Image, stringResource(R.string.pick_gallery), onGallery, size = 56.dp, filled = true)
         }
     }
-    if (settings) SettingsDialog { settings = false }
-
+    if (settings) SettingsDialog(
+        dark, onDark, isPro,
+        onPro = { settings = false; onPro() },
+        onRate = { settings = false; PlayReview.openStore(context, PlayReview.PACKAGE, reviews = true) },
+        onMoreApps = { settings = false; moreApps = true },
+        onLicenses = { settings = false; onLicenses() },
+        onClose = { settings = false },
+    )
 }
 
 @Composable
@@ -220,9 +211,21 @@ private fun PieceRow(p: PieceInfo, onClick: () -> Unit) {
     }
 }
 
-/** Einstellungen: Takte je Zeile im Notenbild (gespeichert in den App-Einstellungen, „lineMode“ 0 = immer 2, 1 = 2 oder 3). */
+/**
+ * Einstellungen: dunkle Darstellung, Takte je Zeile im Notenbild (App-Einstellungen, „lineMode“ 0 = immer 2, 1 = 2 oder 3),
+ * darunter NoteScan Pro (nur wenn gekauft – vorher steht es im Menü), App bewerten, weitere Apps, Lizenzen.
+ */
 @Composable
-private fun SettingsDialog(onClose: () -> Unit) {
+private fun SettingsDialog(
+    dark: Boolean,
+    onDark: (Boolean) -> Unit,
+    isPro: Boolean,
+    onPro: () -> Unit,
+    onRate: () -> Unit,
+    onMoreApps: () -> Unit,
+    onLicenses: () -> Unit,
+    onClose: () -> Unit,
+) {
     val ink = LocalInk.current
     val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("app", android.content.Context.MODE_PRIVATE)
     var mode by remember { mutableStateOf(prefs.getInt("lineMode", 0).coerceIn(0, 1)) }
@@ -230,7 +233,21 @@ private fun SettingsDialog(onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.settings), style = Type.item) },
         text = {
-            androidx.compose.foundation.layout.Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Row(
+                    Modifier.fillMaxWidth().toggleable(dark, role = Role.Switch, onValueChange = onDark),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.menu_dark), style = Type.body, color = ink.ink, modifier = Modifier.weight(1f))
+                    Switch(
+                        dark, null,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = ink.ink, checkedThumbColor = ink.bg, checkedBorderColor = ink.ink,
+                            uncheckedTrackColor = ink.bg, uncheckedThumbColor = ink.ink2, uncheckedBorderColor = ink.ink2,
+                        ),
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
                 Text(stringResource(R.string.settings_bars_per_line), style = Type.label, color = ink.ink2)
                 Spacer(Modifier.height(10.dp))
                 Segmented(listOf(stringResource(R.string.settings_always_2), stringResource(R.string.settings_2_or_3)), mode, { mode = it; prefs.edit().putInt("lineMode", it).apply() })
@@ -240,10 +257,29 @@ private fun SettingsDialog(onClose: () -> Unit) {
                     else stringResource(R.string.settings_2_or_3_desc),
                     style = Type.body, color = ink.ink2,
                 )
+                Spacer(Modifier.height(16.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(ink.line))
+                Spacer(Modifier.height(4.dp))
+                if (isPro) SettingsLink(stringResource(R.string.pro_title), onPro)
+                SettingsLink(stringResource(R.string.rate_app), onRate)
+                SettingsLink(stringResource(R.string.more_apps), onMoreApps)
+                SettingsLink(stringResource(R.string.licenses), onLicenses)
             }
         },
         confirmButton = { TextButton(onClose) { Text(stringResource(R.string.done)) } },
     )
+}
+
+@Composable
+private fun SettingsLink(label: String, onClick: () -> Unit) {
+    val ink = LocalInk.current
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = Type.body, color = ink.ink, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = ink.ink3)
+    }
 }
 
 /** „Mehr von Nice Developments“: je App Name, eine sachliche Zeile, Tippen öffnet die Play-Seite (keine Bilder, keine Werbung). */

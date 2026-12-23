@@ -15,7 +15,6 @@
     </plurals>
     <string name="menu_open_pdf">เปิดไฟล์ PDF</string>
     <string name="menu_open_musicxml">เปิดไฟล์ MusicXML</string>
-    <string name="menu_light">ธีมสว่าง</string>
     <string name="menu_dark">ธีมมืด</string>
     <string name="take_photo">ถ่ายภาพโน้ตเพลง</string>
     <string name="pick_gallery">เลือกรูปจากแกลเลอรี</string>
@@ -125,8 +124,8 @@
         <item quantity="other">พบหัวโน้ต %1$d ตัวใน %2$d บรรทัด</item>
     </plurals>
     <string name="progress_of">%1$d จาก %2$d</string>
-    <string name="rec_hint">ใช้เวลาประมาณหนึ่งนาที ทุกอย่างอยู่บนโทรศัพท์ของคุณ</string>
-    <string name="rec_hint_pages">ใช้เวลาประมาณหนึ่งนาทีต่อหน้า ทุกอย่างอยู่บนโทรศัพท์ของคุณ</string>
+    <string name="rec_hint">ใช้เวลาประมาณหนึ่งนาทีบนโทรศัพท์รุ่นใหม่ รุ่นเก่าอาจนานกว่านั้น ทุกอย่างอยู่บนโทรศัพท์ของคุณ</string>
+    <string name="rec_hint_pages">ใช้เวลาประมาณหนึ่งนาทีต่อหน้าบนโทรศัพท์รุ่นใหม่ รุ่นเก่าอาจนานกว่านั้น ทุกอย่างอยู่บนโทรศัพท์ของคุณ</string>
     <string name="phase_prepare">เตรียมภาพ</string>
     <string name="phase_segment">ค้นหาบรรทัดห้าเส้นและสัญลักษณ์</string>
     <string name="phase_staffs">จัดเรียงบรรทัดโน้ต</string>
@@ -153,6 +152,12 @@
     <string name="pro_f_hands">ปิดเสียงมือข้างหนึ่ง</string>
     <string name="pro_f_loop">เล่นวนห้องที่เลือก</string>
     <string name="pro_f_tempo">ปรับความเร็ว เมโทรนอม</string>
+    <string name="export_midi">ส่งออกเป็น MIDI</string>
+    <string name="export_midi_desc">ไฟล์ MIDI (.mid) สำหรับโปรแกรมดนตรี: แยกแทร็กตามมือแต่ละข้าง ตามความเร็วที่ตั้งไว้</string>
+    <string name="share">แชร์</string>
+    <string name="export_saved">บันทึกไฟล์ MIDI แล้ว</string>
+    <string name="export_failed">สร้างไฟล์ MIDI ไม่ได้</string>
+    <string name="pro_f_midi">ส่งออกเป็นไฟล์ MIDI</string>
     <string name="pro_buy">ปลดล็อกในราคา %1$s</string>
     <string name="pro_buy_noprice">ปลดล็อก</string>
     <string name="pro_restore">กู้คืนการซื้อ</string>

@@ -199,6 +199,7 @@ fun PieceScreen(
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var midiExport by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
 
     // Was klingt gerade?
@@ -307,6 +308,7 @@ fun PieceScreen(
                         text = { Text(if (showNotes) stringResource(R.string.hide_annotations) else stringResource(R.string.show_annotations), style = Type.body) },
                         onClick = { menu = false; showNotes = !showNotes; prefs.edit().putBoolean("notes", showNotes).apply() },
                     )
+                    DropdownMenuItem(text = { Text(stringResource(R.string.export_midi), style = Type.body) }, onClick = { menu = false; pro.require { midiExport = true } })
                     DropdownMenuItem(text = { Text(stringResource(R.string.delete_piece), style = Type.body, color = ink.warn) }, onClick = { menu = false; confirmDelete = true })
                 }
             }
@@ -515,6 +517,7 @@ fun PieceScreen(
             dismissButton = { TextButton({ confirmDiscard = false }) { Text(stringResource(R.string.keep)) } },
         )
     }
+    if (midiExport) MidiExportDialog(s, perf, tempo) { midiExport = false }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },

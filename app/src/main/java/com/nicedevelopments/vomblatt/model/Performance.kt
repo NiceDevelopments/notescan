@@ -44,6 +44,18 @@ class PlayedMeasure(
 
     /** Gespielte Position im Takt → notierte Position (für Cursor und Anzeige). */
     fun toNotated(p: Int): Int = map(p, pPts, nPts)
+
+    /** Wie [toNotated], aber genau die notierte Stelle, die auf [p] gespielt wird (Rundung ausgeglichen; für den MIDI-Export). */
+    fun notatedAt(p: Int): Int {
+        val n0 = toNotated(p)
+        fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
+        return (n0 - 2..n0 + 2).filter { toPlayed(it) == p }.maxByOrNull { gcd(kotlin.math.abs(it), 4 * TPQ) } ?: n0
+    }
+
+    /** Dehnung je Abschnitt: notierter Beginn → gespielte durch notierte Länge (1 = im Tempo, größer = langsamer). */
+    fun stretches(): List<Pair<Int, Double>> = (0 until nPts.size - 1)
+        .filter { nPts[it + 1] > nPts[it] && pPts[it + 1] > pPts[it] }
+        .map { nPts[it] to (pPts[it + 1] - pPts[it]).toDouble() / (nPts[it + 1] - nPts[it]) }
 }
 
 /** Pedal in absoluter Zeit der Aufführung. */

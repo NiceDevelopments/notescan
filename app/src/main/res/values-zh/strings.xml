@@ -15,7 +15,6 @@
     </plurals>
     <string name="menu_open_pdf">打开 PDF 文件</string>
     <string name="menu_open_musicxml">打开 MusicXML 文件</string>
-    <string name="menu_light">浅色主题</string>
     <string name="menu_dark">深色主题</string>
     <string name="take_photo">拍摄乐谱</string>
     <string name="pick_gallery">从相册选择照片</string>
@@ -125,8 +124,8 @@
         <item quantity="other">在 %2$d 行中找到 %1$d 个符头</item>
     </plurals>
     <string name="progress_of">%1$d / %2$d</string>
-    <string name="rec_hint">大约需要一分钟。所有数据都保留在你的手机上。</string>
-    <string name="rec_hint_pages">每页大约需要一分钟。所有数据都保留在你的手机上。</string>
+    <string name="rec_hint">在较新的手机上大约需要一分钟，旧手机可能更久。所有数据都保留在你的手机上。</string>
+    <string name="rec_hint_pages">在较新的手机上每页大约需要一分钟，旧手机可能更久。所有数据都保留在你的手机上。</string>
     <string name="phase_prepare">准备照片</string>
     <string name="phase_segment">查找谱线和符号</string>
     <string name="phase_staffs">整理谱表</string>
@@ -153,6 +152,12 @@
     <string name="pro_f_hands">静音一只手</string>
     <string name="pro_f_loop">循环播放小节</string>
     <string name="pro_f_tempo">调整速度、节拍器</string>
+    <string name="export_midi">导出为 MIDI</string>
+    <string name="export_midi_desc">供音乐软件使用的 MIDI 文件（.mid）：每只手一个音轨，采用当前设定的速度。</string>
+    <string name="share">分享</string>
+    <string name="export_saved">MIDI 文件已保存</string>
+    <string name="export_failed">无法创建 MIDI 文件。</string>
+    <string name="pro_f_midi">导出为 MIDI 文件</string>
     <string name="pro_buy">以 %1$s 解锁</string>
     <string name="pro_buy_noprice">解锁</string>
     <string name="pro_restore">恢复购买</string>

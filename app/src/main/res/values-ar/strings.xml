@@ -20,7 +20,6 @@
     </plurals>
     <string name="menu_open_pdf">فتح ملف PDF</string>
     <string name="menu_open_musicxml">فتح ملف MusicXML</string>
-    <string name="menu_light">المظهر الفاتح</string>
     <string name="menu_dark">المظهر الداكن</string>
     <string name="take_photo">تصوير ورقة النوتة</string>
     <string name="pick_gallery">اختيار صورة من المعرض</string>
@@ -145,8 +144,8 @@
         <item quantity="other">تم العثور على %1$d رأس نوتة في %2$d سطر</item>
     </plurals>
     <string name="progress_of">%1$d من %2$d</string>
-    <string name="rec_hint">يستغرق نحو دقيقة. يبقى كل شيء على هاتفك.</string>
-    <string name="rec_hint_pages">يستغرق نحو دقيقة لكل صفحة. يبقى كل شيء على هاتفك.</string>
+    <string name="rec_hint">يستغرق نحو دقيقة على الهواتف الحديثة، وقد يطول على الهواتف الأقدم. يبقى كل شيء على هاتفك.</string>
+    <string name="rec_hint_pages">يستغرق نحو دقيقة لكل صفحة على الهواتف الحديثة، وقد يطول على الهواتف الأقدم. يبقى كل شيء على هاتفك.</string>
     <string name="phase_prepare">تجهيز الصورة</string>
     <string name="phase_segment">البحث عن خطوط المدرج والرموز</string>
     <string name="phase_staffs">ترتيب أسطر النوتة</string>
@@ -178,6 +177,12 @@
     <string name="pro_f_hands">كتم إحدى اليدين</string>
     <string name="pro_f_loop">تكرار المازورات</string>
     <string name="pro_f_tempo">تغيير السرعة والمترونوم</string>
+    <string name="export_midi">تصدير بصيغة MIDI</string>
+    <string name="export_midi_desc">ملف MIDI ‏(.mid) لبرامج الموسيقى: مسار لكل يد، بالسرعة التي ضبطتها.</string>
+    <string name="share">مشاركة</string>
+    <string name="export_saved">تم حفظ ملف MIDI</string>
+    <string name="export_failed">تعذّر إنشاء ملف MIDI.</string>
+    <string name="pro_f_midi">التصدير كملف MIDI</string>
     <string name="pro_buy">فتح مقابل %1$s</string>
     <string name="pro_buy_noprice">فتح</string>
     <string name="pro_restore">استعادة الشراء</string>

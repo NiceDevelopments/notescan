@@ -15,7 +15,6 @@
     </plurals>
     <string name="menu_open_pdf">Buka file PDF</string>
     <string name="menu_open_musicxml">Buka file MusicXML</string>
-    <string name="menu_light">Tema terang</string>
     <string name="menu_dark">Tema gelap</string>
     <string name="take_photo">Foto partitur</string>
     <string name="pick_gallery">Pilih foto dari galeri</string>
@@ -125,8 +124,8 @@
         <item quantity="other">%1$d kepala not ditemukan di %2$d baris</item>
     </plurals>
     <string name="progress_of">%1$d dari %2$d</string>
-    <string name="rec_hint">Butuh sekitar satu menit. Semuanya tetap di ponselmu.</string>
-    <string name="rec_hint_pages">Butuh sekitar satu menit per halaman. Semuanya tetap di ponselmu.</string>
+    <string name="rec_hint">Butuh sekitar satu menit di ponsel terbaru, mungkin lebih lama di ponsel lama. Semuanya tetap di ponselmu.</string>
+    <string name="rec_hint_pages">Butuh sekitar satu menit per halaman di ponsel terbaru, mungkin lebih lama di ponsel lama. Semuanya tetap di ponselmu.</string>
     <string name="phase_prepare">Menyiapkan foto</string>
     <string name="phase_segment">Mencari garis paranada dan simbol</string>
     <string name="phase_staffs">Mengurutkan paranada</string>
@@ -153,6 +152,12 @@
     <string name="pro_f_hands">Bisukan satu tangan</string>
     <string name="pro_f_loop">Ulangi birama dalam loop</string>
     <string name="pro_f_tempo">Ubah tempo, metronom</string>
+    <string name="export_midi">Ekspor sebagai MIDI</string>
+    <string name="export_midi_desc">File MIDI (.mid) untuk perangkat lunak musik: satu trek per tangan, dengan tempo yang kamu atur.</string>
+    <string name="share">Bagikan</string>
+    <string name="export_saved">File MIDI disimpan</string>
+    <string name="export_failed">File MIDI tidak dapat dibuat.</string>
+    <string name="pro_f_midi">Ekspor sebagai file MIDI</string>
     <string name="pro_buy">Buka seharga %1$s</string>
     <string name="pro_buy_noprice">Buka</string>
     <string name="pro_restore">Pulihkan pembelian</string>

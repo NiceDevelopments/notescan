@@ -17,7 +17,6 @@
     </plurals>
     <string name="menu_open_pdf">PDF-Datei öffnen</string>
     <string name="menu_open_musicxml">MusicXML-Datei öffnen</string>
-    <string name="menu_light">Helle Darstellung</string>
     <string name="menu_dark">Dunkle Darstellung</string>
     <string name="take_photo">Notenblatt fotografieren</string>
     <string name="pick_gallery">Foto aus der Galerie wählen</string>
@@ -135,8 +134,8 @@
         <item quantity="other">%1$d Notenköpfe in %2$d Zeilen gefunden</item>
     </plurals>
     <string name="progress_of">%1$d von %2$d</string>
-    <string name="rec_hint">Dauert etwa eine Minute. Alles bleibt auf dem Handy.</string>
-    <string name="rec_hint_pages">Dauert etwa eine Minute je Seite. Alles bleibt auf dem Handy.</string>
+    <string name="rec_hint">Braucht bei aktuellen Smartphones zirka eine Minute, bei älteren ggf. länger. Alles bleibt auf dem Handy.</string>
+    <string name="rec_hint_pages">Braucht bei aktuellen Smartphones zirka eine Minute je Seite, bei älteren ggf. länger. Alles bleibt auf dem Handy.</string>
     <string name="phase_prepare">Foto vorbereiten</string>
     <string name="phase_segment">Notenlinien und Zeichen finden</string>
     <string name="phase_staffs">Notenzeilen ordnen</string>
@@ -165,6 +164,12 @@
     <string name="pro_f_hands">Eine Hand stumm schalten</string>
     <string name="pro_f_loop">Takte in Schleife spielen</string>
     <string name="pro_f_tempo">Tempo ändern, Metronom</string>
+    <string name="export_midi">Als MIDI exportieren</string>
+    <string name="export_midi_desc">MIDI-Datei (.mid) für Musikprogramme: eine Spur je Hand, im eingestellten Tempo.</string>
+    <string name="share">Teilen</string>
+    <string name="export_saved">MIDI-Datei gespeichert</string>
+    <string name="export_failed">Die MIDI-Datei konnte nicht erstellt werden.</string>
+    <string name="pro_f_midi">Als MIDI-Datei exportieren</string>
     <string name="pro_buy">Für %1$s freischalten</string>
     <string name="pro_buy_noprice">Freischalten</string>
     <string name="pro_restore">Kauf wiederherstellen</string>

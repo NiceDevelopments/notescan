@@ -1,0 +1,3 @@
+New in NoteScan Pro: save or share pieces as a MIDI file – one track per hand, in the tempo you have set.
+The note on how long recognition takes now mentions older phones too.
+Tidier menu: theme, rating, more apps and licenses are now in the settings.

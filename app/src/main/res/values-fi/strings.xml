@@ -16,7 +16,6 @@
     </plurals>
     <string name="menu_open_pdf">Avaa PDF-tiedosto</string>
     <string name="menu_open_musicxml">Avaa MusicXML-tiedosto</string>
-    <string name="menu_light">Vaalea teema</string>
     <string name="menu_dark">Tumma teema</string>
     <string name="take_photo">Kuvaa nuotit</string>
     <string name="pick_gallery">Valitse kuva galleriasta</string>
@@ -129,8 +128,8 @@
         <item quantity="other">%1$d nuotinpäätä löytyi %2$d riviltä</item>
     </plurals>
     <string name="progress_of">%1$d / %2$d</string>
-    <string name="rec_hint">Kestää noin minuutin. Kaikki pysyy puhelimessa.</string>
-    <string name="rec_hint_pages">Kestää noin minuutin sivua kohden. Kaikki pysyy puhelimessa.</string>
+    <string name="rec_hint">Kestää uusilla puhelimilla noin minuutin, vanhemmilla mahdollisesti pidempään. Kaikki pysyy puhelimessa.</string>
+    <string name="rec_hint_pages">Kestää uusilla puhelimilla noin minuutin sivua kohden, vanhemmilla mahdollisesti pidempään. Kaikki pysyy puhelimessa.</string>
     <string name="phase_prepare">Valmistellaan kuvaa</string>
     <string name="phase_segment">Etsitään viivastoja ja merkkejä</string>
     <string name="phase_staffs">Järjestetään nuottirivit</string>
@@ -158,6 +157,12 @@
     <string name="pro_f_hands">Mykistä toinen käsi</string>
     <string name="pro_f_loop">Soita tahteja silmukassa</string>
     <string name="pro_f_tempo">Muuta tempoa, metronomi</string>
+    <string name="export_midi">Vie MIDI-tiedostona</string>
+    <string name="export_midi_desc">MIDI-tiedosto (.mid) musiikkiohjelmille: oma raita kummallekin kädelle, asetetussa tempossa.</string>
+    <string name="share">Jaa</string>
+    <string name="export_saved">MIDI-tiedosto tallennettu</string>
+    <string name="export_failed">MIDI-tiedostoa ei voitu luoda.</string>
+    <string name="pro_f_midi">Vienti MIDI-tiedostona</string>
     <string name="pro_buy">Avaa hintaan %1$s</string>
     <string name="pro_buy_noprice">Avaa</string>
     <string name="pro_restore">Palauta osto</string>

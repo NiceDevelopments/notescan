@@ -15,7 +15,6 @@
     </plurals>
     <string name="menu_open_pdf">PDF 파일 열기</string>
     <string name="menu_open_musicxml">MusicXML 파일 열기</string>
-    <string name="menu_light">밝은 테마</string>
     <string name="menu_dark">어두운 테마</string>
     <string name="take_photo">악보 촬영</string>
     <string name="pick_gallery">갤러리에서 사진 선택</string>
@@ -125,8 +124,8 @@
         <item quantity="other">%2$d줄에서 음표 머리 %1$d개 발견</item>
     </plurals>
     <string name="progress_of">%1$d/%2$d</string>
-    <string name="rec_hint">약 1분 걸립니다. 모든 것이 휴대폰에만 남습니다.</string>
-    <string name="rec_hint_pages">페이지당 약 1분 걸립니다. 모든 것이 휴대폰에만 남습니다.</string>
+    <string name="rec_hint">최신 휴대폰에서는 약 1분, 오래된 기기에서는 더 걸릴 수 있습니다. 모든 것이 휴대폰에만 남습니다.</string>
+    <string name="rec_hint_pages">최신 휴대폰에서는 페이지당 약 1분, 오래된 기기에서는 더 걸릴 수 있습니다. 모든 것이 휴대폰에만 남습니다.</string>
     <string name="phase_prepare">사진 준비 중</string>
     <string name="phase_segment">오선과 기호 찾는 중</string>
     <string name="phase_staffs">보표 정리 중</string>
@@ -153,6 +152,12 @@
     <string name="pro_f_hands">한 손 음소거</string>
     <string name="pro_f_loop">마디 반복 재생</string>
     <string name="pro_f_tempo">템포 변경, 메트로놈</string>
+    <string name="export_midi">MIDI로 내보내기</string>
+    <string name="export_midi_desc">음악 프로그램용 MIDI 파일(.mid): 손마다 트랙 하나, 설정한 템포로 저장됩니다.</string>
+    <string name="share">공유</string>
+    <string name="export_saved">MIDI 파일을 저장했습니다</string>
+    <string name="export_failed">MIDI 파일을 만들 수 없습니다.</string>
+    <string name="pro_f_midi">MIDI 파일로 내보내기</string>
     <string name="pro_buy">%1$s에 잠금 해제</string>
     <string name="pro_buy_noprice">잠금 해제</string>
     <string name="pro_restore">구매 복원</string>

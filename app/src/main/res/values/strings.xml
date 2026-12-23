@@ -21,7 +21,6 @@
     </plurals>
     <string name="menu_open_pdf">Open PDF file</string>
     <string name="menu_open_musicxml">Open MusicXML file</string>
-    <string name="menu_light">Light theme</string>
     <string name="menu_dark">Dark theme</string>
     <string name="take_photo">Photograph sheet music</string>
     <string name="pick_gallery">Choose photo from gallery</string>
@@ -144,8 +143,8 @@
         <item quantity="other">%1$d noteheads found in %2$d lines</item>
     </plurals>
     <string name="progress_of">%1$d of %2$d</string>
-    <string name="rec_hint">Takes about a minute. Everything stays on your phone.</string>
-    <string name="rec_hint_pages">Takes about a minute per page. Everything stays on your phone.</string>
+    <string name="rec_hint">Takes about a minute on current phones, possibly longer on older ones. Everything stays on your phone.</string>
+    <string name="rec_hint_pages">Takes about a minute per page on current phones, possibly longer on older ones. Everything stays on your phone.</string>
     <string name="phase_prepare">Preparing the photo</string>
     <string name="phase_segment">Finding staff lines and symbols</string>
     <string name="phase_staffs">Ordering the staves</string>
@@ -176,6 +175,12 @@
     <string name="pro_f_hands">Mute one hand</string>
     <string name="pro_f_loop">Loop bars</string>
     <string name="pro_f_tempo">Change the tempo, use the metronome</string>
+    <string name="export_midi">Export as MIDI</string>
+    <string name="export_midi_desc">A MIDI file (.mid) for music software: one track per hand, in the tempo you have set.</string>
+    <string name="share">Share</string>
+    <string name="export_saved">MIDI file saved</string>
+    <string name="export_failed">The MIDI file couldn’t be created.</string>
+    <string name="pro_f_midi">Export as a MIDI file</string>
     <string name="pro_buy">Unlock for %1$s</string>
     <string name="pro_buy_noprice">Unlock</string>
     <string name="pro_restore">Restore purchase</string>

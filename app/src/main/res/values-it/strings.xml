@@ -17,7 +17,6 @@
     </plurals>
     <string name="menu_open_pdf">Apri file PDF</string>
     <string name="menu_open_musicxml">Apri file MusicXML</string>
-    <string name="menu_light">Tema chiaro</string>
     <string name="menu_dark">Tema scuro</string>
     <string name="take_photo">Fotografa lo spartito</string>
     <string name="pick_gallery">Scegli una foto dalla galleria</string>
@@ -133,8 +132,8 @@
         <item quantity="other">%1$d teste di nota trovate in %2$d righi</item>
     </plurals>
     <string name="progress_of">%1$d di %2$d</string>
-    <string name="rec_hint">Ci vuole circa un minuto. Tutto resta sul telefono.</string>
-    <string name="rec_hint_pages">Ci vuole circa un minuto per pagina. Tutto resta sul telefono.</string>
+    <string name="rec_hint">Ci vuole circa un minuto sui telefoni recenti, forse di più su quelli meno recenti. Tutto resta sul telefono.</string>
+    <string name="rec_hint_pages">Ci vuole circa un minuto per pagina sui telefoni recenti, forse di più su quelli meno recenti. Tutto resta sul telefono.</string>
     <string name="phase_prepare">Preparazione della foto</string>
     <string name="phase_segment">Ricerca di pentagrammi e segni</string>
     <string name="phase_staffs">Ordinamento dei righi</string>
@@ -163,6 +162,12 @@
     <string name="pro_f_hands">Silenziare una mano</string>
     <string name="pro_f_loop">Ripetere battute in loop</string>
     <string name="pro_f_tempo">Cambiare il tempo, metronomo</string>
+    <string name="export_midi">Esporta come MIDI</string>
+    <string name="export_midi_desc">File MIDI (.mid) per programmi musicali: una traccia per mano, al tempo impostato.</string>
+    <string name="share">Condividi</string>
+    <string name="export_saved">File MIDI salvato</string>
+    <string name="export_failed">Impossibile creare il file MIDI.</string>
+    <string name="pro_f_midi">Esportare come file MIDI</string>
     <string name="pro_buy">Sblocca per %1$s</string>
     <string name="pro_buy_noprice">Sblocca</string>
     <string name="pro_restore">Ripristina acquisto</string>
