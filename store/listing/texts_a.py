@@ -39,6 +39,7 @@ NoteScan Pro – one-time purchase, no subscription
 • Mute one hand to practice the other
 • Loop bars
 • Change the tempo and use the metronome
+• Export as a MIDI file, for example to keep editing on a computer
 
 Privacy
 Recognition runs entirely on your device. No account, no ads, no tracking. NoteScan is open source (AGPL-3.0).
@@ -79,6 +80,7 @@ NoteScan Pro – einmaliger Kauf, kein Abo
 • Eine Hand stumm schalten, um die andere zu üben
 • Takte in Schleife spielen
 • Tempo ändern und Metronom
+• Als MIDI-Datei exportieren, z. B. zum Weiterbearbeiten am PC
 
 Datenschutz
 Die Erkennung läuft vollständig auf deinem Gerät. Kein Konto, keine Werbung, kein Tracking. NoteScan ist Open Source (AGPL-3.0).
@@ -119,6 +121,7 @@ NoteScan Pro – achat unique, sans abonnement
 • Couper une main pour travailler l’autre
 • Jouer des mesures en boucle
 • Changer le tempo et utiliser le métronome
+• Exporter en fichier MIDI, par exemple pour continuer à le modifier sur ordinateur
 
 Confidentialité
 La reconnaissance se fait entièrement sur ton appareil. Pas de compte, pas de publicité, pas de suivi. NoteScan est open source (AGPL-3.0).
@@ -159,6 +162,7 @@ NoteScan Pro – compra única, sin suscripción
 • Silenciar una mano para practicar la otra
 • Repetir compases en bucle
 • Cambiar el tempo y usar el metrónomo
+• Exportar como archivo MIDI, por ejemplo para seguir editándolo en el ordenador
 
 Privacidad
 El reconocimiento funciona por completo en tu dispositivo. Sin cuenta, sin anuncios, sin seguimiento. NoteScan es de código abierto (AGPL-3.0).
@@ -199,6 +203,7 @@ NoteScan Pro – acquisto unico, nessun abbonamento
 • Silenziare una mano per studiare l’altra
 • Ripetere battute in loop
 • Cambiare il tempo e usare il metronomo
+• Esportare come file MIDI, ad esempio per continuare a modificarlo al computer
 
 Privacy
 Il riconoscimento avviene interamente sul tuo dispositivo. Nessun account, nessuna pubblicità, nessun tracciamento. NoteScan è open source (AGPL-3.0).
@@ -239,6 +244,7 @@ NoteScan Pro – compra única, sem assinatura
 • Silenciar uma mão para praticar a outra
 • Repetir compassos em loop
 • Mudar o andamento e usar o metrônomo
+• Exportar como arquivo MIDI, por exemplo para continuar editando no computador
 
 Privacidade
 O reconhecimento acontece inteiramente no seu aparelho. Sem conta, sem anúncios, sem rastreamento. O NoteScan é de código aberto (AGPL-3.0).
@@ -279,6 +285,7 @@ NoteScan Pro – eenmalige aankoop, geen abonnement
 • Eén hand dempen om de andere te oefenen
 • Maten in een lus spelen
 • Tempo aanpassen en de metronoom gebruiken
+• Exporteren als midi-bestand, bijvoorbeeld om verder te bewerken op de computer
 
 Privacy
 De herkenning gebeurt volledig op je apparaat. Geen account, geen advertenties, geen tracking. NoteScan is open source (AGPL-3.0).

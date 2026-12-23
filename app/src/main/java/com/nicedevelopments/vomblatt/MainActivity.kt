@@ -227,6 +227,12 @@ class MainActivity : ComponentActivity() {
             Screen.Library -> LibraryScreen(
                 pieces = pieces,
                 onOpen = { screen = Screen.Piece(it) },
+                onDelete = { list ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { list.forEach { app.library.delete(it) } }
+                        refresh()
+                    }
+                },
                 onCamera = { screen = Screen.Capture },
                 onGallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onImportXml = { openXml.launch(arrayOf("application/vnd.recordare.musicxml+xml", "application/xml", "text/xml", "*/*")) },

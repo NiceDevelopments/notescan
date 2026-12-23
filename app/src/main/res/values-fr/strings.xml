@@ -175,4 +175,13 @@
     <string name="pro_unavailable">L’achat n’est possible que via Google Play.</string>
     <string name="pro_none_found">Aucun achat trouvé pour ce compte Google.</string>
     <string name="pro_thanks">NoteScan Pro est débloqué. Merci !</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d sélectionné</item>
+        <item quantity="other">%d sélectionnés</item>
+    </plurals>
+    <string name="select_all">Tout sélectionner</string>
+    <plurals name="delete_many_title">
+        <item quantity="one">Supprimer %d morceau ?</item>
+        <item quantity="other">Supprimer %d morceaux ?</item>
+    </plurals>
 </resources>

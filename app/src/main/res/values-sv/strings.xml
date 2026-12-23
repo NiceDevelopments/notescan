@@ -170,4 +170,13 @@
     <string name="pro_unavailable">Köpet går bara att göra via Google Play.</string>
     <string name="pro_none_found">Inget köp hittades för det här Google-kontot.</string>
     <string name="pro_thanks">NoteScan Pro är upplåst. Tack!</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d markerat</item>
+        <item quantity="other">%d markerade</item>
+    </plurals>
+    <string name="select_all">Markera alla</string>
+    <plurals name="delete_many_title">
+        <item quantity="one">Radera %d stycke?</item>
+        <item quantity="other">Radera %d stycken?</item>
+    </plurals>
 </resources>

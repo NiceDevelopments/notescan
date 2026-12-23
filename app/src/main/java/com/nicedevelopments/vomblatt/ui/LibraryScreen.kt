@@ -37,6 +37,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
@@ -71,6 +76,7 @@ import androidx.compose.material.icons.outlined.WorkspacePremium
 fun LibraryScreen(
     pieces: List<PieceInfo>,
     onOpen: (PieceInfo) -> Unit,
+    onDelete: (List<PieceInfo>) -> Unit,
     onCamera: () -> Unit,
     onGallery: () -> Unit,
     onImportXml: () -> Unit,
@@ -85,6 +91,11 @@ fun LibraryScreen(
     var menu by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     var moreApps by remember { mutableStateOf(false) }
+    // Auswahlmodus (Stück gedrückt halten): IDs der angekreuzten Stücke, null = aus
+    var selection by remember { mutableStateOf<Set<String>?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val sel = selection
+    androidx.activity.compose.BackHandler(sel != null) { selection = null }
     val context = androidx.compose.ui.platform.LocalContext.current
     if (moreApps) MoreAppsDialog { moreApps = false }
     Box(Modifier.fillMaxSize().background(ink.bg)) {
@@ -93,7 +104,19 @@ fun LibraryScreen(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 140.dp),
         ) {
             item {
-                Row(
+                if (sel != null) Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(top = 28.dp, bottom = 6.dp).height(80.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconAction(Icons.Outlined.Close, stringResource(R.string.cancel), { selection = null }, Modifier.offset(x = (-12).dp))
+                    Text(
+                        pluralStringResource(R.plurals.selected_count, sel.size, sel.size),
+                        style = Type.title, color = ink.ink, modifier = Modifier.weight(1f),
+                    )
+                    TextButton({ selection = pieces.map { it.id }.toSet() }, enabled = sel.size < pieces.size) {
+                        Text(stringResource(R.string.select_all), style = Type.label)
+                    }
+                } else Row(
                     Modifier.fillMaxWidth().statusBarsPadding().padding(top = 28.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
@@ -136,7 +159,16 @@ fun LibraryScreen(
                 Spacer(Modifier.height(20.dp))
             }
             if (pieces.isEmpty()) item { EmptyState() }
-            items(pieces, key = { it.id }) { p -> PieceRow(p) { onOpen(p) } }
+            items(pieces, key = { it.id }) { p ->
+                PieceRow(
+                    p, selecting = sel != null, checked = sel?.contains(p.id) == true,
+                    onClick = {
+                        if (sel == null) onOpen(p)
+                        else selection = (if (p.id in sel) sel - p.id else sel + p.id).takeIf { it.isNotEmpty() }
+                    },
+                    onLongClick = { selection = (sel ?: emptySet()) + p.id },
+                )
+            }
         }
 
         // Aktionen unten, mit dem Daumen erreichbar
@@ -150,9 +182,28 @@ fun LibraryScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PrimaryButton(stringResource(R.string.take_photo), Icons.Outlined.CameraAlt, onCamera, Modifier.weight(1f))
-            IconAction(Icons.Outlined.Image, stringResource(R.string.pick_gallery), onGallery, size = 56.dp, filled = true)
+            if (sel != null) {
+                PrimaryButton(stringResource(R.string.delete), Icons.Outlined.Delete, { confirmDelete = true }, Modifier.weight(1f), enabled = sel.isNotEmpty())
+            } else {
+                PrimaryButton(stringResource(R.string.take_photo), Icons.Outlined.CameraAlt, onCamera, Modifier.weight(1f))
+                IconAction(Icons.Outlined.Image, stringResource(R.string.pick_gallery), onGallery, size = 56.dp, filled = true)
+            }
         }
+    }
+    if (confirmDelete && sel != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(pluralStringResource(R.plurals.delete_many_title, sel.size, sel.size), style = Type.item) },
+            text = { Text(stringResource(R.string.delete_body), style = Type.body) },
+            confirmButton = {
+                TextButton({
+                    confirmDelete = false
+                    onDelete(pieces.filter { it.id in sel })
+                    selection = null
+                }) { Text(stringResource(R.string.delete), color = ink.warn) }
+            },
+            dismissButton = { TextButton({ confirmDelete = false }) { Text(stringResource(R.string.keep)) } },
+        )
     }
     if (settings) SettingsDialog(
         dark, onDark, isPro,
@@ -177,8 +228,10 @@ private fun EmptyState() {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PieceRow(p: PieceInfo, onClick: () -> Unit) {
+private fun PieceRow(p: PieceInfo, selecting: Boolean, checked: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val ink = LocalInk.current
     val thumb by produceState<ImageBitmap?>(null, p.id) {
         value = withContext(Dispatchers.IO) {
@@ -190,11 +243,20 @@ private fun PieceRow(p: PieceInfo, onClick: () -> Unit) {
             .fillMaxWidth()
             .padding(vertical = 5.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(ink.surface)
-            .clickable(onClick = onClick)
+            .background(if (checked) ink.raised else ink.surface)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onLongClick() },
+            )
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selecting) {
+            Checkbox(
+                checked, null, Modifier.padding(end = 10.dp),
+                colors = CheckboxDefaults.colors(checkedColor = ink.accent, uncheckedColor = ink.ink2, checkmarkColor = ink.bg),
+            )
+        }
         Box(
             Modifier.size(width = 56.dp, height = 72.dp).clip(RoundedCornerShape(10.dp)).background(ink.raised),
             contentAlignment = Alignment.Center,

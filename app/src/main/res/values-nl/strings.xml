@@ -170,4 +170,13 @@
     <string name="pro_unavailable">De aankoop kan alleen via Google Play.</string>
     <string name="pro_none_found">Geen aankoop gevonden voor dit Google-account.</string>
     <string name="pro_thanks">NoteScan Pro is ontgrendeld. Bedankt!</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d geselecteerd</item>
+        <item quantity="other">%d geselecteerd</item>
+    </plurals>
+    <string name="select_all">Alles selecteren</string>
+    <plurals name="delete_many_title">
+        <item quantity="one">%d stuk verwijderen?</item>
+        <item quantity="other">%d stukken verwijderen?</item>
+    </plurals>
 </resources>

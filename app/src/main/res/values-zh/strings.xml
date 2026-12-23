@@ -165,4 +165,11 @@
     <string name="pro_unavailable">只能通过 Google Play 购买。</string>
     <string name="pro_none_found">未找到此 Google 账号的购买记录。</string>
     <string name="pro_thanks">NoteScan Pro 已解锁。谢谢！</string>
+    <plurals name="selected_count">
+        <item quantity="other">已选择 %d 项</item>
+    </plurals>
+    <string name="select_all">全选</string>
+    <plurals name="delete_many_title">
+        <item quantity="other">删除 %d 首乐曲？</item>
+    </plurals>
 </resources>

@@ -165,4 +165,11 @@
     <string name="pro_unavailable">Pembelian hanya tersedia melalui Google Play.</string>
     <string name="pro_none_found">Tidak ditemukan pembelian untuk akun Google ini.</string>
     <string name="pro_thanks">NoteScan Pro sudah terbuka. Terima kasih!</string>
+    <plurals name="selected_count">
+        <item quantity="other">%d dipilih</item>
+    </plurals>
+    <string name="select_all">Pilih semua</string>
+    <plurals name="delete_many_title">
+        <item quantity="other">Hapus %d lagu?</item>
+    </plurals>
 </resources>

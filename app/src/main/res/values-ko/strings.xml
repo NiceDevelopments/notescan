@@ -165,4 +165,11 @@
     <string name="pro_unavailable">구매는 Google Play를 통해서만 가능합니다.</string>
     <string name="pro_none_found">이 Google 계정의 구매 내역을 찾지 못했습니다.</string>
     <string name="pro_thanks">NoteScan Pro가 잠금 해제되었습니다. 감사합니다!</string>
+    <plurals name="selected_count">
+        <item quantity="other">%d개 선택됨</item>
+    </plurals>
+    <string name="select_all">모두 선택</string>
+    <plurals name="delete_many_title">
+        <item quantity="other">%d곡을 삭제할까요?</item>
+    </plurals>
 </resources>

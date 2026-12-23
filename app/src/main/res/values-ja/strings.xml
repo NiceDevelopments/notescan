@@ -165,4 +165,11 @@
     <string name="pro_unavailable">購入はGoogle Playからのみ可能です。</string>
     <string name="pro_none_found">このGoogleアカウントの購入は見つかりませんでした。</string>
     <string name="pro_thanks">NoteScan Proのロックを解除しました。ありがとうございます！</string>
+    <plurals name="selected_count">
+        <item quantity="other">%d件選択中</item>
+    </plurals>
+    <string name="select_all">すべて選択</string>
+    <plurals name="delete_many_title">
+        <item quantity="other">%d曲を削除しますか？</item>
+    </plurals>
 </resources>

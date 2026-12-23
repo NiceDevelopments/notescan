@@ -180,4 +180,17 @@
     <string name="pro_unavailable">Покупка доступна только через Google Play.</string>
     <string name="pro_none_found">Для этого аккаунта Google покупка не найдена.</string>
     <string name="pro_thanks">NoteScan Pro открыт. Спасибо!</string>
+    <plurals name="selected_count">
+        <item quantity="one">Выбрана %d</item>
+        <item quantity="few">Выбрано %d</item>
+        <item quantity="many">Выбрано %d</item>
+        <item quantity="other">Выбрано %d</item>
+    </plurals>
+    <string name="select_all">Выбрать все</string>
+    <plurals name="delete_many_title">
+        <item quantity="one">Удалить %d пьесу?</item>
+        <item quantity="few">Удалить %d пьесы?</item>
+        <item quantity="many">Удалить %d пьес?</item>
+        <item quantity="other">Удалить %d пьесы?</item>
+    </plurals>
 </resources>

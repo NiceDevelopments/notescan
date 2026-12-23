@@ -165,4 +165,11 @@
     <string name="pro_unavailable">ซื้อได้ผ่าน Google Play เท่านั้น</string>
     <string name="pro_none_found">ไม่พบการซื้อสำหรับบัญชี Google นี้</string>
     <string name="pro_thanks">ปลดล็อก NoteScan Pro แล้ว ขอบคุณ!</string>
+    <plurals name="selected_count">
+        <item quantity="other">เลือกแล้ว %d รายการ</item>
+    </plurals>
+    <string name="select_all">เลือกทั้งหมด</string>
+    <plurals name="delete_many_title">
+        <item quantity="other">ลบ %d เพลงใช่ไหม</item>
+    </plurals>
 </resources>

@@ -170,4 +170,13 @@
     <string name="pro_unavailable">Købet kan kun foretages via Google Play.</string>
     <string name="pro_none_found">Der blev ikke fundet noget køb for denne Google-konto.</string>
     <string name="pro_thanks">NoteScan Pro er låst op. Tak!</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d valgt</item>
+        <item quantity="other">%d valgt</item>
+    </plurals>
+    <string name="select_all">Vælg alle</string>
+    <plurals name="delete_many_title">
+        <item quantity="one">Slet %d stykke?</item>
+        <item quantity="other">Slet %d stykker?</item>
+    </plurals>
 </resources>

@@ -170,4 +170,13 @@
     <string name="pro_unavailable">Osto on mahdollinen vain Google Playn kautta.</string>
     <string name="pro_none_found">Tälle Google-tilille ei löytynyt ostoa.</string>
     <string name="pro_thanks">NoteScan Pro on avattu. Kiitos!</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d valittu</item>
+        <item quantity="other">%d valittu</item>
+    </plurals>
+    <string name="select_all">Valitse kaikki</string>
+    <plurals name="delete_many_title">
+        <item quantity="one">Poistetaanko %d kappale?</item>
+        <item quantity="other">Poistetaanko %d kappaletta?</item>
+    </plurals>
 </resources>

@@ -170,4 +170,13 @@
     <string name="pro_unavailable">ख़रीद केवल Google Play के ज़रिए हो सकती है।</string>
     <string name="pro_none_found">इस Google खाते के लिए कोई ख़रीद नहीं मिली।</string>
     <string name="pro_thanks">NoteScan Pro अनलॉक हो गया। धन्यवाद!</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d चुना गया</item>
+        <item quantity="other">%d चुने गए</item>
+    </plurals>
+    <string name="select_all">सभी चुनें</string>
+    <plurals name="delete_many_title">
+        <item quantity="one">%d पीस हटाएँ?</item>
+        <item quantity="other">%d पीस हटाएँ?</item>
+    </plurals>
 </resources>

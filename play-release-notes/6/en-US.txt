@@ -1,0 +1,1 @@
+Delete several pieces at once: press and hold a piece in the library, tick more, then tap “Delete”.

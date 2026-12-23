@@ -190,4 +190,21 @@
     <string name="pro_unavailable">لا يمكن الشراء إلا عبر Google Play.</string>
     <string name="pro_none_found">لم يتم العثور على عملية شراء لحساب Google هذا.</string>
     <string name="pro_thanks">تم فتح NoteScan Pro. شكرًا!</string>
+    <plurals name="selected_count">
+        <item quantity="zero">لم يُحدَّد شيء</item>
+        <item quantity="one">تم تحديد واحدة</item>
+        <item quantity="two">تم تحديد اثنتين</item>
+        <item quantity="few">تم تحديد %d</item>
+        <item quantity="many">تم تحديد %d</item>
+        <item quantity="other">تم تحديد %d</item>
+    </plurals>
+    <string name="select_all">تحديد الكل</string>
+    <plurals name="delete_many_title">
+        <item quantity="zero">حذف %d مقطوعة؟</item>
+        <item quantity="one">حذف مقطوعة واحدة؟</item>
+        <item quantity="two">حذف مقطوعتين؟</item>
+        <item quantity="few">حذف %d مقطوعات؟</item>
+        <item quantity="many">حذف %d مقطوعة؟</item>
+        <item quantity="other">حذف %d مقطوعة؟</item>
+    </plurals>
 </resources>
