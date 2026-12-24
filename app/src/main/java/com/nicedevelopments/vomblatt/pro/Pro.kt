@@ -2,7 +2,16 @@ package com.nicedevelopments.vomblatt.pro
 
 import android.app.Activity
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -162,38 +170,42 @@ fun ProSheet(pro: ProBilling, activity: Activity) {
     if (!pro.sheet.value) return
     val ink = LocalInk.current
     val unlocked = pro.isPro.value
-    AlertDialog(
-        onDismissRequest = { pro.sheet.value = false },
-        title = { Text(stringResource(R.string.pro_title), style = Type.title) },
-        text = {
-            Column {
+    // eigener Aufbau statt AlertDialog: die Liste rollt, Kaufknopf und „Nicht jetzt“ bleiben immer sichtbar
+    // (Querformat, große Schrift)
+    Dialog(onDismissRequest = { pro.sheet.value = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.padding(horizontal = 20.dp, vertical = 12.dp).widthIn(max = 480.dp).fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp)).background(ink.surface).padding(horizontal = 24.dp).padding(top = 22.dp, bottom = 8.dp),
+        ) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.pro_title), style = Type.title, color = ink.ink)
+                Spacer(Modifier.height(10.dp))
                 Text(stringResource(R.string.pro_lead), style = Type.body, color = ink.ink2)
-                Spacer(Modifier.height(14.dp))
-                for (f in listOf(R.string.pro_f_pages, R.string.pro_f_hands, R.string.pro_f_loop, R.string.pro_f_tempo, R.string.pro_f_midi)) {
+                Spacer(Modifier.height(12.dp))
+                for (f in listOf(R.string.pro_f_pages, R.string.pro_f_hands, R.string.pro_f_loop, R.string.pro_f_tempo, R.string.pro_f_transpose, R.string.pro_f_midi)) {
                     Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Check, null, tint = ink.accent, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(stringResource(f), style = Type.body, color = ink.ink)
                     }
                 }
-                pro.message.value?.let {
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(it), style = Type.label, color = if (it == R.string.pro_thanks) ink.accent else ink.warn)
-                }
-                if (!unlocked) {
-                    Spacer(Modifier.height(18.dp))
-                    PrimaryButton(
-                        pro.price.value?.let { stringResource(R.string.pro_buy, it) } ?: stringResource(R.string.pro_buy_noprice),
-                        null, { pro.buy(activity) }, Modifier.fillMaxWidth(),
-                    )
-                }
             }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            pro.message.value?.let {
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(it), style = Type.label, color = if (it == R.string.pro_thanks) ink.accent else ink.warn)
+            }
+            if (!unlocked) {
+                Spacer(Modifier.height(14.dp))
+                PrimaryButton(
+                    pro.price.value?.let { stringResource(R.string.pro_buy, it) } ?: stringResource(R.string.pro_buy_noprice),
+                    null, { pro.buy(activity) }, Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (!unlocked) TextButton({ pro.restore() }) { Text(stringResource(R.string.pro_restore)) }
                 TextButton({ pro.sheet.value = false }) { Text(stringResource(if (unlocked) R.string.done else R.string.pro_later)) }
             }
-        },
-    )
+        }
+    }
 }

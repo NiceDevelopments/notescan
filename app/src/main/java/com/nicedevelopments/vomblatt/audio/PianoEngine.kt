@@ -52,7 +52,11 @@ class PianoEngine(context: Context) {
     @Volatile var bpm: Double = 100.0
     @Volatile var playRight = true
     @Volatile var playLeft = true
+    /** Weitere Stimmen über dem Klavier (Gesang …). */
+    @Volatile var playVoice = true
     @Volatile var metronome = false
+    /** Vor dem Start einen Takt vorzählen. */
+    @Volatile var withCountIn = false
     @Volatile var loop: IntRange? = null
     @Volatile private var playingFlag = false
 
@@ -92,30 +96,46 @@ class PianoEngine(context: Context) {
 
     // ------------------------------------------------------------------ API
 
-    fun setPerformance(p: Performance) = post {
-        stopAll(fast = true)
-        perf = p
-        seekInternal(0.0)
-        playingFlag = false; _playing.value = false
+    /** Neues Stück: von vorn. [keep]: dasselbe Stück nach einer Korrektur – Stelle und Wiedergabe laufen weiter. */
+    fun setPerformance(p: Performance, keep: Boolean = false, at: Int? = null) = post {
+        countIn = 0
+        if (keep && perf != null) {
+            val was = playingFlag
+            // Vorhörtöne (staff −1) der Korrektur klingen aus, nur die alte Fassung verstummt
+            for (v in voices) if (v.active && v.staff >= 0) v.release(0.08)
+            val here = at?.toDouble() ?: tick
+            perf = p
+            seekInternal(here)
+            playingFlag = was
+        } else {
+            stopAll(fast = true)
+            perf = p
+            seekInternal(0.0)
+            playingFlag = false; _playing.value = false
+        }
     }
 
     fun play() = post {
         val p = perf ?: return@post
-        if (tick >= p.totalTicks - 1) seekInternal(loop?.first?.toDouble() ?: 0.0)
+        val lp = loop
+        if (tick >= p.totalTicks - 1) seekInternal(lp?.first?.toDouble() ?: 0.0)
+        // außerhalb der Schleife angehalten oder gespult: am Schleifenanfang beginnen
+        if (lp != null && (tick < lp.first || tick >= lp.last)) seekInternal(lp.first.toDouble())
+        if (withCountIn) startCountIn(p)
         playingFlag = true; _playing.value = true
     }
 
     fun pause() = post {
         // an der zuletzt gehörten Stelle stehen bleiben (nicht an der schon erzeugten, noch nicht hörbaren) – sonst
         // springt der Balken beim Anhalten vor, und beim Weiterspielen fehlt ein Stück
-        val heard = positionTick
-        playingFlag = false
+        val heard = if (countIn > 0) tick else positionTick
+        playingFlag = false; countIn = 0
         stopAll(fast = false)
         if (heard in 0.0..tick) seekInternal(heard)
         _playing.value = false // erst jetzt: die Anzeige liest danach schon die gehörte Stelle
     }
 
-    fun seek(t: Int) = post { stopAll(fast = true); seekInternal(t.toDouble()) }
+    fun seek(t: Int) = post { countIn = 0; stopAll(fast = true); seekInternal(t.toDouble()) }
 
     /** Einzelnen Ton sofort anspielen, z. B. beim Antippen einer Note. */
     fun preview(midi: Int, velocity: Int = 80, seconds: Double = 0.9) = post {
@@ -146,7 +166,7 @@ class PianoEngine(context: Context) {
             if (!started) { track.play(); started = true }
 
             val chunkTick = tick
-            val chunkTpf = ticksPerFrame()
+            val chunkTpf = if (countIn > 0) 0.0 else ticksPerFrame()
             sequence()
             render(out)
             // merken, welcher Takt-Tick zu welchem ausgegebenen Sample gehört
@@ -198,11 +218,38 @@ class PianoEngine(context: Context) {
         positionTick = histTick[(histN - n) % HIST].coerceAtLeast(0.0)
     }
 
+    // Vorzähler (nur Audio-Thread): Länge, Position, nächster Schlag und Taktlänge in Ticks
+    private var countIn = 0
+    private var countPos = 0.0
+    private var countNext = 0
+    private var countBeat = TPQ
+    private var countBar = TPQ * 4
+
+    /** Ein Takt Klicks vor dem Einsatz; beginnt das Stück mitten im Takt (Auftakt), kommt dessen fehlender Teil dazu. */
+    private fun startCountIn(p: Performance) {
+        val pm = p.playedAt(tick.toInt()) ?: return
+        val inBar = pm.lead + pm.toNotated((tick - pm.tick).toInt())
+        countBeat = pm.beatTicks; countBar = pm.fullLength
+        // ganze Schläge zählen: steht der Einsatz zwischen zwei Schlägen, endet das Zählen entsprechend mittendrin
+        countIn = countBar + inBar % countBar
+        countPos = 0.0; countNext = 0
+    }
+
     private fun ticksPerFrame() = bpm * TPQ / 60.0 / sr
 
     private fun sequence() {
         val p = perf ?: return
         val tpf = ticksPerFrame()
+        if (playingFlag && countIn > 0) {
+            // Vorzähler: Klicks, die Musik steht noch; das Stück beginnt genau auf den Block nach dem letzten Schlag
+            countPos += chunk * tpf
+            if (countPos >= countNext) {
+                if (countNext < countIn) startClick(if (countNext % countBar == 0) clickHi else clickLo, if (countNext % countBar == 0) 0.55f else 0.42f)
+                countNext += countBeat
+            }
+            if (countPos >= countIn) countIn = 0
+            return
+        }
         if (playingFlag) {
             val end = tick + chunk * tpf
             val notes = p.notes
@@ -215,14 +262,14 @@ class PianoEngine(context: Context) {
             }
             while (nextIdx < notes.size && notes[nextIdx].tick < end) {
                 val n = notes[nextIdx++]
-                if ((n.staff == 0 && !playRight) || (n.staff == 1 && !playLeft)) continue
+                if ((n.staff == 0 && !playRight) || (n.staff == 1 && !playLeft) || (n.staff >= 2 && !playVoice)) continue
                 startNote(n.midi, n.velocity, (n.tick + n.length).toDouble(), n.staff, 0)
             }
             if (metronome) {
                 while (nextBeat < end) {
                     val pm = p.playedAt(nextBeat.toInt())
                     val beatTicks = pm?.beatTicks ?: TPQ
-                    val first = pm != null && nextBeat.toInt() == pm.tick
+                    val first = pm != null && pm.lead == 0 && nextBeat.toInt() == pm.tick
                     startClick(if (first) clickHi else clickLo, if (first) 0.55f else 0.38f)
                     nextBeat = nextBeatAfter(p, nextBeat + 0.5)
                 }
@@ -263,8 +310,10 @@ class PianoEngine(context: Context) {
         val pm = p.playedAt(t.toInt()) ?: return t
         // In notierter Zeit rechnen, damit Schläge bei Fermaten mit warten
         val rel = pm.toNotated(kotlin.math.ceil(t - pm.tick).toInt())
-        val k = (rel + pm.beatTicks - 1) / pm.beatTicks
-        var notated = k * pm.beatTicks
+        // im Auftakt liegen die Schläge so, dass der nächste volle Takt mit einer Eins beginnt
+        val shift = pm.lead % pm.beatTicks
+        val k = (rel + shift + pm.beatTicks - 1) / pm.beatTicks
+        var notated = k * pm.beatTicks - shift
         // In gedehnten Abschnitten können mehrere gespielte Ticks auf denselben notierten fallen
         while (notated < pm.notatedLength && pm.tick + pm.toPlayed(notated) < t) notated += pm.beatTicks
         return if (notated >= pm.notatedLength) (pm.tick + pm.length).toDouble() else (pm.tick + pm.toPlayed(notated)).toDouble()

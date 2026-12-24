@@ -41,14 +41,14 @@ data class Ink(
 
 val LightInk = Ink(
     bg = Color(0xFFF2F3F5), surface = Color(0xFFFFFFFF), raised = Color(0xFFE8EAEE),
-    ink = Color(0xFF16181D), ink2 = Color(0xFF5D6370), ink3 = Color(0xFF9399A4), line = Color(0xFFDADDE2),
+    ink = Color(0xFF16181D), ink2 = Color(0xFF5D6370), ink3 = Color(0xFF737985), line = Color(0xFFDADDE2),
     accent = Color(0xFF2B4BDB), onAccent = Color(0xFFFFFFFF), accentSoft = Color(0xFFE2E7FB),
     leftHand = Color(0xFF7086E8), warn = Color(0xFFC2410C), paper = Color(0xFFFFFFFF), dark = false,
 )
 
 val DarkInk = Ink(
     bg = Color(0xFF0E1014), surface = Color(0xFF171A20), raised = Color(0xFF21252D),
-    ink = Color(0xFFECEEF2), ink2 = Color(0xFF9AA0AC), ink3 = Color(0xFF656B77), line = Color(0xFF2A2E36),
+    ink = Color(0xFFECEEF2), ink2 = Color(0xFF9AA0AC), ink3 = Color(0xFF848A97), line = Color(0xFF2A2E36),
     accent = Color(0xFF8297FF), onAccent = Color(0xFF0E1014), accentSoft = Color(0xFF1E2540),
     leftHand = Color(0xFF4A5AA8), warn = Color(0xFFFB923C), paper = Color(0xFF171A20), dark = true,
 )
@@ -87,9 +87,19 @@ fun VomBlattTheme(dark: Boolean = false, content: @Composable () -> Unit) {
     val scheme = if (dark) darkColorScheme(
         primary = ink.accent, onPrimary = ink.onAccent, background = ink.bg, surface = ink.surface,
         onBackground = ink.ink, onSurface = ink.ink, surfaceVariant = ink.raised, outline = ink.line,
+        // Menüs und Dialoge: sonst Googles Lila-Töne
+        onSurfaceVariant = ink.ink2, outlineVariant = ink.line, surfaceTint = ink.surface, error = ink.warn,
+        surfaceContainerLowest = ink.surface, surfaceContainerLow = ink.surface, surfaceContainer = ink.surface,
+        surfaceContainerHigh = ink.surface, surfaceContainerHighest = ink.raised, surfaceBright = ink.surface, surfaceDim = ink.bg,
+        secondaryContainer = ink.accentSoft, onSecondaryContainer = ink.ink, primaryContainer = ink.accentSoft, onPrimaryContainer = ink.ink,
     ) else lightColorScheme(
         primary = ink.accent, onPrimary = ink.onAccent, background = ink.bg, surface = ink.surface,
         onBackground = ink.ink, onSurface = ink.ink, surfaceVariant = ink.raised, outline = ink.line,
+        // Menüs und Dialoge: sonst Googles Lila-Töne
+        onSurfaceVariant = ink.ink2, outlineVariant = ink.line, surfaceTint = ink.surface, error = ink.warn,
+        surfaceContainerLowest = ink.surface, surfaceContainerLow = ink.surface, surfaceContainer = ink.surface,
+        surfaceContainerHigh = ink.surface, surfaceContainerHighest = ink.raised, surfaceBright = ink.surface, surfaceDim = ink.bg,
+        secondaryContainer = ink.accentSoft, onSecondaryContainer = ink.ink, primaryContainer = ink.accentSoft, onPrimaryContainer = ink.ink,
     )
     CompositionLocalProvider(LocalInk provides ink) {
         MaterialTheme(colorScheme = scheme, content = content)

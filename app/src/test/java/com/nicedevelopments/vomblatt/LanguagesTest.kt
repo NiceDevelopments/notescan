@@ -18,6 +18,9 @@ class LanguagesTest {
         "ja", "ko", "hi", "pl", "cs", "nb", "fi", "da", "id", "th", "pt", "nl",
     )
 
+    /** Android führt Indonesisch in Ressourcen-Ordnern unter dem alten Kürzel „in“ – „values-id“ findet kein Gerät. */
+    private fun folder(l: String) = if (l == "id") "in" else l
+
     private val entry = Regex("""<(string|plurals) name="([^"]+)"([^>]*)>(.*?)</\1>""", RegexOption.DOT_MATCHES_ALL)
     private val placeholder = Regex("""%(\d+\$)?[sd]""")
 
@@ -34,7 +37,7 @@ class LanguagesTest {
         val base = read("values")
         val plurals = Regex("""<plurals name="([^"]+)"""").findAll(File(res, "values/strings.xml").readText()).map { it.groupValues[1] }.toSet()
         for (l in langs - "en") {
-            val t = read("values-$l")
+            val t = read("values-${folder(l)}")
             assertEquals("$l: fehlende Texte", emptySet<String>(), base.keys - t.keys)
             assertEquals("$l: überzählige Texte", emptySet<String>(), t.keys - base.keys)
             for ((k, ph) in base) {
@@ -50,11 +53,11 @@ class LanguagesTest {
     fun languageListsMatch() {
         val gradle = File("build.gradle.kts").readText()
         val filters = Regex(""""([a-z]{2})"""").findAll(gradle.substringAfter("localeFilters").substringBefore(")")).map { it.groupValues[1] }.toSet()
-        assertEquals(langs.toSet(), filters)
+        assertEquals(langs.map(::folder).toSet(), filters)
         val config = Regex("""android:name="([a-z]{2})"""").findAll(File(res, "xml/locales_config.xml").readText()).map { it.groupValues[1] }.toSet()
         assertEquals(langs.toSet(), config)
         val dirs = res.listFiles()!!.map { it.name }.filter { Regex("values-[a-z]{2}").matches(it) }.map { it.removePrefix("values-") }.toSet()
-        assertEquals(langs.toSet() - "en", dirs)
+        assertEquals((langs - "en").map(::folder).toSet(), dirs)
     }
 
     @Test

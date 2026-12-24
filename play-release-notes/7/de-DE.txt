@@ -1,0 +1,5 @@
+Wiederholungen: Der Zeitbalken gleitet beim Zurückspringen weich ans Ziel. Im Foto läuft er gleichmäßig.
+Genauere Erkennung: kleine Noten der 2. Strophe, Auftakte, Gesangsstimmen, Tempoangaben mit Achtelnoten.
+Neu: Vorzählen, Sicherung der Stücke, Suche, Dateien aus anderen Apps öffnen.
+Neu in Pro: Transponieren, Export als PDF und MusicXML.
+Besser auf Tablets und im Querformat, viele Fehler behoben.

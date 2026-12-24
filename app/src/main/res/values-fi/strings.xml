@@ -20,7 +20,7 @@
     <string name="take_photo">Kuvaa nuotit</string>
     <string name="pick_gallery">Valitse kuva galleriasta</string>
     <string name="empty_title">Aseta nuottiarkki tasaiselle alustalle ja kuvaa se ylhäältä.</string>
-    <string name="empty_body">Sovellus lukee nuotit suoraan puhelimessa ilman internetiä ja soittaa ne flyygelin äänellä. Virheen korjaat napauttamalla nuottia.</string>
+    <string name="empty_body">Sovellus lukee nuotit suoraan puhelimessa ilman internetiä ja soittaa ne flyygelin äänellä. Virheen korjaat pitämällä nuottia painettuna.</string>
     <plurals name="measures">
         <item quantity="one">%d tahti</item>
         <item quantity="other">%d tahtia</item>
@@ -60,7 +60,7 @@
     <string name="loop_pick_last">Napauta nyt viimeistä tahtia.</string>
     <string name="to_start">Alkuun</string>
     <string name="loop">Silmukka</string>
-    <string name="metronome">Tahti</string>
+    <string name="metronome">Metronomi</string>
     <string name="rename_title">Nimeä kappale uudelleen</string>
     <string name="save">Tallenna</string>
     <string name="delete_title">Poistetaanko ”%1$s”?</string>
@@ -157,12 +157,11 @@
     <string name="pro_f_hands">Mykistä toinen käsi</string>
     <string name="pro_f_loop">Soita tahteja silmukassa</string>
     <string name="pro_f_tempo">Muuta tempoa, metronomi</string>
-    <string name="export_midi">Vie MIDI-tiedostona</string>
     <string name="export_midi_desc">MIDI-tiedosto (.mid) musiikkiohjelmille: oma raita kummallekin kädelle, asetetussa tempossa.</string>
     <string name="share">Jaa</string>
-    <string name="export_saved">MIDI-tiedosto tallennettu</string>
-    <string name="export_failed">MIDI-tiedostoa ei voitu luoda.</string>
-    <string name="pro_f_midi">Vienti MIDI-tiedostona</string>
+    <string name="export_saved">Tiedosto tallennettu</string>
+    <string name="export_failed">Tiedostoa ei voitu luoda.</string>
+    <string name="pro_f_midi">Vienti PDF-, MusicXML- tai MIDI-tiedostona</string>
     <string name="pro_buy">Avaa hintaan %1$s</string>
     <string name="pro_buy_noprice">Avaa</string>
     <string name="pro_restore">Palauta osto</string>
@@ -179,4 +178,40 @@
         <item quantity="one">Poistetaanko %d kappale?</item>
         <item quantity="other">Poistetaanko %d kappaletta?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Laulu</string>
+    <string name="cancel_recognition">Keskeytetäänkö lukeminen?</string>
+    <string name="cancel_recognition_body">Tähän mennessä luetut nuotit menetetään.</string>
+    <string name="cancel_recognition_yes">Keskeytä</string>
+    <string name="cancel_recognition_no">Jatka lukemista</string>
+    <string name="capture_discard">Hylätäänkö kuvat?</string>
+    <string name="capture_discard_body">Otettuja kuvia ei lueta.</string>
+    <string name="err_import">Tiedostoa ei voitu lukea nuotteina.</string>
+    <string name="err_file_type">NoteScan avaa kuvia sekä PDF- ja MusicXML-tiedostoja.</string>
+    <string name="pdf_truncated">Vain ensimmäiset %1$d sivua (yhteensä %2$d) luetaan.</string>
+    <string name="reading_file">Avataan tiedostoa…</string>
+    <string name="camera_settings">Avaa asetukset</string>
+    <string name="export">Vie</string>
+    <string name="export_pdf_desc">Nuotit A4-kokoisena PDF:nä tulostettavaksi tai lähetettäväksi.</string>
+    <string name="export_musicxml_desc">MusicXML-tiedosto nuotinnusohjelmiin, kuten MuseScoreen.</string>
+    <string name="transpose">Transponoi</string>
+    <string name="semitones">Puolisävelaskelta</string>
+    <string name="higher">Ylemmäs</string>
+    <string name="lower">Alemmas</string>
+    <string name="apply">Käytä</string>
+    <string name="count_in">Laske yksi tahti ennen alkua</string>
+    <string name="backup">Varmuuskopioi kappaleet</string>
+    <string name="restore">Palauta varmuuskopio</string>
+    <string name="backup_saved">Varmuuskopio tallennettu</string>
+    <string name="restore_done">Palautettuja kappaleita: %1$d</string>
+    <string name="err_restore">Tiedosto ei ole NoteScanin varmuuskopio.</string>
+    <string name="search">Hae</string>
+    <string name="no_results">Ei löytynyt kappaleita</string>
+    <string name="privacy_policy">Tietosuoja</string>
+    <string name="source_code">Lähdekoodi</string>
+    <string name="lic_more_title">Muut osat</string>
+    <string name="pro_f_transpose">Transponointi muihin sävellajeihin</string>
+    <string name="suspicious_hint">Tämän tahdin nuottiarvot eivät täsmää. Korjaa nuotti pitämällä sitä painettuna.</string>
+    <string name="settings_lines_note">Koskee kuvattuja nuotteja.</string>
 </resources>

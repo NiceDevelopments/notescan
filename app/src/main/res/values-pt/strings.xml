@@ -21,7 +21,7 @@
     <string name="take_photo">Fotografar partitura</string>
     <string name="pick_gallery">Escolher foto da galeria</string>
     <string name="empty_title">Coloque uma partitura bem plana e fotografe de cima.</string>
-    <string name="empty_body">O app lê as notas no seu celular, sem internet, e toca para você com som de piano de cauda. Para corrigir um erro, basta tocar na nota.</string>
+    <string name="empty_body">O app lê as notas no seu celular, sem internet, e toca para você com som de piano de cauda. Para corrigir um erro, mantenha a nota pressionada.</string>
     <plurals name="measures">
         <item quantity="one">%d compasso</item>
         <item quantity="many">%d compassos</item>
@@ -62,7 +62,7 @@
     <string name="loop_pick_last">Agora toque no último compasso.</string>
     <string name="to_start">Ao início</string>
     <string name="loop">Loop</string>
-    <string name="metronome">Clique</string>
+    <string name="metronome">Metrônomo</string>
     <string name="rename_title">Renomear peça</string>
     <string name="save">Salvar</string>
     <string name="delete_title">Excluir “%1$s”?</string>
@@ -162,12 +162,11 @@
     <string name="pro_f_hands">Silenciar uma mão</string>
     <string name="pro_f_loop">Repetir compassos em loop</string>
     <string name="pro_f_tempo">Mudar o andamento, metrônomo</string>
-    <string name="export_midi">Exportar como MIDI</string>
     <string name="export_midi_desc">Arquivo MIDI (.mid) para programas de música: uma faixa por mão, no andamento definido.</string>
     <string name="share">Compartilhar</string>
-    <string name="export_saved">Arquivo MIDI salvo</string>
-    <string name="export_failed">Não foi possível criar o arquivo MIDI.</string>
-    <string name="pro_f_midi">Exportar como arquivo MIDI</string>
+    <string name="export_saved">Arquivo salvo</string>
+    <string name="export_failed">Não foi possível criar o arquivo.</string>
+    <string name="pro_f_midi">Exportar como PDF, MusicXML ou MIDI</string>
     <string name="pro_buy">Desbloquear por %1$s</string>
     <string name="pro_buy_noprice">Desbloquear</string>
     <string name="pro_restore">Restaurar compra</string>
@@ -184,4 +183,40 @@
         <item quantity="one">Excluir %d peça?</item>
         <item quantity="other">Excluir %d peças?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Voz</string>
+    <string name="cancel_recognition">Parar a leitura?</string>
+    <string name="cancel_recognition_body">As notas lidas até agora serão perdidas.</string>
+    <string name="cancel_recognition_yes">Parar</string>
+    <string name="cancel_recognition_no">Continuar lendo</string>
+    <string name="capture_discard">Descartar as fotos?</string>
+    <string name="capture_discard_body">As fotos tiradas não serão lidas.</string>
+    <string name="err_import">Não foi possível ler este arquivo como partitura.</string>
+    <string name="err_file_type">O NoteScan abre fotos, arquivos PDF e MusicXML.</string>
+    <string name="pdf_truncated">Só as primeiras %1$d de %2$d páginas serão lidas.</string>
+    <string name="reading_file">Abrindo arquivo…</string>
+    <string name="camera_settings">Abrir configurações</string>
+    <string name="export">Exportar</string>
+    <string name="export_pdf_desc">A partitura em PDF tamanho A4, para imprimir ou enviar.</string>
+    <string name="export_musicxml_desc">Arquivo MusicXML para programas de notação como o MuseScore.</string>
+    <string name="transpose">Transpor</string>
+    <string name="semitones">Semitons</string>
+    <string name="higher">Mais agudo</string>
+    <string name="lower">Mais grave</string>
+    <string name="apply">Aplicar</string>
+    <string name="count_in">Contar um compasso antes de começar</string>
+    <string name="backup">Fazer backup das peças</string>
+    <string name="restore">Restaurar backup</string>
+    <string name="backup_saved">Backup salvo</string>
+    <string name="restore_done">Peças restauradas: %1$d</string>
+    <string name="err_restore">Este arquivo não é um backup do NoteScan.</string>
+    <string name="search">Buscar</string>
+    <string name="no_results">Nenhuma peça encontrada</string>
+    <string name="privacy_policy">Privacidade</string>
+    <string name="source_code">Código-fonte</string>
+    <string name="lic_more_title">Outros componentes</string>
+    <string name="pro_f_transpose">Transpor para outros tons</string>
+    <string name="suspicious_hint">Os valores das notas deste compasso não fecham. Mantenha uma nota pressionada para corrigi-la.</string>
+    <string name="settings_lines_note">Vale para partituras fotografadas.</string>
 </resources>

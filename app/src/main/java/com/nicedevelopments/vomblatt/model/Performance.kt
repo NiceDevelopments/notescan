@@ -24,6 +24,10 @@ class PlayedMeasure(
     val beatTicks: Int = TPQ,
     private val nPts: IntArray = intArrayOf(0, length),
     private val pPts: IntArray = intArrayOf(0, length),
+    /** Auftakt: so viel des vollen Takts liegt davor (für Schläge und Betonung). */
+    val lead: Int = 0,
+    /** Länge des vollen Takts nach der Taktart (notiert). */
+    val fullLength: Int = nPts.last(),
 ) {
     val notatedLength: Int get() = nPts.last()
 
@@ -70,14 +74,17 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
         return pm.measureIndex to pm.toNotated((tick - pm.tick).coerceIn(0, pm.length)).coerceIn(0, pm.notatedLength)
     }
 
-    fun playedAt(tick: Int): PlayedMeasure? {
-        if (timeline.isEmpty()) return null
+    fun playedAt(tick: Int): PlayedMeasure? = timeline.getOrNull(playedIndexAt(tick))
+
+    /** Nummer des Abschnitts in [timeline], der zu [tick] klingt (−1 = leeres Stück). */
+    fun playedIndexAt(tick: Int): Int {
+        if (timeline.isEmpty()) return -1
         var lo = 0; var hi = timeline.size - 1
         while (lo < hi) {
             val mid = (lo + hi + 1) / 2
             if (timeline[mid].tick <= tick) lo = mid else hi = mid - 1
         }
-        return timeline[lo]
+        return lo
     }
 
     /** Erster Zeitpunkt, an dem ein notierter Takt erklingt. */
@@ -251,7 +258,7 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
             val beat = TPQ * 4 / m.beatType
             val holds = holdsOf(m)
             val cuts = sortedSetOf(0, m.length)
-            var b = beat; while (b < m.length) { cuts.add(b); b += beat }
+            var b = beat - Upbeat.offset(score.measures, mi) % beat; while (b < m.length) { cuts.add(b); b += beat }
             for ((s, e, _) in holds) { cuts.add(s.coerceIn(0, m.length)); cuts.add(e.coerceIn(0, m.length)) }
             val n = cuts.toIntArray()
             val p = IntArray(n.size)
@@ -390,7 +397,8 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 val m = score.measures[mi]
                 val beatTicks = TPQ * 4 / m.beatType
                 val (nPts, pPts) = timeMap(score, mi, tempo)
-                val pm = PlayedMeasure(mi, t, pPts.last(), beatTicks, nPts, pPts)
+                val lead = Upbeat.offset(score.measures, mi)
+                val pm = PlayedMeasure(mi, t, pPts.last(), beatTicks, nPts, pPts, lead, m.full)
                 timeline.add(pm)
                 fun at(n: Int) = t + pm.toPlayed(n)
                 fun add(start: Int, end: Int, midi: Int, vel: Int, c: Chord): Int {
@@ -401,8 +409,8 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 for (c in m.chords.sortedBy { it.start }) {
                     if (c.isRest) continue
                     val absPos = score.abs(mi, c.start)
-                    val onBeatOne = c.start == 0
-                    val onBeat = c.start % beatTicks == 0
+                    val onBeatOne = c.start + lead == 0
+                    val onBeat = (c.start + lead) % beatTicks == 0
                     var base = levels.at(absPos)
                     if (onBeatOne) base += 8 else if (onBeat) base += 3 else base -= 4
                     if (c.accent) base += 20

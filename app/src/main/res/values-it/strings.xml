@@ -21,7 +21,7 @@
     <string name="take_photo">Fotografa lo spartito</string>
     <string name="pick_gallery">Scegli una foto dalla galleria</string>
     <string name="empty_title">Appoggia uno spartito in piano e fotografalo dall’alto.</string>
-    <string name="empty_body">L’app legge le note direttamente sul telefono, senza internet, e te le suona con il suono di un pianoforte a coda. Per correggere un errore basta toccare la nota.</string>
+    <string name="empty_body">L’app legge le note direttamente sul telefono, senza internet, e te le suona con il suono di un pianoforte a coda. Per correggere un errore, tieni premuta la nota.</string>
     <plurals name="measures">
         <item quantity="one">%d battuta</item>
         <item quantity="many">%d battute</item>
@@ -62,7 +62,7 @@
     <string name="loop_pick_last">Ora tocca l’ultima battuta.</string>
     <string name="to_start">All’inizio</string>
     <string name="loop">Loop</string>
-    <string name="metronome">Clic</string>
+    <string name="metronome">Metronomo</string>
     <string name="rename_title">Rinomina brano</string>
     <string name="save">Salva</string>
     <string name="delete_title">Eliminare «%1$s»?</string>
@@ -162,12 +162,11 @@
     <string name="pro_f_hands">Silenziare una mano</string>
     <string name="pro_f_loop">Ripetere battute in loop</string>
     <string name="pro_f_tempo">Cambiare il tempo, metronomo</string>
-    <string name="export_midi">Esporta come MIDI</string>
     <string name="export_midi_desc">File MIDI (.mid) per programmi musicali: una traccia per mano, al tempo impostato.</string>
     <string name="share">Condividi</string>
-    <string name="export_saved">File MIDI salvato</string>
-    <string name="export_failed">Impossibile creare il file MIDI.</string>
-    <string name="pro_f_midi">Esportare come file MIDI</string>
+    <string name="export_saved">File salvato</string>
+    <string name="export_failed">Impossibile creare il file.</string>
+    <string name="pro_f_midi">Esportare in PDF, MusicXML o MIDI</string>
     <string name="pro_buy">Sblocca per %1$s</string>
     <string name="pro_buy_noprice">Sblocca</string>
     <string name="pro_restore">Ripristina acquisto</string>
@@ -184,4 +183,40 @@
         <item quantity="one">Eliminare %d brano?</item>
         <item quantity="other">Eliminare %d brani?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Voce</string>
+    <string name="cancel_recognition">Interrompere la lettura?</string>
+    <string name="cancel_recognition_body">Le note lette finora andranno perse.</string>
+    <string name="cancel_recognition_yes">Interrompi</string>
+    <string name="cancel_recognition_no">Continua</string>
+    <string name="capture_discard">Scartare le foto?</string>
+    <string name="capture_discard_body">Le foto scattate non verranno lette.</string>
+    <string name="err_import">Impossibile leggere questo file come spartito.</string>
+    <string name="err_file_type">NoteScan apre foto, file PDF e MusicXML.</string>
+    <string name="pdf_truncated">Verranno lette solo le prime %1$d pagine su %2$d.</string>
+    <string name="reading_file">Apertura del file…</string>
+    <string name="camera_settings">Apri impostazioni</string>
+    <string name="export">Esporta</string>
+    <string name="export_pdf_desc">Lo spartito in PDF formato A4, da stampare o inviare.</string>
+    <string name="export_musicxml_desc">File MusicXML per programmi di notazione come MuseScore.</string>
+    <string name="transpose">Trasporta</string>
+    <string name="semitones">Semitoni</string>
+    <string name="higher">Più alto</string>
+    <string name="lower">Più basso</string>
+    <string name="apply">Applica</string>
+    <string name="count_in">Conta una battuta prima di iniziare</string>
+    <string name="backup">Salva copia dei brani</string>
+    <string name="restore">Ripristina copia</string>
+    <string name="backup_saved">Copia salvata</string>
+    <string name="restore_done">Brani ripristinati: %1$d</string>
+    <string name="err_restore">Questo file non è una copia di NoteScan.</string>
+    <string name="search">Cerca</string>
+    <string name="no_results">Nessun brano trovato</string>
+    <string name="privacy_policy">Privacy</string>
+    <string name="source_code">Codice sorgente</string>
+    <string name="lic_more_title">Altri componenti</string>
+    <string name="pro_f_transpose">Trasportare in altre tonalità</string>
+    <string name="suspicious_hint">I valori delle note in questa battuta non tornano. Tieni premuta una nota per correggerla.</string>
+    <string name="settings_lines_note">Vale per gli spartiti fotografati.</string>
 </resources>

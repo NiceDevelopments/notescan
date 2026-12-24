@@ -29,6 +29,22 @@ private val CREDITS = listOf(
     R.string.lic_font_title to R.string.lic_font,
 )
 
+/** Weitere mitgelieferte Bausteine – Eigennamen und Lizenzkürzel, deshalb nicht übersetzt. */
+private val COMPONENTS = listOf(
+    "ONNX Runtime" to "Microsoft · MIT",
+    "OpenCV" to "Apache-2.0",
+    "Python 3.10" to "Python Software Foundation · PSF-2.0",
+    "NumPy" to "BSD-3-Clause",
+    "Pillow" to "MIT-CMU",
+    "typing_extensions" to "PSF-2.0",
+    "Chaquopy" to "Chaquo Ltd · MIT",
+    "Kotlin, AndroidX, Jetpack Compose, CameraX" to "JetBrains, Google · Apache-2.0",
+    "ML Kit Text Recognition" to "Google · ML Kit Terms of Service",
+    "Google Play Billing, Play In-App Review" to "Google · Android SDK License, Play Core SDK Terms",
+)
+
+const val SOURCE_URL = "https://github.com/NiceDevelopments/notescan"
+
 @Composable
 fun LicensesScreen(onBack: () -> Unit) {
     val ink = LocalInk.current
@@ -46,5 +62,16 @@ fun LicensesScreen(onBack: () -> Unit) {
             Text(stringResource(text), style = Type.body, color = ink.ink2)
             Spacer(Modifier.height(18.dp))
         }
+        Text(stringResource(R.string.lic_more_title), style = Type.item, color = ink.ink)
+        Spacer(Modifier.height(4.dp))
+        for ((name, by) in COMPONENTS) {
+            Text(name, style = Type.body, color = ink.ink, modifier = Modifier.padding(top = 6.dp))
+            Text(by, style = Type.label, color = ink.ink2)
+        }
+        Spacer(Modifier.height(18.dp))
+        // NoteScan selbst ist quelloffen (AGPL-3.0, wegen homr)
+        val uri = androidx.compose.ui.platform.LocalUriHandler.current
+        SecondaryButton(stringResource(R.string.source_code) + " · AGPL-3.0", null, { runCatching { uri.openUri(SOURCE_URL) } })
+        Spacer(Modifier.height(24.dp))
     }
 }

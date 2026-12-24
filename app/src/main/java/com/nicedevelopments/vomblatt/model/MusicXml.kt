@@ -6,8 +6,8 @@ import java.io.InputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Liest MusicXML (partwise) in das App-Modell. Gedacht für Klaviersatz mit ein oder zwei Systemen;
- * weitere Stimmen (Parts) werden ignoriert. Versteht auch die `imgpos`-Kommentare von homr.
+ * Liest MusicXML (partwise) in das App-Modell: Klavier mit ein oder zwei Systemen, dazu weitere Stimmen (Gesang …)
+ * als eigene Systeme darüber. Versteht auch die `imgpos`-Kommentare von homr.
  */
 object MusicXml {
 
@@ -22,16 +22,119 @@ object MusicXml {
             ?: root.child("movement-title")?.text()?.takeIf { it.isNotBlank() }
             ?: fallbackTitle
 
-        val part = root.children("part").firstOrNull() ?: return Score(title, 100, emptyList())
+        val parts = root.children("part")
+        if (parts.isEmpty()) return Score(title, 100, emptyList())
+        val pianoParts = pianoParts(root)
+        // Blatt aus mehreren Fotos: jede Seite für sich zuordnen (die Erkennung gruppiert die Systeme je Seite neu)
+        val pages = parts.first().children("measure").map { it.getAttribute(PAGE) }
+        val layouts = pages.distinct().associateWith { page -> arrange(parts, page, pianoParts) }
+        val staffCount = layouts.values.maxOf { it.count }
+
+        var nextId = 1L
+        val perPart = parts.mapIndexed { pi, part ->
+            readPart(part, title, nextId, staffCount) { page, local -> layouts[page]?.map?.get(pi to local) }.also { r ->
+                nextId = (r.measures.flatMap { it.chords }.maxOfOrNull { it.id } ?: (nextId - 1)) + 1
+            }
+        }
+        if (perPart.size == 1) return Upbeat.mark(perPart[0], implicitMeasures(parts[0]))
+        return Upbeat.mark(join(perPart, layouts.values.first(), staffCount), implicitMeasures(parts[0]))
+    }
+
+    /** Attribut an Takten zusammengeführter Seiten ([com.nicedevelopments.vomblatt.data.PageMerge]). */
+    const val PAGE = "notescan-page"
+
+    private fun implicitMeasures(part: Element): Set<Int> =
+        part.children("measure").mapIndexedNotNull { i, m -> i.takeIf { m.getAttribute("implicit") == "yes" } }.toSet()
+
+    /** Nummern der Parts, die laut Stimmenliste ein Tasteninstrument sind. */
+    private fun pianoParts(root: Element): Set<Int> {
+        val ids = root.child("part-list")?.children("score-part")?.filter { sp ->
+            val text = (sp.child("part-name")?.text() ?: "") + " " + (sp.descendant("instrument-sound")?.text() ?: "")
+            Regex("piano|klavier|keyboard|flügel|pianoforte|фортепиано|ピアノ|피아노|钢琴", RegexOption.IGNORE_CASE).containsMatchIn(text)
+        }?.map { it.getAttribute("id") }?.toSet() ?: emptySet()
+        return root.children("part").mapIndexedNotNull { i, p -> i.takeIf { p.getAttribute("id") in ids } }.toSet()
+    }
+
+    /** Zuordnung (Part, System darin) → System der App. */
+    private class Arrangement(val map: Map<Pair<Int, Int>, Int>, val count: Int)
+
+    /**
+     * Welche Systeme sind das Klavier? Ein Part mit zwei Systemen, deren unteres Bassschlüssel hat (bei mehreren der als
+     * Klavier benannte); sonst die letzten beiden Systeme, wenn das letzte Bassschlüssel hat – die Erkennung fasst
+     * Gesang und rechte Hand gern zu einem Part zusammen. Alles Übrige sind weitere Stimmen darüber.
+     */
+    private fun arrange(parts: List<Element>, page: String, piano: Set<Int>): Arrangement {
+        class St(val part: Int, val local: Int, val bass: Boolean)
+        val all = ArrayList<St>()
+        parts.forEachIndexed { pi, p ->
+            val ms = p.children("measure").filter { it.getAttribute(PAGE) == page }
+            val attrs = ms.flatMap { it.children("attributes") }
+            val notes = ms.flatMap { m -> m.children("note") }
+            if (notes.isEmpty()) return@forEachIndexed
+            val n = maxOf(
+                attrs.mapNotNull { it.child("staves")?.text()?.trim()?.toIntOrNull() }.maxOrNull() ?: 1,
+                notes.mapNotNull { it.child("staff")?.text()?.trim()?.toIntOrNull() }.maxOrNull() ?: 1,
+            ).coerceIn(1, 4)
+            for (k in 0 until n) {
+                val clef = attrs.flatMap { it.children("clef") }.firstOrNull { (it.getAttribute("number").toIntOrNull() ?: 1) - 1 == k }
+                all.add(St(pi, k, clef?.child("sign")?.text()?.trim() == "F"))
+            }
+        }
+        if (all.isEmpty()) return Arrangement(mapOf((0 to 0) to 0, (0 to 1) to 1), 2)
+        fun pair(i: Int) = i + 1 < all.size && all[i].part == all[i + 1].part
+        val idx = all.indices
+        val right = idx.firstOrNull { pair(it) && all[it + 1].bass && all[it].part in piano }
+            ?: idx.firstOrNull { pair(it) && all[it + 1].bass }
+            ?: (all.size - 2).takeIf { it >= 0 && all[it + 1].bass && !all[it].bass }
+            ?: idx.firstOrNull { pair(it) && all[it].part in piano }
+            ?: idx.firstOrNull { pair(it) }
+        val map = HashMap<Pair<Int, Int>, Int>()
+        val main = right ?: idx.firstOrNull { all[it].part in piano } ?: (all.size - 1)
+        map[all[main].part to all[main].local] = 0
+        if (right != null) map[all[right + 1].part to all[right + 1].local] = 1
+        var extra = 2
+        for (st in all) if ((st.part to st.local) !in map) { if (extra < MAX_STAVES) map[st.part to st.local] = extra; extra++ }
+        return Arrangement(map, minOf(extra, MAX_STAVES))
+    }
+
+    private const val MAX_STAVES = 8
+
+    /** Parts taktweise zusammenlegen; Anweisungen stehen oft in mehreren Stimmen und zählen nur einmal. */
+    private fun join(all: List<Score>, arr: Arrangement, staffCount: Int): Score {
+        val lead = all[arr.map.entries.first { it.value == 0 }.key.first]
+        val n = all.maxOf { it.measures.size }
+        val ms = (0 until n).map { i ->
+            val here = all.mapNotNull { it.measures.getOrNull(i) }
+            val base = lead.measures.getOrNull(i)?.takeIf { it.chords.isNotEmpty() } ?: here.firstOrNull { it.chords.isNotEmpty() } ?: here.first()
+            base.copy(
+                clefs = (0 until staffCount).map { st -> here.firstOrNull { m -> m.chords.any { it.staff == st } }?.clefs?.get(st) ?: if (st == 1) Clef.BASS else Clef.TREBLE },
+                chords = here.flatMap { it.chords }.sortedWith(compareBy({ it.staff }, { it.voice }, { it.start })),
+                clefChanges = here.flatMap { it.clefChanges },
+                repeatStart = here.any { it.repeatStart }, repeatEnd = here.any { it.repeatEnd }, finalBar = here.any { it.finalBar },
+                volta = here.maxOf { it.volta }, voltaClosed = here.any { it.voltaClosed },
+            )
+        }
+        val order = listOf(lead) + all.filter { it !== lead }
+        return lead.copy(
+            tempo = order.firstOrNull { it.tempo != 100 }?.tempo ?: 100, measures = ms,
+            pedals = order.firstOrNull { it.pedals.isNotEmpty() }?.pedals ?: emptyList(),
+            dynamics = order.firstOrNull { it.dynamics.isNotEmpty() }?.dynamics ?: emptyList(),
+            hairpins = order.firstOrNull { it.hairpins.isNotEmpty() }?.hairpins ?: emptyList(),
+            slurs = all.flatMap { it.slurs },
+            words = order.flatMap { it.words }.distinctBy { Triple(it.measure, it.tick, it.kind) }.map { if (it.staff > 1) it.copy(staff = 0) else it },
+            chordSymbols = order.flatMap { it.chordSymbols }.distinctBy { it.measure to it.tick },
+        )
+    }
+
+    private fun readPart(part: Element, title: String, firstId: Long, staffCount: Int, staffOf: (String, Int) -> Int?): Score {
 
         var divisions = 1
         var beats = 4
         var beatType = 4
         var fifths = 0
-        val clefs = arrayOf(Clef.TREBLE, Clef.BASS)
-        var staves = 2
+        val clefs = Array(maxOf(2, staffCount)) { if (it == 1) Clef.BASS else Clef.TREBLE }
         var tempo = 0
-        var nextId = 1L
+        var nextId = firstId
 
         val measures = mutableListOf<Measure>()
         val pedals = mutableListOf<PedalMark>()
@@ -39,13 +142,15 @@ object MusicXml {
         val slurs = mutableListOf<Slur>()
         val openSlurs = HashMap<String, Long>()
         val pendingGraces = HashMap<Int, MutableList<Pitch>>()
-        val ottava = IntArray(2)
+        val ottava = IntArray(maxOf(2, staffCount))
         var volta = 0
         val words = mutableListOf<WordMark>()
         val chordSymbols = mutableListOf<ChordSymbol>()
         val hairpins = mutableListOf<Hairpin>()
         val openWedges = HashMap<String, Triple<Int, Int, Boolean>>()
         for (mEl in part.children("measure")) {
+            val page = mEl.getAttribute(PAGE)
+            fun staffAt(text: String?): Int? = staffOf(page, (text?.trim()?.toIntOrNull() ?: 1) - 1)
             var cursor = 0
             var lastStart = 0
             var repeatStart = false
@@ -70,15 +175,13 @@ object MusicXml {
                 when (n.tagName) {
                     "attributes" -> {
                         n.child("divisions")?.text()?.toIntOrNull()?.let { divisions = it }
-                        n.child("staves")?.text()?.toIntOrNull()?.let { staves = it }
                         n.child("key")?.child("fifths")?.text()?.toIntOrNull()?.let { fifths = it }
                         n.child("time")?.let { t ->
                             t.child("beats")?.text()?.trim()?.toIntOrNull()?.let { beats = it }
                             t.child("beat-type")?.text()?.trim()?.toIntOrNull()?.let { beatType = it }
                         }
                         for (c in n.children("clef")) {
-                            val num = (c.getAttribute("number").toIntOrNull() ?: 1) - 1
-                            if (num !in 0..1) continue
+                            val num = staffAt(c.getAttribute("number")) ?: continue
                             val clef = if (c.child("sign")?.text() == "F") Clef.BASS else Clef.TREBLE
                             if (cursor == 0) clefs[num] = clef
                             else {
@@ -98,7 +201,7 @@ object MusicXml {
                             }
                             if (type != null) pedals.add(PedalMark(measures.size, (cursor + off).coerceAtLeast(0), type))
                         }
-                        val dirStaff = ((n.child("staff")?.text()?.trim()?.toIntOrNull() ?: 1) - 1).coerceIn(0, 1)
+                        val dirStaff = staffAt(n.child("staff")?.text()) ?: 0
                         val dirTick = (cursor + ticks(n.child("offset")?.text(), divisions)).coerceAtLeast(0)
                         for (dt in n.children("direction-type")) {
                             dt.child("dynamics")?.let { dyn ->
@@ -125,8 +228,7 @@ object MusicXml {
                                 }
                             }
                             dt.child("octave-shift")?.let { os ->
-                                val st = ((n.child("staff")?.text()?.trim()?.toIntOrNull()
-                                    ?: os.getAttribute("number").toIntOrNull() ?: 1) - 1).coerceIn(0, 1)
+                                val st = staffAt(n.child("staff")?.text() ?: os.getAttribute("number")) ?: 0
                                 val size = os.getAttribute("size").toIntOrNull() ?: 8
                                 // MusicXML nennt die Richtung, in die notiert wird: „down“ = 8va
                                 ottava[st] = when (os.getAttribute("type")) { "down" -> size / 7; "up" -> -(size / 7); else -> 0 }
@@ -178,7 +280,7 @@ object MusicXml {
                             // Vorschlag: merken und dem nächsten Akkord derselben Hand mitgeben
                             val p = n.child("pitch") ?: continue
                             if (n.child("chord") != null) continue // nur der Hauptton eines Vorschlag-Akkords
-                            val st = ((n.child("staff")?.text()?.toIntOrNull() ?: 1) - 1).coerceIn(0, 1)
+                            val st = staffAt(n.child("staff")?.text()) ?: continue
                             val step = Pitch.STEP_LETTERS.indexOf(p.child("step")?.text()?.trim()?.uppercase() ?: "C").coerceAtLeast(0)
                             val oct = p.child("octave")?.text()?.trim()?.toIntOrNull() ?: 4
                             val alter = p.child("alter")?.text()?.trim()?.toDoubleOrNull()?.toInt() ?: 0
@@ -187,10 +289,10 @@ object MusicXml {
                         }
                         val isChord = n.child("chord") != null
                         val dur = ticks(n.child("duration")?.text(), divisions)
-                        val staff = ((n.child("staff")?.text()?.toIntOrNull() ?: 1) - 1).coerceIn(0, 1)
                         val voice = n.child("voice")?.text()?.toIntOrNull() ?: 1
                         val start = if (isChord) lastStart else cursor
                         if (!isChord) { lastStart = cursor; cursor += dur }
+                        val staff = staffAt(n.child("staff")?.text()) ?: continue
 
                         val restEl = n.child("rest")
                         val dots = n.children("dot").size
@@ -295,9 +397,6 @@ object MusicXml {
             }.sortedWith(compareBy({ it.staff }, { it.voice }, { it.start }))
             measures.add(m.copy(chords = normalizeVoices(chords)))
         }
-        if (staves < 2) {
-            // Nur ein System: das untere bleibt leer, Bassschlüssel nur zur Anzeige.
-        }
         // Ohne Metronomzahl: Tempowort („Andante“) als Anhalt nehmen
         if (tempo !in 20..300) words.firstOrNull { it.kind == WordKind.TEMPO }?.let { w -> WordKind.tempoOf(w.text)?.let { tempo = it } }
         return Score(
@@ -309,7 +408,7 @@ object MusicXml {
     /** Stimmen je System durchnummerieren (1, 2 …), damit Darstellung und Bearbeitung nicht von XML-Stimmnummern abhängen. */
     private fun normalizeVoices(chords: List<Chord>): List<Chord> {
         val result = mutableListOf<Chord>()
-        for (staff in 0..1) {
+        for (staff in chords.map { it.staff }.distinct()) {
             val voices = chords.filter { it.staff == staff }.map { it.voice }.distinct().sorted()
             for (c in chords.filter { it.staff == staff }) result.add(c.copy(voice = voices.indexOf(c.voice) + 1))
         }

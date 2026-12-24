@@ -19,7 +19,7 @@
     <string name="take_photo">楽譜を撮影</string>
     <string name="pick_gallery">ギャラリーから写真を選ぶ</string>
     <string name="empty_title">楽譜を平らに置いて、真上から撮影してください。</string>
-    <string name="empty_body">アプリはインターネットを使わずにスマホの中で音符を読み取り、グランドピアノの音色で演奏します。間違いは音符をタップするだけで直せます。</string>
+    <string name="empty_body">アプリはインターネットを使わずにスマホの中で音符を読み取り、グランドピアノの音色で演奏します。間違いは音符を長押しして直せます。</string>
     <plurals name="measures">
         <item quantity="other">%d小節</item>
     </plurals>
@@ -46,9 +46,9 @@
     <string name="view_score">楽譜</string>
     <string name="view_photo">写真</string>
     <string name="rename">名前を変更</string>
-    <string name="discard_edits">修正を取り消す</string>
+    <string name="discard_edits">修正を破棄</string>
     <string name="discard_body">この曲の修正をすべて取り消します。音符・運指・コードネームは認識直後の状態に戻ります。</string>
-    <string name="discard">破棄</string>
+    <string name="discard">破棄する</string>
     <string name="show_original_photo">元の写真を表示</string>
     <string name="brighten_photo">写真を明るくする</string>
     <string name="hide_annotations">書き込みを隠す</string>
@@ -91,8 +91,8 @@
     </plurals>
     <string name="right_hand_lower">右手</string>
     <string name="left_hand_lower">左手</string>
-    <string name="step_up">1音上げる</string>
-    <string name="step_down">1音下げる</string>
+    <string name="step_up">1段上げる</string>
+    <string name="step_down">1段下げる</string>
     <string name="acc_flat">フラット</string>
     <string name="acc_natural">臨時記号なし</string>
     <string name="acc_sharp">シャープ</string>
@@ -152,12 +152,11 @@
     <string name="pro_f_hands">片手をミュート</string>
     <string name="pro_f_loop">小節をループ再生</string>
     <string name="pro_f_tempo">テンポ変更とメトロノーム</string>
-    <string name="export_midi">MIDIで書き出す</string>
     <string name="export_midi_desc">音楽ソフト用のMIDIファイル（.mid）です。左右の手を別トラックにし、設定中のテンポで書き出します。</string>
     <string name="share">共有</string>
-    <string name="export_saved">MIDIファイルを保存しました</string>
-    <string name="export_failed">MIDIファイルを作成できませんでした。</string>
-    <string name="pro_f_midi">MIDIファイルの書き出し</string>
+    <string name="export_saved">ファイルを保存しました</string>
+    <string name="export_failed">ファイルを作成できませんでした。</string>
+    <string name="pro_f_midi">PDF・MusicXML・MIDIの書き出し</string>
     <string name="pro_buy">%1$sでロック解除</string>
     <string name="pro_buy_noprice">ロック解除</string>
     <string name="pro_restore">購入を復元</string>
@@ -172,4 +171,40 @@
     <plurals name="delete_many_title">
         <item quantity="other">%d曲を削除しますか？</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">歌</string>
+    <string name="cancel_recognition">読み取りを中止しますか？</string>
+    <string name="cancel_recognition_body">これまでに読み取った音符は失われます。</string>
+    <string name="cancel_recognition_yes">中止</string>
+    <string name="cancel_recognition_no">続ける</string>
+    <string name="capture_discard">写真を破棄しますか？</string>
+    <string name="capture_discard_body">撮影した写真は読み取られません。</string>
+    <string name="err_import">このファイルは楽譜として読み取れませんでした。</string>
+    <string name="err_file_type">NoteScanで開けるのは写真、PDF、MusicXMLファイルです。</string>
+    <string name="pdf_truncated">%2$dページのうち最初の%1$dページだけを読み取ります。</string>
+    <string name="reading_file">ファイルを開いています…</string>
+    <string name="camera_settings">設定を開く</string>
+    <string name="export">書き出し</string>
+    <string name="export_pdf_desc">楽譜をA4サイズのPDFにします。印刷や送信に使えます。</string>
+    <string name="export_musicxml_desc">MuseScoreなどの楽譜作成ソフト用のMusicXMLファイル。</string>
+    <string name="transpose">移調</string>
+    <string name="semitones">半音</string>
+    <string name="higher">高く</string>
+    <string name="lower">低く</string>
+    <string name="apply">適用</string>
+    <string name="count_in">開始前に1小節カウントする</string>
+    <string name="backup">曲をバックアップ</string>
+    <string name="restore">バックアップを復元</string>
+    <string name="backup_saved">バックアップを保存しました</string>
+    <string name="restore_done">復元した曲：%1$d</string>
+    <string name="err_restore">このファイルはNoteScanのバックアップではありません。</string>
+    <string name="search">検索</string>
+    <string name="no_results">該当する曲がありません</string>
+    <string name="privacy_policy">プライバシー</string>
+    <string name="source_code">ソースコード</string>
+    <string name="lic_more_title">その他のコンポーネント</string>
+    <string name="pro_f_transpose">ほかの調への移調</string>
+    <string name="suspicious_hint">この小節は音符の長さの合計が合っていません。音符を長押しすると修正できます。</string>
+    <string name="settings_lines_note">撮影した楽譜に適用されます。</string>
 </resources>

@@ -22,7 +22,7 @@
     <string name="take_photo">Sfotografuj nuty</string>
     <string name="pick_gallery">Wybierz zdjęcie z galerii</string>
     <string name="empty_title">Połóż kartkę z nutami płasko i zrób zdjęcie z góry.</string>
-    <string name="empty_body">Aplikacja odczytuje nuty na telefonie, bez internetu, i odtwarza je brzmieniem fortepianu koncertowego. Błąd poprawisz, dotykając nuty.</string>
+    <string name="empty_body">Aplikacja odczytuje nuty na telefonie, bez internetu, i odtwarza je brzmieniem fortepianu koncertowego. Błąd poprawisz, przytrzymując nutę.</string>
     <plurals name="measures">
         <item quantity="one">%d takt</item>
         <item quantity="few">%d takty</item>
@@ -167,12 +167,11 @@
     <string name="pro_f_hands">Wyciszenie jednej ręki</string>
     <string name="pro_f_loop">Odtwarzanie taktów w pętli</string>
     <string name="pro_f_tempo">Zmiana tempa, metronom</string>
-    <string name="export_midi">Eksportuj jako MIDI</string>
     <string name="export_midi_desc">Plik MIDI (.mid) do programów muzycznych: osobna ścieżka dla każdej ręki, w ustawionym tempie.</string>
     <string name="share">Udostępnij</string>
-    <string name="export_saved">Zapisano plik MIDI</string>
-    <string name="export_failed">Nie udało się utworzyć pliku MIDI.</string>
-    <string name="pro_f_midi">Eksport do pliku MIDI</string>
+    <string name="export_saved">Plik zapisany</string>
+    <string name="export_failed">Nie udało się utworzyć pliku.</string>
+    <string name="pro_f_midi">Eksport do PDF, MusicXML lub MIDI</string>
     <string name="pro_buy">Odblokuj za %1$s</string>
     <string name="pro_buy_noprice">Odblokuj</string>
     <string name="pro_restore">Przywróć zakup</string>
@@ -193,4 +192,40 @@
         <item quantity="many">Usunąć %d utworów?</item>
         <item quantity="other">Usunąć %d utworu?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Śpiew</string>
+    <string name="cancel_recognition">Przerwać odczytywanie?</string>
+    <string name="cancel_recognition_body">Odczytane dotąd nuty przepadną.</string>
+    <string name="cancel_recognition_yes">Przerwij</string>
+    <string name="cancel_recognition_no">Czytaj dalej</string>
+    <string name="capture_discard">Odrzucić zdjęcia?</string>
+    <string name="capture_discard_body">Zrobione zdjęcia nie zostaną odczytane.</string>
+    <string name="err_import">Nie udało się odczytać tego pliku jako nut.</string>
+    <string name="err_file_type">NoteScan otwiera zdjęcia oraz pliki PDF i MusicXML.</string>
+    <string name="pdf_truncated">Zostaną odczytane tylko pierwsze strony: %1$d z %2$d.</string>
+    <string name="reading_file">Otwieranie pliku…</string>
+    <string name="camera_settings">Otwórz ustawienia</string>
+    <string name="export">Eksportuj</string>
+    <string name="export_pdf_desc">Nuty jako PDF w formacie A4, do wydruku lub wysłania.</string>
+    <string name="export_musicxml_desc">Plik MusicXML do programów nutowych, takich jak MuseScore.</string>
+    <string name="transpose">Transponuj</string>
+    <string name="semitones">Półtony</string>
+    <string name="higher">Wyżej</string>
+    <string name="lower">Niżej</string>
+    <string name="apply">Zastosuj</string>
+    <string name="count_in">Odlicz jeden takt przed startem</string>
+    <string name="backup">Utwórz kopię utworów</string>
+    <string name="restore">Przywróć kopię</string>
+    <string name="backup_saved">Kopia zapisana</string>
+    <string name="restore_done">Przywrócone utwory: %1$d</string>
+    <string name="err_restore">Ten plik nie jest kopią NoteScan.</string>
+    <string name="search">Szukaj</string>
+    <string name="no_results">Nie znaleziono utworu</string>
+    <string name="privacy_policy">Prywatność</string>
+    <string name="source_code">Kod źródłowy</string>
+    <string name="lic_more_title">Pozostałe składniki</string>
+    <string name="pro_f_transpose">Transpozycja do innych tonacji</string>
+    <string name="suspicious_hint">Wartości nut w tym takcie się nie zgadzają. Przytrzymaj nutę, aby ją poprawić.</string>
+    <string name="settings_lines_note">Dotyczy sfotografowanych nut.</string>
 </resources>

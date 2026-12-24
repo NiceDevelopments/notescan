@@ -45,15 +45,38 @@ fun engrave(
     photo: List<com.nicedevelopments.vomblatt.model.SystemGeom>? = null,
     /** Einstellung „Takte je Zeile“: false = immer 2, true = je Fotozeile 2 oder 3. */
     dynamicLines: Boolean = false,
+    /** Sichtbare Höhe: ist der Bildschirm breit (Querformat, Tablet), kommen so viele Takte in eine Zeile, dass ganze Zeilen zu sehen sind. */
+    viewportPx: Float = 0f,
+): Layout {
+    val wide = widthPx / density > 600f
+    if (!wide || viewportPx <= 0f) return engrave(score, widthPx, density, font, uiTypeface, keep, photo, dynamicLines, 2, 1f)
+    // Tablet: zwei Zeilen im Bild, Handy im Querformat: eine ganze
+    val limit = if (viewportPx / density > 480f) viewportPx * 0.48f else viewportPx * 0.98f
+    fun tallest(l: Layout) = l.systems.maxOfOrNull { it.bottom - it.top } ?: 0f
+    var best = engrave(score, widthPx, density, font, uiTypeface, keep, photo, dynamicLines, 2, 1f)
+    if (best.photoFrame != null) {
+        var n = 3
+        while (tallest(best) > limit && n <= 6) best = engrave(score, widthPx, density, font, uiTypeface, keep, photo, dynamicLines, n++, 1f)
+    }
+    // passt es noch nicht (freier Satz, dichte Takte): Noten etwas kleiner, höchstens auf 70 %
+    val t = tallest(best)
+    if (t > limit) best = engrave(score, widthPx, density, font, uiTypeface, keep, photo, dynamicLines, if (best.photoFrame != null) 6 else 2, (limit / t).coerceIn(0.7f, 1f))
+    return best
+}
+
+private fun engrave(
+    score: Score, widthPx: Float, density: Float, font: MusicFont, uiTypeface: Typeface?, keep: Set<Int>,
+    photo: List<com.nicedevelopments.vomblatt.model.SystemGeom>?, dynamicLines: Boolean, perLine: Int, shrink: Float,
 ): Layout {
     val topPad = 6f * density
-    val spFree = (widthPx / density).let { w -> if (w > 600) 8f else 6.2f } * density
-    val frame = photo?.let { g ->
+    val spFree = (widthPx / density).let { w -> if (w > 600) 8f else 6.2f } * density * shrink
+    // weitere Stimmen (Gesang) haben im Foto kein eigenes System in der Seitengeometrie: freier Satz
+    val frame = photo?.takeIf { score.staves.none { it >= 2 } }?.let { g ->
         // Maße der Zeichen in Linienabständen (für die Platzverteilung)
         val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font.typeface; textSize = 4f }
         val unit = Engraver(1f, { unitPaint.measureText(it) })
         runCatching {
-            com.nicedevelopments.vomblatt.engrave.OriginalLayout.build(score, g, widthPx, topPad, spFree, dynamicLines, unit) { sp0 -> 12f * density + sp0 * 1.2f }
+            com.nicedevelopments.vomblatt.engrave.OriginalLayout.build(score, g, widthPx, topPad, spFree, dynamicLines, perLine, unit) { sp0 -> 12f * density + sp0 * 1.2f }
         }.onFailure { android.util.Log.w("VomBlatt", "Original-Layout", it) }.getOrNull()
     }
     val sp = frame?.sp ?: spFree
@@ -92,7 +115,8 @@ fun engrave(
     return layout
 }
 
-data class Cursor(val measure: Int, val x: Float)
+/** Zeitbalken; [top]/[bottom] = oberste Linie des obersten und des unteren Systems, wenn er zwischen zwei Zeilen gleitet. */
+data class Cursor(val measure: Int, val x: Float, val top: Float = Float.NaN, val bottom: Float = Float.NaN)
 
 /** Wo im Notenbild gedrückt gehalten wurde: auf einer Note oder an einer leeren Stelle eines Systems. */
 sealed interface Hold {
@@ -113,8 +137,8 @@ fun holdAt(layout: Layout, x: Float, y: Float): Hold? {
     } ?: return null
     val sys = layout.systems.getOrNull(mb.system) ?: return null
     val sp = layout.sp
-    // oberes System bis zur Mitte zwischen den beiden Systemen
-    val staff = if (y < (sys.staffTops[0] + 4 * sp + sys.staffTops[1]) / 2) 0 else 1
+    // das nächstgelegene System (ein einziges bei einstimmigen Noten)
+    val staff = sys.staffTops.indices.filter { it != 1 || sys.staffTops[1] != sys.staffTops[0] }.minByOrNull { abs(y - sys.staffTops[it] - 2 * sp) } ?: 0
     val pos = 8 - kotlin.math.round((y - sys.staffTops[staff]) / (sp / 2)).toInt()
     // auf eine Notenspalte in der Nähe einrasten, sonst auf Sechzehntel
     val raw = tickAtX(layout, mb.index, x)
@@ -155,12 +179,8 @@ fun ScoreCanvas(
     val currentMove = rememberUpdatedState(onHoldMove)
     val currentEnd = rememberUpdatedState(onHoldEnd)
     val labelTypeface = remember { ResourcesCompat.getFont(ctx, R.font.instrument_sans) }
-    val glyphPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font.typeface } }
-    val linePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.BUTT } }
+    val painter = remember { OpPainter(font.typeface, labelTypeface) }
     val fillPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL } }
-    val labelPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = labelTypeface } }
-    val labelBold = remember { labelTypeface?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD }
-    val path = remember { Path() }
     val notePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     // Bleistift gut lesbar, aber von den schwarzen Noten unterscheidbar: Farbe auf den Bereich helles
     // Anthrazit (dunkelste Stelle ≈ #5A5E64) bis Hellgrau abbilden, Deckkraft etwa verdoppeln
@@ -273,7 +293,7 @@ fun ScoreCanvas(
             fillPaint.color = ink.accentSoft.toArgb()
             for (mb in layout.measures) if (mb.index in loop) {
                 val s = layout.systems[mb.system]
-                c.drawRect(mb.rect.left, s.staffTops[0] - sp * 1.2f, mb.rect.right, s.staffTops[1] + sp * 5.2f, fillPaint)
+                c.drawRect(mb.rect.left, s.staffTops.min() - sp * 1.2f, mb.rect.right, s.staffTops[1] + sp * 5.2f, fillPaint)
             }
         }
         // Cursor
@@ -282,10 +302,12 @@ fun ScoreCanvas(
                 val s = layout.systems[mb.system]
                 // Zeitbalken: eine feine Linie mit leichtem Schein, über das ganze Klaviersystem
                 val x = cursor.x + sp * 0.6f
+                val t = if (cursor.top.isNaN()) s.staffTops.min() else cursor.top
+                val b = if (cursor.bottom.isNaN()) s.staffTops[1] else cursor.bottom
                 fillPaint.color = ink.accent.copy(alpha = 0.14f).toArgb()
-                c.drawRect(x - sp * 0.45f, s.staffTops[0] - sp * 1.5f, x + sp * 0.45f, s.staffTops[1] + sp * 5.5f, fillPaint)
+                c.drawRect(x - sp * 0.45f, t - sp * 1.5f, x + sp * 0.45f, b + sp * 5.5f, fillPaint)
                 fillPaint.color = ink.accent.toArgb()
-                c.drawRect(x - sp * 0.09f, s.staffTops[0] - sp * 1.5f, x + sp * 0.09f, s.staffTops[1] + sp * 5.5f, fillPaint)
+                c.drawRect(x - sp * 0.09f, t - sp * 1.5f, x + sp * 0.09f, b + sp * 5.5f, fillPaint)
             }
         }
         // Hinweis auf Takte, deren Notenwerte nicht aufgehen
@@ -293,16 +315,28 @@ fun ScoreCanvas(
             fillPaint.color = ink.warn.toArgb()
             for (mb in layout.measures) if (mb.index in suspicious) {
                 val s = layout.systems[mb.system]
-                c.drawCircle(mb.rect.right - sp * 0.9f, s.staffTops[0] - sp * 1.6f, sp * 0.42f, fillPaint)
+                c.drawCircle(mb.rect.right - sp * 0.9f, s.staffTops.min() - sp * 1.6f, sp * 0.42f, fillPaint)
             }
         }
 
-        for (op in layout.ops) {
-            val col = when {
-                op.chordId >= 0 && op.chordId == selected -> accentC
-                op.chordId >= 0 && op.chordId in active -> accentC
-                else -> inkC
-            }
+        painter.draw(c, layout.ops, sp, ink.ink3.toArgb()) { op ->
+            if (op.chordId >= 0 && (op.chordId == selected || op.chordId in active)) accentC else inkC
+        }
+    }
+}
+
+/** Zeichnet den fertigen Notensatz auf eine Android-Zeichenfläche – Bildschirm und PDF. */
+class OpPainter(music: Typeface, private val label: Typeface?) {
+    private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = music }
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.BUTT }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = label }
+    private val bold = label?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+    private val path = Path()
+
+    fun draw(c: android.graphics.Canvas, ops: List<Op>, sp: Float, muted: Int, color: (Op) -> Int) {
+        for (op in ops) {
+            val col = color(op)
             when (op) {
                 is Op.Line -> {
                     linePaint.color = col; linePaint.strokeWidth = op.width
@@ -336,10 +370,10 @@ fun ScoreCanvas(
                     path.close(); c.drawPath(path, fillPaint)
                 }
                 is Op.Label -> {
-                    labelPaint.color = if (op.style == TextStyle.MUTED) ink.ink3.toArgb() else inkC; labelPaint.textSize = op.size
+                    labelPaint.color = if (op.style == TextStyle.MUTED) muted else col; labelPaint.textSize = op.size
                     // Vortragsangaben („dolce“, „rit.“) kursiv, Tempo und Formteile fett wie im Druck
                     labelPaint.textSkewX = if (op.style == TextStyle.EXPR || op.style == TextStyle.BOLD_EXPR) -0.22f else 0f
-                    labelPaint.typeface = if (op.style == TextStyle.BOLD || op.style == TextStyle.BOLD_EXPR) labelBold else labelTypeface
+                    labelPaint.typeface = if (op.style == TextStyle.BOLD || op.style == TextStyle.BOLD_EXPR) bold else label
                     c.drawText(op.text, op.x, op.y, labelPaint)
                 }
             }
@@ -347,7 +381,6 @@ fun ScoreCanvas(
     }
 }
 
-/** x-Position des Cursors aus Takt und Tick (zwischen den Notenspalten interpoliert). */
 /**
  * Zeitbalken für Takt und Tick. Läuft er im letzten Takt einer Zeile über das Zeilenende hinaus, beginnt er schon in
  * der nächsten Zeile zu laufen – so, dass er die erste Note dort genau beim Erklingen erreicht. Am Stückende bleibt
@@ -381,6 +414,7 @@ fun tickAtX(layout: Layout, measure: Int, x: Float): Int {
     return best
 }
 
+/** x-Position des Cursors aus Takt und Tick (zwischen den Notenspalten interpoliert). */
 fun cursorX(layout: Layout, measure: Int, tick: Float): Float? {
     // Innerhalb eines Takts mit gleichbleibender Geschwindigkeit: von der ersten Notenspalte bis zur ersten Note des
     // nächsten Takts derselben Zeile (sonst bis zum Taktende). Kein Abbremsen und Beschleunigen an den Notenspalten.

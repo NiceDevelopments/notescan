@@ -28,7 +28,11 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -81,6 +85,8 @@ fun LibraryScreen(
     onGallery: () -> Unit,
     onImportXml: () -> Unit,
     onImportPdf: () -> Unit,
+    onBackup: () -> Unit,
+    onRestore: () -> Unit,
     onLicenses: () -> Unit,
     isPro: Boolean,
     onPro: () -> Unit,
@@ -95,6 +101,15 @@ fun LibraryScreen(
     var selection by remember { mutableStateOf<Set<String>?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val sel = selection
+    // Suche ab einer Handvoll Stücke; Groß-/Kleinschreibung und Akzente spielen keine Rolle
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val searchable = pieces.size >= 6
+    val found = remember(pieces, query, searchable) {
+        val q = plain(query.trim())
+        if (!searchable || q.isEmpty()) pieces else pieces.filter { q in plain(it.title) }
+    }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    androidx.activity.compose.BackHandler(sel == null && searchable && query.isNotEmpty()) { query = ""; focus.clearFocus() }
     androidx.activity.compose.BackHandler(sel != null) { selection = null }
     val context = androidx.compose.ui.platform.LocalContext.current
     if (moreApps) MoreAppsDialog { moreApps = false }
@@ -113,7 +128,7 @@ fun LibraryScreen(
                         pluralStringResource(R.plurals.selected_count, sel.size, sel.size),
                         style = Type.title, color = ink.ink, modifier = Modifier.weight(1f),
                     )
-                    TextButton({ selection = pieces.map { it.id }.toSet() }, enabled = sel.size < pieces.size) {
+                    TextButton({ selection = sel + found.map { it.id } }, enabled = found.any { it.id !in sel }) {
                         Text(stringResource(R.string.select_all), style = Type.label)
                     }
                 } else Row(
@@ -158,10 +173,12 @@ fun LibraryScreen(
                 }
                 Spacer(Modifier.height(20.dp))
             }
+            if (searchable && sel == null) item(key = "search") { SearchField(query, { query = it }) { focus.clearFocus() } }
             if (pieces.isEmpty()) item { EmptyState() }
-            items(pieces, key = { it.id }) { p ->
+            else if (found.isEmpty()) item { Text(stringResource(R.string.no_results), style = Type.body, color = ink.ink2, modifier = Modifier.padding(top = 24.dp)) }
+            items(found, key = { it.id }) { p ->
                 PieceRow(
-                    p, selecting = sel != null, checked = sel?.contains(p.id) == true,
+                    p, Modifier.animateItem(fadeInSpec = tween(180), placementSpec = tween(240), fadeOutSpec = tween(120)), selecting = sel != null, checked = sel?.contains(p.id) == true,
                     onClick = {
                         if (sel == null) onOpen(p)
                         else selection = (if (p.id in sel) sel - p.id else sel + p.id).takeIf { it.isNotEmpty() }
@@ -211,8 +228,36 @@ fun LibraryScreen(
         onRate = { settings = false; PlayReview.openStore(context, PlayReview.PACKAGE, reviews = true) },
         onMoreApps = { settings = false; moreApps = true },
         onLicenses = { settings = false; onLicenses() },
+        canBackup = pieces.isNotEmpty(),
+        onBackup = { settings = false; onBackup() },
+        onRestore = { settings = false; onRestore() },
         onClose = { settings = false },
     )
+}
+
+/** Für die Suche: klein geschrieben, ohne Akzente. */
+private fun plain(t: String): String =
+    java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+@Composable
+private fun SearchField(query: String, onQuery: (String) -> Unit, onDone: () -> Unit) {
+    val ink = LocalInk.current
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(24.dp)).background(ink.surface).heightIn(min = 48.dp).padding(start = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Search, null, tint = ink.ink2, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        val hint = stringResource(R.string.search)
+        androidx.compose.foundation.text.BasicTextField(
+            query, onQuery, Modifier.weight(1f).padding(vertical = 12.dp).semantics { contentDescription = hint },
+            singleLine = true, textStyle = Type.body.copy(color = ink.ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.accent),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onDone() }),
+            decorationBox = { field -> Box { if (query.isEmpty()) Text(hint, style = Type.body, color = ink.ink3); field() } },
+        )
+        if (query.isNotEmpty()) IconAction(Icons.Outlined.Close, stringResource(R.string.cancel), { onQuery("") }) else Spacer(Modifier.width(16.dp))
+    }
 }
 
 @Composable
@@ -230,7 +275,7 @@ private fun EmptyState() {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PieceRow(p: PieceInfo, selecting: Boolean, checked: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun PieceRow(p: PieceInfo, modifier: Modifier, selecting: Boolean, checked: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val ink = LocalInk.current
     val thumb by produceState<ImageBitmap?>(null, p.id) {
@@ -239,7 +284,7 @@ private fun PieceRow(p: PieceInfo, selecting: Boolean, checked: Boolean, onClick
         }
     }
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
             .clip(RoundedCornerShape(18.dp))
@@ -286,50 +331,65 @@ private fun SettingsDialog(
     onRate: () -> Unit,
     onMoreApps: () -> Unit,
     onLicenses: () -> Unit,
+    canBackup: Boolean,
+    onBackup: () -> Unit,
+    onRestore: () -> Unit,
     onClose: () -> Unit,
 ) {
     val ink = LocalInk.current
     val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("app", android.content.Context.MODE_PRIVATE)
     var mode by remember { mutableStateOf(prefs.getInt("lineMode", 0).coerceIn(0, 1)) }
+    var countIn by remember { mutableStateOf(prefs.getBoolean("countIn", false)) }
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.settings), style = Type.item) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Row(
-                    Modifier.fillMaxWidth().toggleable(dark, role = Role.Switch, onValueChange = onDark),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.menu_dark), style = Type.body, color = ink.ink, modifier = Modifier.weight(1f))
-                    Switch(
-                        dark, null,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = ink.ink, checkedThumbColor = ink.bg, checkedBorderColor = ink.ink,
-                            uncheckedTrackColor = ink.bg, uncheckedThumbColor = ink.ink2, uncheckedBorderColor = ink.ink2,
-                        ),
-                    )
-                }
+                SettingsSwitch(stringResource(R.string.menu_dark), dark, onDark)
+                SettingsSwitch(stringResource(R.string.count_in), countIn) { countIn = it; prefs.edit().putBoolean("countIn", it).apply() }
                 Spacer(Modifier.height(18.dp))
                 Text(stringResource(R.string.settings_bars_per_line), style = Type.label, color = ink.ink2)
                 Spacer(Modifier.height(10.dp))
                 Segmented(listOf(stringResource(R.string.settings_always_2), stringResource(R.string.settings_2_or_3)), mode, { mode = it; prefs.edit().putInt("lineMode", it).apply() })
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    if (mode == 0) stringResource(R.string.settings_always_2_desc)
-                    else stringResource(R.string.settings_2_or_3_desc),
+                    (if (mode == 0) stringResource(R.string.settings_always_2_desc)
+                    else stringResource(R.string.settings_2_or_3_desc)) + " " + stringResource(R.string.settings_lines_note),
                     style = Type.body, color = ink.ink2,
                 )
                 Spacer(Modifier.height(16.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(ink.line))
                 Spacer(Modifier.height(4.dp))
+                if (canBackup) SettingsLink(stringResource(R.string.backup), onBackup)
+                SettingsLink(stringResource(R.string.restore), onRestore)
                 if (isPro) SettingsLink(stringResource(R.string.pro_title), onPro)
                 SettingsLink(stringResource(R.string.rate_app), onRate)
                 SettingsLink(stringResource(R.string.more_apps), onMoreApps)
+                SettingsLink(stringResource(R.string.privacy_policy)) { runCatching { uri.openUri("https://nicedevelopments.github.io/notescan/") } }
                 SettingsLink(stringResource(R.string.licenses), onLicenses)
             }
         },
         confirmButton = { TextButton(onClose) { Text(stringResource(R.string.done)) } },
     )
+}
+
+@Composable
+private fun SettingsSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    val ink = LocalInk.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = Type.body, color = ink.ink, modifier = Modifier.weight(1f))
+        Switch(
+            on, null,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = ink.ink, checkedThumbColor = ink.bg, checkedBorderColor = ink.ink,
+                uncheckedTrackColor = ink.bg, uncheckedThumbColor = ink.ink2, uncheckedBorderColor = ink.ink2,
+            ),
+        )
+    }
 }
 
 @Composable

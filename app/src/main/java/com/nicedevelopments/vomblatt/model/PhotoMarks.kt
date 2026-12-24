@@ -55,6 +55,17 @@ object PhotoMarks {
      */
     fun printBoxes(texts: List<OcrText>, systems: List<SystemGeom>): List<FloatArray> {
         val out = mutableListOf<FloatArray>()
+        // Liedtext: ganze Textzeilen sind Druck, auch Silben, die die Texterkennung ausgelassen hat
+        for ((g, rows) in lyricRows(texts, systems)) for ((y0, y1) in rows) {
+            var x = g.left - 3 * g.ls
+            while (x < g.right + 3 * g.ls) {
+                val d = g.shiftAt(x + 2 * g.ls)
+                // flache Streifen: Rahmen über 2,5 Linienabstände Höhe gelten beim Freistellen nicht als Text (Bleistiftkreise)
+                var y = y0 + d - 0.35f * g.ls; val end = y1 + d + 0.35f * g.ls
+                while (y < end) { out.add(floatArrayOf(x, y, x + 4 * g.ls, minOf(end, y + 1.5f * g.ls))); y += 1.5f * g.ls }
+                x += 4 * g.ls
+            }
+        }
         fun add(t: OcrText) { out.add(floatArrayOf(t.l, t.t, t.r, t.b)) }
         for (line in texts) {
             // „über einem System“: bis 7 Linienabstände über dessen oberster Notenlinie (örtliche Höhe)
@@ -78,6 +89,45 @@ object PhotoMarks {
         }
         return out
     }
+
+    /**
+     * Liedtext unter einzelnen Notensystemen (Melodie mit Text, Liederbuch): je System die Textzeilen als Höhenbereich,
+     * bezogen auf eine waagrechte Zeile. Erst ab [LYRIC_WORDS] Wörtern auf der Seite – sonst kann es Handschrift sein.
+     */
+    fun lyricRows(texts: List<OcrText>, systems: List<SystemGeom>): List<Pair<SystemGeom, List<Pair<Float, Float>>>> {
+        var count = 0
+        val found = systems.sortedBy { it.top0 }.let { sorted ->
+            sorted.mapIndexedNotNull { i, g ->
+                if (g.top1 - g.bot0 > 0.5f * g.ls) return@mapIndexedNotNull null // Klaviersystem
+                val end = sorted.getOrNull(i + 1)?.let { it.top0 - it.ls } ?: (g.bot1 + 12 * g.ls)
+                val rows = ArrayList<FloatArray>()
+                for (w in texts.filter { !it.checked }.flatMap { it.words.ifEmpty { listOf(it) } }) {
+                    val y = w.cy - g.shiftAt(w.cx)
+                    if (y < g.bot1 + 0.8f * g.ls || y > minOf(end, g.bot1 + 12 * g.ls) || w.cx !in g.left - 3 * g.ls..g.right + 3 * g.ls) continue
+                    if (w.text.count(Char::isLetter) < 2 || w.b - w.t > 2.5f * g.ls || WordKind.of(w.text) != null) continue
+                    // Akkordzeile des nächsten Systems gehört nicht dazu
+                    if (i + 1 < sorted.size && y > end - 4 * g.ls && chordOf(w.text) != null) continue
+                    count++
+                    val h = (w.b - w.t) / 2
+                    val row = rows.firstOrNull { abs(it[0] - y) < 0.9f * g.ls }
+                    if (row == null) rows.add(floatArrayOf(y, h, 1f)) else { row[0] = (row[0] * row[2] + y) / (row[2] + 1); row[1] = maxOf(row[1], h); row[2]++ }
+                }
+                if (rows.isEmpty()) null else g to rows.map { it[0] - it[1] to it[0] + it[1] }.sortedBy { it.first }
+            }
+        }
+        if (count < LYRIC_WORDS) return emptyList()
+        // Zeilen, in denen die Texterkennung (fast) nichts gelesen hat: Der Text steht dort so weit unter den Noten wie sonst
+        val single = systems.filter { it.top1 - it.bot0 <= 0.5f * it.ls }
+        if (found.size * 2 < single.size) return found
+        val usual = found.maxByOrNull { it.second.size }!!.let { (g, rows) -> rows.map { (it.first - g.bot1) / g.ls to (it.second - g.bot1) / g.ls } }
+        return single.map { g ->
+            val own = found.firstOrNull { it.first === g }?.second.orEmpty()
+            g to (own + usual.map { g.bot1 + it.first * g.ls to g.bot1 + it.second * g.ls }
+                .filter { (a, b) -> own.none { a < it.second && b > it.first } }).sortedBy { it.first }
+        }
+    }
+
+    private const val LYRIC_WORDS = 6
 
     private class Anchor(val measure: Int, val tick: Int, val x: Float, val y: Float)
 
@@ -263,7 +313,9 @@ object PhotoMarks {
         val byChord = HashMap<Long, MutableList<Triple<Int, Float, Float>>>()
         fun digitOf(d: OcrText) = d.text.trim().trim('(', ')', '.')[0] - '0'
         fun sysOf(y: Float) = systems.minByOrNull { s -> if (y in s.top0 - 6 * s.ls..s.bot1 + 6 * s.ls) 0f else minOf(abs(y - s.top0), abs(y - s.bot1)) }
-        val usable = digits.indices.filter { k -> val g = sysOf(digits[k].cy); g != null && digits[k].b - digits[k].t <= 1.9f * g.ls } // große Ziffern sind Handschrift
+        // unter einem System mit Liedtext stehen keine Fingersätze („1“ war sonst ein i oder l im Text)
+        val sung = lyricRows(texts, systems).map { it.first }
+        val usable = digits.indices.filter { k -> sysOf(digits[k].cy).let { g -> g == null || g !in sung || digits[k].cy - g.shiftAt(digits[k].cx) < g.bot1 } }.filter { k -> val g = sysOf(digits[k].cy); g != null && digits[k].b - digits[k].t <= 1.9f * g.ls } // große Ziffern sind Handschrift
         val used = HashSet<Int>()
         val chordHeads = heads.groupBy { it.chordId }
         // 1. links neben einem Akkord (auf Höhe seiner Köpfe): zum Akkord gleich rechts daneben

@@ -1,1 +1,3 @@
+New in NoteScan Pro: save or share a piece as a MIDI file to keep working on it on your computer.
 Delete several pieces at once: press and hold a piece in the library, tick more, then tap “Delete”.
+Tidier menu: appearance and licenses are now in the settings.

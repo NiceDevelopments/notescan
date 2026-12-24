@@ -21,7 +21,7 @@
     <string name="take_photo">Notenblatt fotografieren</string>
     <string name="pick_gallery">Foto aus der Galerie wählen</string>
     <string name="empty_title">Leg ein Notenblatt flach hin und fotografier es von oben.</string>
-    <string name="empty_body">Die App liest die Noten auf dem Handy, ohne Internet, und spielt sie dir mit Flügelklang vor. Fehler korrigierst du, indem du eine Note antippst.</string>
+    <string name="empty_body">Die App liest die Noten auf dem Handy, ohne Internet, und spielt sie dir mit Flügelklang vor. Fehler korrigierst du, indem du eine Note gedrückt hältst.</string>
     <plurals name="measures">
         <item quantity="one">%d Takt</item>
         <item quantity="other">%d Takte</item>
@@ -64,7 +64,7 @@
     <string name="loop_pick_last">Jetzt auf den letzten Takt tippen.</string>
     <string name="to_start">Zum Anfang</string>
     <string name="loop">Schleife</string>
-    <string name="metronome">Takt</string>
+    <string name="metronome">Metronom</string>
     <string name="rename_title">Stück umbenennen</string>
     <string name="save">Speichern</string>
     <string name="delete_title">„%1$s“ löschen?</string>
@@ -164,12 +164,11 @@
     <string name="pro_f_hands">Eine Hand stumm schalten</string>
     <string name="pro_f_loop">Takte in Schleife spielen</string>
     <string name="pro_f_tempo">Tempo ändern, Metronom</string>
-    <string name="export_midi">Als MIDI exportieren</string>
     <string name="export_midi_desc">MIDI-Datei (.mid) für Musikprogramme: eine Spur je Hand, im eingestellten Tempo.</string>
     <string name="share">Teilen</string>
-    <string name="export_saved">MIDI-Datei gespeichert</string>
-    <string name="export_failed">Die MIDI-Datei konnte nicht erstellt werden.</string>
-    <string name="pro_f_midi">Als MIDI-Datei exportieren</string>
+    <string name="export_saved">Datei gespeichert</string>
+    <string name="export_failed">Die Datei konnte nicht erstellt werden.</string>
+    <string name="pro_f_midi">Als PDF, MusicXML oder MIDI exportieren</string>
     <string name="pro_buy">Für %1$s freischalten</string>
     <string name="pro_buy_noprice">Freischalten</string>
     <string name="pro_restore">Kauf wiederherstellen</string>
@@ -186,4 +185,40 @@
         <item quantity="one">%d Stück löschen?</item>
         <item quantity="other">%d Stücke löschen?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Gesang</string>
+    <string name="cancel_recognition">Erkennung abbrechen?</string>
+    <string name="cancel_recognition_body">Die bisher gelesenen Noten gehen verloren.</string>
+    <string name="cancel_recognition_yes">Abbrechen</string>
+    <string name="cancel_recognition_no">Weiterlesen</string>
+    <string name="capture_discard">Fotos verwerfen?</string>
+    <string name="capture_discard_body">Die aufgenommenen Fotos werden nicht gelesen.</string>
+    <string name="err_import">Diese Datei ließ sich nicht als Noten lesen.</string>
+    <string name="err_file_type">NoteScan öffnet Fotos, PDF- und MusicXML-Dateien.</string>
+    <string name="pdf_truncated">Es werden nur die ersten %1$d von %2$d Seiten gelesen.</string>
+    <string name="reading_file">Datei wird geöffnet …</string>
+    <string name="camera_settings">Einstellungen öffnen</string>
+    <string name="export">Exportieren</string>
+    <string name="export_pdf_desc">Das Notenbild als PDF im Format A4, zum Drucken oder Verschicken.</string>
+    <string name="export_musicxml_desc">MusicXML-Datei für Notenprogramme wie MuseScore.</string>
+    <string name="transpose">Transponieren</string>
+    <string name="semitones">Halbtöne</string>
+    <string name="higher">Höher</string>
+    <string name="lower">Tiefer</string>
+    <string name="apply">Übernehmen</string>
+    <string name="count_in">Einen Takt vorzählen</string>
+    <string name="backup">Stücke sichern</string>
+    <string name="restore">Sicherung einspielen</string>
+    <string name="backup_saved">Sicherung gespeichert</string>
+    <string name="restore_done">Wiederhergestellte Stücke: %1$d</string>
+    <string name="err_restore">Diese Datei ist keine NoteScan-Sicherung.</string>
+    <string name="search">Suchen</string>
+    <string name="no_results">Kein passendes Stück</string>
+    <string name="privacy_policy">Datenschutz</string>
+    <string name="source_code">Quellcode</string>
+    <string name="lic_more_title">Weitere Bausteine</string>
+    <string name="pro_f_transpose">In andere Tonarten transponieren</string>
+    <string name="suspicious_hint">In diesem Takt gehen die Notenwerte nicht auf. Halte eine Note gedrückt, um sie zu korrigieren.</string>
+    <string name="settings_lines_note">Gilt für fotografierte Blätter.</string>
 </resources>

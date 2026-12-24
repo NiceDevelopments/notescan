@@ -1,0 +1,5 @@
+Repeats: the playback line now glides smoothly to where the music jumps back. On the photo it moves evenly.
+More accurate reading: small second-verse notes, pickup bars, vocal lines, tempo marks with eighth notes.
+New: count-in, backup of your pieces, search, open files from other apps.
+New in Pro: transpose, export as PDF and MusicXML.
+Better on tablets and in landscape, many bugs fixed.

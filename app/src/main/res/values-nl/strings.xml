@@ -20,7 +20,7 @@
     <string name="take_photo">Bladmuziek fotograferen</string>
     <string name="pick_gallery">Foto uit de galerij kiezen</string>
     <string name="empty_title">Leg een muziekblad plat neer en fotografeer het van bovenaf.</string>
-    <string name="empty_body">De app leest de noten op je telefoon, zonder internet, en speelt ze voor je af met vleugelklank. Een fout verbeter je door op de noot te tikken.</string>
+    <string name="empty_body">De app leest de noten op je telefoon, zonder internet, en speelt ze voor je af met vleugelklank. Een fout verbeter je door de noot ingedrukt te houden.</string>
     <plurals name="measures">
         <item quantity="one">%d maat</item>
         <item quantity="other">%d maten</item>
@@ -60,7 +60,7 @@
     <string name="loop_pick_last">Tik nu op de laatste maat.</string>
     <string name="to_start">Naar het begin</string>
     <string name="loop">Lus</string>
-    <string name="metronome">Klik</string>
+    <string name="metronome">Metronoom</string>
     <string name="rename_title">Naam van stuk wijzigen</string>
     <string name="save">Opslaan</string>
     <string name="delete_title">‘%1$s’ verwijderen?</string>
@@ -157,12 +157,11 @@
     <string name="pro_f_hands">Eén hand dempen</string>
     <string name="pro_f_loop">Maten in een lus spelen</string>
     <string name="pro_f_tempo">Tempo aanpassen, metronoom</string>
-    <string name="export_midi">Exporteren als MIDI</string>
     <string name="export_midi_desc">Midi-bestand (.mid) voor muziekprogramma’s: één spoor per hand, in het ingestelde tempo.</string>
     <string name="share">Delen</string>
-    <string name="export_saved">Midi-bestand opgeslagen</string>
-    <string name="export_failed">Het midi-bestand kon niet worden gemaakt.</string>
-    <string name="pro_f_midi">Exporteren als midi-bestand</string>
+    <string name="export_saved">Bestand opgeslagen</string>
+    <string name="export_failed">Het bestand kon niet worden gemaakt.</string>
+    <string name="pro_f_midi">Exporteren als pdf, MusicXML of midi</string>
     <string name="pro_buy">Ontgrendelen voor %1$s</string>
     <string name="pro_buy_noprice">Ontgrendelen</string>
     <string name="pro_restore">Aankoop herstellen</string>
@@ -179,4 +178,40 @@
         <item quantity="one">%d stuk verwijderen?</item>
         <item quantity="other">%d stukken verwijderen?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Zang</string>
+    <string name="cancel_recognition">Lezen stoppen?</string>
+    <string name="cancel_recognition_body">De tot nu toe gelezen noten gaan verloren.</string>
+    <string name="cancel_recognition_yes">Stoppen</string>
+    <string name="cancel_recognition_no">Verder lezen</string>
+    <string name="capture_discard">Foto’s verwerpen?</string>
+    <string name="capture_discard_body">De gemaakte foto’s worden niet gelezen.</string>
+    <string name="err_import">Dit bestand kon niet als bladmuziek worden gelezen.</string>
+    <string name="err_file_type">NoteScan opent foto’s, pdf- en MusicXML-bestanden.</string>
+    <string name="pdf_truncated">Alleen de eerste %1$d van %2$d pagina’s worden gelezen.</string>
+    <string name="reading_file">Bestand wordt geopend…</string>
+    <string name="camera_settings">Instellingen openen</string>
+    <string name="export">Exporteren</string>
+    <string name="export_pdf_desc">De bladmuziek als pdf op A4, om af te drukken of te versturen.</string>
+    <string name="export_musicxml_desc">MusicXML-bestand voor notatieprogramma’s zoals MuseScore.</string>
+    <string name="transpose">Transponeren</string>
+    <string name="semitones">Halve tonen</string>
+    <string name="higher">Hoger</string>
+    <string name="lower">Lager</string>
+    <string name="apply">Toepassen</string>
+    <string name="count_in">Eén maat vooraf tellen</string>
+    <string name="backup">Back-up van stukken maken</string>
+    <string name="restore">Back-up terugzetten</string>
+    <string name="backup_saved">Back-up opgeslagen</string>
+    <string name="restore_done">Teruggezette stukken: %1$d</string>
+    <string name="err_restore">Dit bestand is geen NoteScan-back-up.</string>
+    <string name="search">Zoeken</string>
+    <string name="no_results">Geen stuk gevonden</string>
+    <string name="privacy_policy">Privacy</string>
+    <string name="source_code">Broncode</string>
+    <string name="lic_more_title">Andere onderdelen</string>
+    <string name="pro_f_transpose">Transponeren naar andere toonsoorten</string>
+    <string name="suspicious_hint">De nootwaarden in deze maat kloppen niet. Houd een noot ingedrukt om die te verbeteren.</string>
+    <string name="settings_lines_note">Geldt voor gefotografeerde bladen.</string>
 </resources>

@@ -1,1 +1,3 @@
+Neu in NoteScan Pro: Stücke als MIDI-Datei speichern oder teilen, zum Weiterbearbeiten am PC.
 Mehrere Stücke auf einmal löschen: Stück in der Bibliothek gedrückt halten, weitere ankreuzen, dann „Löschen“.
+Aufgeräumtes Menü: Darstellung und Lizenzen stehen jetzt in den Einstellungen.

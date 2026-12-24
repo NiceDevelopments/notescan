@@ -5,8 +5,8 @@ import org.json.JSONObject
 
 /** Speicherformat für bearbeitete Stücke. Bewusst schlicht und verlustfrei für das App-Modell. */
 object ScoreJson {
-    /** 2 = mit Dynamik, Bögen, Verzierungen, Triolen, Vorschlägen, Volta, 8va; 3 = Schlüsselwechsel im Takt. */
-    const val VERSION = 3
+    /** 2 = mit Dynamik, Bögen, Verzierungen, Triolen, Vorschlägen, Volta, 8va; 3 = Schlüsselwechsel im Takt; 4 = Auftakte. */
+    const val VERSION = 4
 
     fun version(text: String): Int = runCatching { JSONObject(text).optInt("v", 1) }.getOrDefault(1)
 
@@ -41,6 +41,7 @@ object ScoreJson {
                 if (m.finalBar) put("final", true)
                 if (m.volta != 0) put("volta", m.volta)
                 if (m.voltaClosed) put("voltaEnd", true)
+                if (m.actual > 0) put("len", m.actual)
                 if (m.clefChanges.isNotEmpty()) put("clefChanges", JSONArray().apply {
                     for (ch in m.clefChanges) put(JSONArray().put(ch.tick).put(ch.staff).put(ch.clef.name))
                 })
@@ -87,7 +88,7 @@ object ScoreJson {
                 beats = m.getInt("beats"), beatType = m.getInt("beatType"), fifths = m.getInt("fifths"),
                 clefs = (0 until clefs.length()).map { Clef.valueOf(clefs.getString(it)) },
                 repeatStart = m.optBoolean("repStart"), repeatEnd = m.optBoolean("repEnd"), finalBar = m.optBoolean("final"),
-                volta = m.optInt("volta"), voltaClosed = m.optBoolean("voltaEnd"),
+                volta = m.optInt("volta"), voltaClosed = m.optBoolean("voltaEnd"), actual = m.optInt("len"),
                 clefChanges = m.optJSONArray("clefChanges")?.let { a ->
                     (0 until a.length()).map { k -> a.getJSONArray(k).let { e -> ClefChange(e.getInt(0), e.getInt(1), Clef.valueOf(e.getString(2))) } }
                 } ?: emptyList(),

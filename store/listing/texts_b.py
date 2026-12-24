@@ -158,7 +158,7 @@ NoteScan Pro – kertaosto, ei tilausta
 • Toisen käden mykistys toisen harjoittelua varten
 • Tahtien soitto silmukassa
 • Tempon muutos ja metronomi
-• Vienti MIDI-tiedostona, esimerkiksi jatkomuokkausta varten tietokoneella
+• Vienti MIDI-tiedostona, esimerkiksi muokkauksen jatkamiseen tietokoneella
 
 Tietosuoja
 Tunnistus tapahtuu kokonaan laitteellasi. Ei tiliä, ei mainoksia, ei seurantaa. NoteScan on avointa lähdekoodia (AGPL-3.0).

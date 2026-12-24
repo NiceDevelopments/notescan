@@ -139,10 +139,13 @@ fun headSp(fifths: Int, time: Boolean): Float =
 fun changeSp(clef: Boolean, key: Boolean, time: Boolean, fifths: Int): Float =
     (if (clef) 2.4f else 0f) + (if (key) abs(fifths).coerceAtLeast(1) * 1.05f + 0.6f else 0f) + (if (time) 2.4f else 0f)
 
+/** Vorzeichen, die bei Takt [m] stehen: seine Tonart – oder beim Wechsel nach C-Dur/a-Moll die aufzulösenden der vorigen. */
+fun shownKey(prev: Measure?, m: Measure): Int = if (m.fifths == 0 && prev != null) prev.fifths else m.fifths
+
 /** Wechsel am Anfang von Takt [m] gegenüber [prev] in Linienabständen. */
 fun changeSp(prev: Measure?, m: Measure): Float = if (prev == null) 0f else changeSp(
-    prev.clefs[0] != m.clefs[0] || prev.clefs[1] != m.clefs[1], prev.fifths != m.fifths,
-    prev.beats != m.beats || prev.beatType != m.beatType, m.fifths,
+    prev.clefs != m.clefs, prev.fifths != m.fifths,
+    prev.beats != m.beats || prev.beatType != m.beatType, shownKey(prev, m),
 )
 
 class Engraver(
@@ -178,6 +181,8 @@ class Engraver(
         val outerBottom: Float get() = if (hasStem && !up) max(bottom, stemEnd) else bottom
     }
     private val info = HashMap<Long, ChordInfo>()
+    /** Gesetzte Systeme: 0 = rechte Hand, 1 = linke (fehlt bei einstimmigen Noten), ab 2 weitere Stimmen über dem Klavier. */
+    private var staves: List<Int> = listOf(0, 1)
     /** Original-Layout: gedruckte Fingersätze an ihrer Fotostelle relativ zum Kopf (sonst gestapelt). */
     private var photoFingers = false
 
@@ -195,6 +200,9 @@ class Engraver(
         return slots.last().second
     }
 
+    /** Höhe für Lautstärke und Gabeln: zwischen den Systemen, bei nur einem System darunter. */
+    private fun midOf(sys: SystemBox) = if (1 in staves) (sys.staffTops[0] + sp * 4 + sys.staffTops[1]) / 2 else min(sys.staffTops[0] + sp * 7.4f, sys.bottom - sp * 1.6f)
+
     private fun yOf(staffTop: Float, p: Int) = staffTop + (8 - p) * sp / 2f
 
     /**
@@ -208,13 +216,16 @@ class Engraver(
 
     /** Platz für die Wechsel am Taktanfang (Schlüssel, Tonart, Taktart) in Linienabständen. */
     private fun changeWidth(pl: MeasurePlan): Float = sp * changeSp(
-        pl.showClef.any { it }, pl.showKey, pl.showTime, pl.m.fifths,
+        pl.showClef.any { it }, pl.showKey, pl.showTime, pl.keyShown,
     )
 
     private class MeasurePlan(
         val index: Int, val m: Measure, val slots: List<Slot>,
         val pre: Float, val post: Float, val showClef: BooleanArray, val showKey: Boolean, val showTime: Boolean,
+        /** Zu zeichnende Vorzeichen ([shownKey]); [cancel] = als Auflösungszeichen. */
+        val keyShown: Int = 0,
     ) {
+        val cancel: Boolean get() = m.fifths == 0 && keyShown != 0
         val natural: Float get() = pre + post + slots.sumOf { (it.w + it.accW).toDouble() }.toFloat()
     }
 
@@ -228,6 +239,9 @@ class Engraver(
         if (score.measures.isEmpty()) return Layout(width, topPad * 2, ops, heads, mboxes, sboxes, slotMap, sp)
         info.clear()
         photoFingers = fixed != null
+        staves = score.staves
+        val single = 1 !in staves
+        val extras = staves.filter { it >= 2 }
 
         // --- 1. Takte vorplanen
         val plans = score.measures.mapIndexed { i, m ->
@@ -249,20 +263,20 @@ class Engraver(
                 if (m.chords.any { it.start == s.tick && Orn.ARPEGGIO in it.orn }) s.accW += sp * 1.1f
                 if (m.clefChanges.any { it.tick == s.tick }) s.accW += sp * CLEF_CHANGE_SP
             }
-            val clefChange = BooleanArray(2) { st -> prev != null && prev.clefs[st] != m.clefs[st] }
+            val clefChange = BooleanArray(m.clefs.size) { st -> prev != null && st in staves && prev.clefs.getOrNull(st) != m.clefs[st] }
             val keyChange = prev != null && prev.fifths != m.fifths
             val timeChange = prev == null || prev.beats != m.beats || prev.beatType != m.beatType
             var pre = sp * NOTE_LEAD_SP
             if (clefChange.any { it }) pre += sp * 2.4f
-            if (keyChange) pre += sp * (abs(m.fifths).coerceAtLeast(1) * 1.05f + 0.6f)
+            if (keyChange) pre += sp * (abs(shownKey(prev, m)).coerceAtLeast(1) * 1.05f + 0.6f)
             if (timeChange && prev != null) pre += sp * 2.4f
             if (m.repeatStart) pre += sp * 1.4f
-            MeasurePlan(i, m, slots, pre, sp * 0.5f + if (m.repeatEnd) sp * 1.4f else 0f, clefChange, keyChange, timeChange && prev != null)
+            MeasurePlan(i, m, slots, pre, sp * 0.5f + if (m.repeatEnd) sp * 1.4f else 0f, clefChange, keyChange, timeChange && prev != null, shownKey(prev, m))
         }
 
         // --- 2. Auf Systeme verteilen
-        fun headerWidth(m: Measure, first: Boolean): Float {
-            return sp * (0.4f + headSp(m.fifths, first))
+        fun headerWidth(p: MeasurePlan, first: Boolean): Float {
+            return sp * (0.4f + headSp(p.keyShown, first))
         }
         val avail = width - 2 * marginX
         val systems = mutableListOf<List<MeasurePlan>>()
@@ -271,17 +285,17 @@ class Engraver(
         for (p in plans) {
             if (cur.isNotEmpty() && curW + p.natural > avail) {
                 if ((p.index - 1) !in keep) {
-                    systems.add(cur); cur = mutableListOf(); curW = headerWidth(p.m, p.showTime)
+                    systems.add(cur); cur = mutableListOf(); curW = headerWidth(p, p.showTime)
                 } else {
                     // Eine Notiz überspannt diese Taktgrenze: früher umbrechen, wo es erlaubt ist – sonst die Zeile enger setzen
                     val j = (cur.size - 1 downTo 1).firstOrNull { (cur[it].index - 1) !in keep }
                     if (j != null) {
                         systems.add(cur.subList(0, j).toList())
                         cur = cur.subList(j, cur.size).toMutableList()
-                        curW = headerWidth(cur.first().m, cur.first().showTime) + cur.sumOf { it.natural.toDouble() }.toFloat()
+                        curW = headerWidth(cur.first(), cur.first().showTime) + cur.sumOf { it.natural.toDouble() }.toFloat()
                     }
                 }
-            } else if (cur.isEmpty()) curW = headerWidth(p.m, systems.isEmpty() || p.showTime)
+            } else if (cur.isEmpty()) curW = headerWidth(p, systems.isEmpty() || p.showTime)
             cur.add(p); curW += p.natural
         }
         if (cur.isNotEmpty()) systems.add(cur)
@@ -298,7 +312,7 @@ class Engraver(
             val firstM = sys.first().m
             // Taktart im Zeilenkopf: in der ersten Zeile und wenn sie sich am Zeilenanfang ändert
             val headTime = si == 0 || sys.first().showTime
-            val header = headerWidth(firstM, headTime)
+            val header = headerWidth(sys.first(), headTime)
             val natural = sys.sumOf { it.natural.toDouble() }.toFloat()
             val stretchable = sys.sumOf { pl -> pl.slots.sumOf { it.w.toDouble() } }.toFloat()
             val isLast = si == systems.size - 1
@@ -307,10 +321,12 @@ class Engraver(
             if (isLast && factor > 1.5f) factor = 1f.coerceAtLeast(min(factor, 1.25f))
 
             // Vertikale Ausdehnung (Hilfslinien) bestimmen
+            val exTop = IntArray(firstM.clefs.size) { 8 }; val exBottom = IntArray(firstM.clefs.size)
             var upTop = 8; var upBottom = 0; var loTop = 8; var loBottom = 0
             for (pl in sys) for (c in pl.m.chords) for (n in c.notes) {
                 val p = pos(written(c, n.pitch.diatonic), pl.m.clefAt(c.staff, c.start))
-                if (c.staff == 0) { upTop = max(upTop, p); upBottom = min(upBottom, p) }
+                if (c.staff >= 2) { exTop[c.staff] = max(exTop[c.staff], p); exBottom[c.staff] = min(exBottom[c.staff], p) }
+                else if (c.staff == 0) { upTop = max(upTop, p); upBottom = min(upBottom, p) }
                 else { loTop = max(loTop, p); loBottom = min(loBottom, p) }
             }
             val hasVolta = sys.any { it.m.volta != 0 }
@@ -327,32 +343,44 @@ class Engraver(
                 (if (alta) sp * 1.6f else 0f) + (if (hasOrn) sp * 1.2f else 0f)
             val gap = max(sp * 6.5f, half(-upBottom) + half(loTop - 8) + sp * 4.5f)
             val ornLow = sys.any { pl -> pl.m.chords.any { c -> c.staff == 1 && c.orn.any { it in ABOVE_STAFF } } }
-            val below = max(sp * 3.2f, half(-loBottom) + sp * 4.2f) + (if (bassa) sp * 1.6f else 0f) + (if (ornLow) sp * 1.4f else 0f) +
+            // einstimmig: Lautstärke, Gabeln und Pedal stehen unter dem einzigen System
+            val marksBelow = single && (score.dynamics.any { it.measure in firstIdx..lastIdx } || score.hairpins.any { it.measure in firstIdx..lastIdx || it.endMeasure in firstIdx..lastIdx })
+            val below = max(sp * 3.2f, half(-(if (single) upBottom else loBottom)) + sp * 4.2f) + (if (marksBelow) sp * 2.4f else 0f) + (if (bassa) sp * 1.6f else 0f) + (if (ornLow) sp * 1.4f else 0f) +
                 sp * 1.05f * (sys.flatMap { pl -> pl.m.chords.filter { it.staff == 1 } }.maxOfOrNull { c -> c.notes.count { it.finger != null } } ?: 0) +
                 (if (hasWordsBelow) sp * 2.2f else 0f)
             val fs = fixed?.systems?.getOrNull(si)
-            val top0 = if (fs != null) maxOf(fs.prefTop0, y + above) else y + above
-            val top1 = if (fs != null) top0 + fs.gap01.coerceAtLeast(sp * 7f) else top0 + sp * 4 + gap
-            val staffTop = floatArrayOf(top0, top1)
+            // Gesang und andere Stimmen über dem Klavier
+            val staffTop = FloatArray(max(2, firstM.clefs.size))
+            var yy = y
+            for (e in extras) {
+                yy += max(sp * 3.2f, half(exTop[e] - 8) + sp * 4.2f)
+                staffTop[e] = yy
+                yy += sp * 4 + max(sp * 1.6f, half(-exBottom[e]) + sp * 2.4f)
+            }
+            val top0 = if (fs != null) maxOf(fs.prefTop0, yy + above) else yy + above
+            val topAll = extras.firstOrNull()?.let { staffTop[it] } ?: top0
+            val top1 = if (single) top0 else if (fs != null) top0 + fs.gap01.coerceAtLeast(sp * 7f) else top0 + sp * 4 + gap
+            staffTop[0] = top0; staffTop[1] = top1
             val bottom = top1 + sp * 4 + below
             val x0 = fs?.x0 ?: marginX
             val systemOpsStart = ops.size
 
             // Systemklammer
-            ops.add(Op.Line(x0, top0, x0, top1 + 4 * sp, sp * 0.16f))
+            if (staves.size > 1) ops.add(Op.Line(x0, topAll, x0, top1 + 4 * sp, sp * 0.16f))
             val braceH = top1 + 4 * sp - top0
             // gleichmäßig vergrößert wie im Druck – nur in der Höhe gestreckt wirkt sie platt
             val braceK = braceH / (4 * sp)
-            ops.add(Op.Glyph(G.BRACE, x0 - sp * 0.3f - measureGlyph(G.BRACE) * braceK, top1 + 4 * sp, braceK))
-            ops.add(Op.Label("${sys.first().index + 1}", x0, top0 - sp * 1.6f, sp * 1.25f))
+            if (!single) ops.add(Op.Glyph(G.BRACE, x0 - sp * 0.3f - measureGlyph(G.BRACE) * braceK, top1 + 4 * sp, braceK))
+            // ein Auftakt (Takt 0) bekommt wie im Druck keine Zahl
+            score.numbers.getOrElse(sys.first().index) { sys.first().index + 1 }.takeIf { it > 0 }?.let { ops.add(Op.Label("$it", x0, topAll - sp * 1.6f, sp * 1.25f)) }
 
             var x = x0 + sp * HEAD_LEAD_SP
-            for (st in 0..1) clefGlyph(ops, firstM.clefs[st], x, staffTop[st], 1f)
+            for (st in staves) clefGlyph(ops, firstM.clefs[st], x, staffTop[st], 1f)
             x += sp * HEAD_CLEF_SP
-            for (st in 0..1) keySig(ops, firstM.fifths, firstM.clefs[st], x, staffTop[st])
-            x += abs(firstM.fifths) * sp * 1.05f + sp * HEAD_KEY_PAD_SP
+            for (st in staves) keySig(ops, sys.first().keyShown, firstM.clefs[st], x, staffTop[st], sys.first().cancel)
+            x += abs(sys.first().keyShown) * sp * 1.05f + sp * HEAD_KEY_PAD_SP
             if (headTime) {
-                for (st in 0..1) timeSig(ops, firstM, x, staffTop[st])
+                for (st in staves) timeSig(ops, firstM, x, staffTop[st])
                 x += sp * HEAD_TIME_SP
             }
             // Platzverteilung auf die Takte
@@ -362,23 +390,23 @@ class Engraver(
                 var cx = mStart
                 // Taktanfang: Wiederholung, Schlüssel-, Tonart-, Taktartwechsel
                 if (m.repeatStart) {
-                    ops.add(Op.Line(cx + sp * 0.25f, top0, cx + sp * 0.25f, top1 + 4 * sp, sp * 0.5f))
-                    ops.add(Op.Line(cx + sp * 0.85f, top0, cx + sp * 0.85f, top1 + 4 * sp, sp * 0.16f))
-                    for (st in 0..1) ops.add(Op.Glyph(G.REPEAT_DOTS, cx + sp * 1.15f, staffTop[st] + 4 * sp))
+                    ops.add(Op.Line(cx + sp * 0.25f, topAll, cx + sp * 0.25f, top1 + 4 * sp, sp * 0.5f))
+                    ops.add(Op.Line(cx + sp * 0.85f, topAll, cx + sp * 0.85f, top1 + 4 * sp, sp * 0.16f))
+                    for (st in staves) ops.add(Op.Glyph(G.REPEAT_DOTS, cx + sp * 1.15f, staffTop[st] + 4 * sp))
                     cx += sp * 1.4f
                 }
                 if (pl.showClef.any { it } && mi > 0) {
-                    for (st in 0..1) if (pl.showClef[st]) clefGlyph(ops, m.clefs[st], cx + sp * 0.3f, staffTop[st], 0.78f)
+                    for (st in staves) if (pl.showClef[st]) clefGlyph(ops, m.clefs[st], cx + sp * 0.3f, staffTop[st], 0.78f)
                     cx += sp * 2.4f
                 } else if (pl.showClef.any { it }) {
                     // Wechsel fällt auf Systemanfang: Kopf zeigt bereits den neuen Schlüssel
                 }
                 if (pl.showKey && mi > 0) {
-                    for (st in 0..1) keySig(ops, m.fifths, m.clefs[st], cx + sp * 0.3f, staffTop[st])
-                    cx += abs(m.fifths).coerceAtLeast(1) * sp * 1.05f + sp * 0.6f
+                    for (st in staves) keySig(ops, pl.keyShown, m.clefs[st], cx + sp * 0.3f, staffTop[st], pl.cancel)
+                    cx += abs(pl.keyShown).coerceAtLeast(1) * sp * 1.05f + sp * 0.6f
                 }
                 if (pl.showTime && mi > 0) {
-                    for (st in 0..1) timeSig(ops, m, cx + sp * 0.3f, staffTop[st])
+                    for (st in staves) timeSig(ops, m, cx + sp * 0.3f, staffTop[st])
                     cx += sp * 2.4f
                 }
                 // Wechsel am Zeilenanfang stehen schon im Kopf – ihr Platz im Takt entfällt
@@ -426,7 +454,7 @@ class Engraver(
                     mEnd = sx + pl.post
                 }
                 slotMap[pl.index] = pl.slots.map { it.tick to it.x } + (m.length to (mEnd - pl.post))
-                mboxes.add(MeasureBox(pl.index, si, RectF(mStart, top0 - sp * 2, mEnd, top1 + 4 * sp + sp * 2), sx, mEnd))
+                mboxes.add(MeasureBox(pl.index, si, RectF(mStart, topAll - sp * 2, mEnd, top1 + 4 * sp + sp * 2), sx, mEnd))
 
                 // Inhalte
                 val acc = accRecalc.getOrPut(pl.index) { accidentals(m) }
@@ -434,20 +462,20 @@ class Engraver(
 
                 // Taktstrich
                 if (m.repeatEnd) {
-                    for (st in 0..1) ops.add(Op.Glyph(G.REPEAT_DOTS, mEnd - sp * 1.55f, staffTop[st] + 4 * sp))
-                    ops.add(Op.Line(mEnd - sp * 0.85f, top0, mEnd - sp * 0.85f, top1 + 4 * sp, sp * 0.16f))
-                    ops.add(Op.Line(mEnd - sp * 0.25f, top0, mEnd - sp * 0.25f, top1 + 4 * sp, sp * 0.5f))
+                    for (st in staves) ops.add(Op.Glyph(G.REPEAT_DOTS, mEnd - sp * 1.55f, staffTop[st] + 4 * sp))
+                    ops.add(Op.Line(mEnd - sp * 0.85f, topAll, mEnd - sp * 0.85f, top1 + 4 * sp, sp * 0.16f))
+                    ops.add(Op.Line(mEnd - sp * 0.25f, topAll, mEnd - sp * 0.25f, top1 + 4 * sp, sp * 0.5f))
                 } else if (m.finalBar || pl.index == score.measures.size - 1) {
-                    ops.add(Op.Line(mEnd - sp * 0.85f, top0, mEnd - sp * 0.85f, top1 + 4 * sp, sp * 0.16f))
-                    ops.add(Op.Line(mEnd - sp * 0.25f, top0, mEnd - sp * 0.25f, top1 + 4 * sp, sp * 0.5f))
+                    ops.add(Op.Line(mEnd - sp * 0.85f, topAll, mEnd - sp * 0.85f, top1 + 4 * sp, sp * 0.16f))
+                    ops.add(Op.Line(mEnd - sp * 0.25f, topAll, mEnd - sp * 0.25f, top1 + 4 * sp, sp * 0.5f))
                 } else {
-                    ops.add(Op.Line(mEnd, top0, mEnd, top1 + 4 * sp, sp * 0.16f))
+                    ops.add(Op.Line(mEnd, topAll, mEnd, top1 + 4 * sp, sp * 0.16f))
                 }
                 x = mEnd
             }
             // Notenlinien bis zum tatsächlichen Systemende (zuerst zeichnen, damit sie unter den Noten liegen)
             val lines = mutableListOf<Op>()
-            for (st in 0..1) for (l in 0..4) {
+            for (st in staves) for (l in 0..4) {
                 val ly = staffTop[st] + l * sp
                 lines.add(Op.Line(x0, ly, x, ly, sp * 0.11f))
             }
@@ -474,7 +502,7 @@ class Engraver(
         else ops.add(Op.Glyph(G.F_CLEF, x, yOf(staffTop, 6), scale))
     }
 
-    private fun keySig(ops: MutableList<Op>, fifths: Int, clef: Clef, x: Float, staffTop: Float) {
+    private fun keySig(ops: MutableList<Op>, fifths: Int, clef: Clef, x: Float, staffTop: Float, cancel: Boolean = false) {
         // Positionen im Violinschlüssel (Stammtonnummern), Bass zwei Oktaven tiefer
         val sharps = intArrayOf(38, 35, 39, 36, 33, 37, 34) // F5 C5 G5 D5 A4 E5 H4
         val flats = intArrayOf(34, 37, 33, 36, 32, 35, 31)  // B4 Es5 As4 Des5 Ges4 Ces5 Fes4
@@ -482,7 +510,7 @@ class Engraver(
         val list = if (fifths > 0) sharps.take(fifths) else flats.take(-fifths)
         list.forEachIndexed { i, d ->
             val p = d + shift - bottomLine(clef)
-            ops.add(Op.Glyph(if (fifths > 0) G.SHARP else G.FLAT, x + i * sp * 1.05f, yOf(staffTop, p)))
+            ops.add(Op.Glyph(if (cancel) G.NATURAL else if (fifths > 0) G.SHARP else G.FLAT, x + i * sp * 1.05f, yOf(staffTop, p)))
         }
     }
 
@@ -500,7 +528,7 @@ class Engraver(
     /** Welche Noten ein sichtbares Vorzeichen brauchen: (chordId, noteIndex) -> Glyph. */
     fun accidentals(m: Measure): Map<Pair<Long, Int>, String> {
         val res = HashMap<Pair<Long, Int>, String>()
-        for (staff in 0..1) {
+        for (staff in m.chords.map { it.staff }.distinct()) {
             val shown = HashMap<Int, Int>()
             for (c in m.chords.filter { it.staff == staff }.sortedBy { it.start }) {
                 c.notes.forEachIndexed { i, n ->
@@ -530,7 +558,7 @@ class Engraver(
         val res = HashMap<Int, FloatArray>()
         val acc = accidentals(m)
         fun at(t: Int) = res.getOrPut(t) { floatArrayOf(0f, headW, 0f) }
-        for (staff in 0..1) {
+        for (staff in m.chords.map { it.staff }.distinct()) {
             val chords = m.chords.filter { it.staff == staff && !it.wholeMeasureRest }
             val multiVoice = chords.map { it.voice }.distinct().size > 1
             val placed = mutableListOf<Placed>()
@@ -599,7 +627,7 @@ class Engraver(
             val hasAcc = m.chords.any { c -> c.start == slot.tick && c.staff == ch.staff && c.notes.indices.any { acc[c.id to it] != null } }
             clefGlyph(ops, ch.clef, slot.x - sp * (CLEF_CHANGE_SP + 0.1f + if (hasAcc) 1.1f else 0f), staffTop[ch.staff], 0.62f)
         }
-        for (staff in 0..1) {
+        for (staff in staves) {
             val top = staffTop[staff]
             val chords = m.chords.filter { it.staff == staff }
             val multiVoice = chords.map { it.voice }.distinct().size > 1
@@ -676,7 +704,7 @@ class Engraver(
             }
             return
         }
-        if (staff == 0) {
+        if (staff != 1) {
             val outer = if (hasStem && p.up) min(p.stemEnd, p.ys.min()) else p.ys.min()
             var y = min(top - sp * 0.6f, outer - sp * 0.7f)
             // von unten nach oben: tiefster Ton zuerst
@@ -952,7 +980,7 @@ class Engraver(
         var uy = max(top + sp * 4.9f, stemBottom + sp * 1.0f).let { if (below) max(it, y) else it }
         for ((o, gh) in orns) if (o in c.orn) {
             val (g, h) = gh
-            if (staff == 0) {
+            if (staff != 1) {
                 ops.add(Op.Glyph(g, cx - measureGlyph(g) / 2, oy, chordId = c.id))
                 oy -= sp * (h + 0.35f)
             } else {
@@ -961,7 +989,7 @@ class Engraver(
             }
         }
         if (Orn.FERMATA in c.orn) {
-            if (staff == 0) {
+            if (staff != 1) {
                 ops.add(Op.Glyph(G.FERMATA_ABOVE, cx - measureGlyph(G.FERMATA_ABOVE) / 2, oy, chordId = c.id))
             } else {
                 val fy = uy
@@ -1053,7 +1081,7 @@ class Engraver(
             var x = xAt(slotMap, d.measure, d.tick) ?: continue
             val key = d.measure to d.tick
             nextX[key]?.let { x = max(x, it) }
-            val mid = (sys.staffTops[0] + sp * 4 + sys.staffTops[1]) / 2
+            val mid = midOf(sys)
             if (d.isLetters) {
                 val g = G.dynamic(d.text)
                 ops.add(Op.Glyph(g, x - sp * 0.2f, mid + sp * 0.6f))
@@ -1092,7 +1120,7 @@ class Engraver(
                 val a = if (si == s0) xa else (mboxes.firstOrNull { it.system == si }?.rect?.left ?: (sys.x0 + sp * 6f)) + sp * 0.8f
                 val b = if (si == s1) xb else sys.x1 - sp * 0.5f
                 if (b - a < sp) continue
-                val mid = (sys.staffTops[0] + sp * 4 + sys.staffTops[1]) / 2
+                val mid = midOf(sys)
                 fun gap(f: Float) = open * (if (h.cresc) f else 1f - f)
                 val ga = gap(done / total); val gb = gap((done + b - a) / total)
                 ops.add(Op.Line(a, mid - ga, b, mid - gb, w))
@@ -1179,7 +1207,7 @@ class Engraver(
             textTop[si] = base + sp * 0.4f
 
             // zwischen den Systemen (neben der Dynamik) und unter dem Bass-System
-            val mid = (st0 + sp * 4 + sys.staffTops[1]) / 2
+            val mid = midOf(sys)
             for (w in score.words.filter { it.measure in range && !it.kind.above }) {
                 var x = xAt(slotMap, w.measure, w.tick) ?: continue
                 val belowBass = w.kind == com.nicedevelopments.vomblatt.model.WordKind.UNA_CORDA || w.kind == com.nicedevelopments.vomblatt.model.WordKind.TRE_CORDE
@@ -1252,7 +1280,7 @@ class Engraver(
     /** „8va“ über (bzw. „8vb“ unter) dem System mit gestrichelter Linie bis zur letzten betroffenen Note. */
     private fun ottavas(ops: MutableList<Op>, score: Score, systems: List<SystemBox>, mboxes: List<MeasureBox>) {
         val systemOf = mboxes.associate { it.index to it.system }
-        for (staff in 0..1) {
+        for (staff in staves) {
             val runs = mutableListOf<MutableList<Pair<Chord, ChordInfo>>>()
             var cur: MutableList<Pair<Chord, ChordInfo>>? = null
             var curSys = -1

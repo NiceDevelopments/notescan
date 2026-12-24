@@ -20,6 +20,13 @@ class TempoNoteTest {
     @Test fun viertelComingHome() = assertEquals(1f, beat("quarter_coming", 15f))
     @Test fun viertelHeyRoger() = assertEquals(1f, beat("quarter_roger", 30f))
 
+    @Test fun achtelHouse() = assertEquals(0.5f, beat("eighth_house", 21f))
+    @Test fun punktierteViertelHouse() = assertEquals(1.5f, beat("dotted_house", 21f))
+    @Test fun achtelAusZweiAngaben() {
+        assertEquals(true, TempoNote.eighthByPair("J= 168 J. = 56"))
+        assertEquals(false, TempoNote.eighthByPair("J = 112 - 160"))
+    }
+
     /** Gezeichnete Note: Kopf (Ellipse, gefüllt oder hohl), Hals, wahlweise Punkt. */
     private fun drawn(hollow: Boolean, dot: Boolean): Float? {
         val w = 40; val h = 40

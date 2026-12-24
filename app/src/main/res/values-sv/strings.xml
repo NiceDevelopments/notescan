@@ -20,7 +20,7 @@
     <string name="take_photo">Fotografera noter</string>
     <string name="pick_gallery">Välj foto från galleriet</string>
     <string name="empty_title">Lägg ett notblad plant och fotografera det ovanifrån.</string>
-    <string name="empty_body">Appen läser noterna direkt i telefonen, utan internet, och spelar upp dem med flygelklang. Ett fel rättar du genom att trycka på noten.</string>
+    <string name="empty_body">Appen läser noterna direkt i telefonen, utan internet, och spelar upp dem med flygelklang. Ett fel rättar du genom att hålla på noten.</string>
     <plurals name="measures">
         <item quantity="one">%d takt</item>
         <item quantity="other">%d takter</item>
@@ -48,7 +48,7 @@
     <string name="view_score">Noter</string>
     <string name="view_photo">Foto</string>
     <string name="rename">Byt namn</string>
-    <string name="discard_edits">Ignorera rättelser</string>
+    <string name="discard_edits">Ta bort rättelser</string>
     <string name="discard_body">Alla rättelser i det här stycket tas bort. Noter, fingersättningar och ackordsymboler blir som direkt efter igenkänningen.</string>
     <string name="discard">Ta bort</string>
     <string name="show_original_photo">Visa originalfoto</string>
@@ -60,7 +60,7 @@
     <string name="loop_pick_last">Tryck nu på den sista takten.</string>
     <string name="to_start">Till början</string>
     <string name="loop">Slinga</string>
-    <string name="metronome">Klick</string>
+    <string name="metronome">Metronom</string>
     <string name="rename_title">Byt namn på stycke</string>
     <string name="save">Spara</string>
     <string name="delete_title">Radera ”%1$s”?</string>
@@ -157,12 +157,11 @@
     <string name="pro_f_hands">Stäng av en hand</string>
     <string name="pro_f_loop">Spela takter i slinga</string>
     <string name="pro_f_tempo">Ändra tempo, metronom</string>
-    <string name="export_midi">Exportera som MIDI</string>
     <string name="export_midi_desc">MIDI-fil (.mid) för musikprogram: ett spår per hand, i det tempo du har ställt in.</string>
     <string name="share">Dela</string>
-    <string name="export_saved">MIDI-filen har sparats</string>
-    <string name="export_failed">Det gick inte att skapa MIDI-filen.</string>
-    <string name="pro_f_midi">Exportera som MIDI-fil</string>
+    <string name="export_saved">Filen är sparad</string>
+    <string name="export_failed">Det gick inte att skapa filen.</string>
+    <string name="pro_f_midi">Exportera som PDF, MusicXML eller MIDI</string>
     <string name="pro_buy">Lås upp för %1$s</string>
     <string name="pro_buy_noprice">Lås upp</string>
     <string name="pro_restore">Återställ köp</string>
@@ -179,4 +178,40 @@
         <item quantity="one">Radera %d stycke?</item>
         <item quantity="other">Radera %d stycken?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Sång</string>
+    <string name="cancel_recognition">Avbryta läsningen?</string>
+    <string name="cancel_recognition_body">Noterna som lästs hittills går förlorade.</string>
+    <string name="cancel_recognition_yes">Avbryt</string>
+    <string name="cancel_recognition_no">Fortsätt läsa</string>
+    <string name="capture_discard">Ta bort fotona?</string>
+    <string name="capture_discard_body">Fotona du har tagit läses inte.</string>
+    <string name="err_import">Filen kunde inte läsas som noter.</string>
+    <string name="err_file_type">NoteScan öppnar foton, PDF- och MusicXML-filer.</string>
+    <string name="pdf_truncated">Bara de första %1$d av %2$d sidorna läses.</string>
+    <string name="reading_file">Öppnar fil …</string>
+    <string name="camera_settings">Öppna inställningar</string>
+    <string name="export">Exportera</string>
+    <string name="export_pdf_desc">Noterna som PDF i A4, att skriva ut eller skicka.</string>
+    <string name="export_musicxml_desc">MusicXML-fil för notprogram som MuseScore.</string>
+    <string name="transpose">Transponera</string>
+    <string name="semitones">Halvtoner</string>
+    <string name="higher">Högre</string>
+    <string name="lower">Lägre</string>
+    <string name="apply">Använd</string>
+    <string name="count_in">Räkna in en takt</string>
+    <string name="backup">Säkerhetskopiera stycken</string>
+    <string name="restore">Återställ säkerhetskopia</string>
+    <string name="backup_saved">Säkerhetskopian är sparad</string>
+    <string name="restore_done">Återställda stycken: %1$d</string>
+    <string name="err_restore">Filen är ingen säkerhetskopia från NoteScan.</string>
+    <string name="search">Sök</string>
+    <string name="no_results">Inget stycke hittades</string>
+    <string name="privacy_policy">Integritet</string>
+    <string name="source_code">Källkod</string>
+    <string name="lic_more_title">Övriga komponenter</string>
+    <string name="pro_f_transpose">Transponera till andra tonarter</string>
+    <string name="suspicious_hint">Notvärdena i den här takten går inte jämnt ut. Håll på en not för att rätta den.</string>
+    <string name="settings_lines_note">Gäller fotograferade noter.</string>
 </resources>

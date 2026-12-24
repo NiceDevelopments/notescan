@@ -19,7 +19,7 @@
     <string name="take_photo">ถ่ายภาพโน้ตเพลง</string>
     <string name="pick_gallery">เลือกรูปจากแกลเลอรี</string>
     <string name="empty_title">วางโน้ตเพลงให้เรียบ แล้วถ่ายภาพจากด้านบน</string>
-    <string name="empty_body">แอปอ่านโน้ตบนโทรศัพท์ของคุณโดยตรง ไม่ต้องใช้อินเทอร์เน็ต และเล่นให้ฟังด้วยเสียงแกรนด์เปียโน หากมีจุดผิด แค่แตะที่โน้ตนั้นเพื่อแก้ไข</string>
+    <string name="empty_body">แอปอ่านโน้ตบนโทรศัพท์ของคุณโดยตรง ไม่ต้องใช้อินเทอร์เน็ต และเล่นให้ฟังด้วยเสียงแกรนด์เปียโน หากมีจุดผิด ให้กดโน้ตนั้นค้างไว้เพื่อแก้ไข</string>
     <plurals name="measures">
         <item quantity="other">%d ห้อง</item>
     </plurals>
@@ -152,12 +152,11 @@
     <string name="pro_f_hands">ปิดเสียงมือข้างหนึ่ง</string>
     <string name="pro_f_loop">เล่นวนห้องที่เลือก</string>
     <string name="pro_f_tempo">ปรับความเร็ว เมโทรนอม</string>
-    <string name="export_midi">ส่งออกเป็น MIDI</string>
     <string name="export_midi_desc">ไฟล์ MIDI (.mid) สำหรับโปรแกรมดนตรี: แยกแทร็กตามมือแต่ละข้าง ตามความเร็วที่ตั้งไว้</string>
     <string name="share">แชร์</string>
-    <string name="export_saved">บันทึกไฟล์ MIDI แล้ว</string>
-    <string name="export_failed">สร้างไฟล์ MIDI ไม่ได้</string>
-    <string name="pro_f_midi">ส่งออกเป็นไฟล์ MIDI</string>
+    <string name="export_saved">บันทึกไฟล์แล้ว</string>
+    <string name="export_failed">สร้างไฟล์ไม่ได้</string>
+    <string name="pro_f_midi">ส่งออกเป็น PDF, MusicXML หรือ MIDI</string>
     <string name="pro_buy">ปลดล็อกในราคา %1$s</string>
     <string name="pro_buy_noprice">ปลดล็อก</string>
     <string name="pro_restore">กู้คืนการซื้อ</string>
@@ -172,4 +171,40 @@
     <plurals name="delete_many_title">
         <item quantity="other">ลบ %d เพลงใช่ไหม</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">เสียงร้อง</string>
+    <string name="cancel_recognition">หยุดอ่านโน้ตไหม</string>
+    <string name="cancel_recognition_body">โน้ตที่อ่านแล้วจะหายไป</string>
+    <string name="cancel_recognition_yes">หยุด</string>
+    <string name="cancel_recognition_no">อ่านต่อ</string>
+    <string name="capture_discard">ทิ้งรูปถ่ายไหม</string>
+    <string name="capture_discard_body">รูปที่ถ่ายไว้จะไม่ถูกอ่าน</string>
+    <string name="err_import">อ่านไฟล์นี้เป็นโน้ตเพลงไม่ได้</string>
+    <string name="err_file_type">NoteScan เปิดรูปถ่าย ไฟล์ PDF และ MusicXML ได้</string>
+    <string name="pdf_truncated">จะอ่านเฉพาะ %1$d หน้าแรกจากทั้งหมด %2$d หน้า</string>
+    <string name="reading_file">กำลังเปิดไฟล์…</string>
+    <string name="camera_settings">เปิดการตั้งค่า</string>
+    <string name="export">ส่งออก</string>
+    <string name="export_pdf_desc">โน้ตเพลงเป็น PDF ขนาด A4 สำหรับพิมพ์หรือส่งต่อ</string>
+    <string name="export_musicxml_desc">ไฟล์ MusicXML สำหรับโปรแกรมเขียนโน้ต เช่น MuseScore</string>
+    <string name="transpose">เปลี่ยนคีย์</string>
+    <string name="semitones">ครึ่งเสียง</string>
+    <string name="higher">สูงขึ้น</string>
+    <string name="lower">ต่ำลง</string>
+    <string name="apply">นำไปใช้</string>
+    <string name="count_in">นับหนึ่งห้องก่อนเริ่ม</string>
+    <string name="backup">สำรองข้อมูลเพลง</string>
+    <string name="restore">กู้คืนข้อมูลสำรอง</string>
+    <string name="backup_saved">บันทึกข้อมูลสำรองแล้ว</string>
+    <string name="restore_done">เพลงที่กู้คืน: %1$d</string>
+    <string name="err_restore">ไฟล์นี้ไม่ใช่ข้อมูลสำรองของ NoteScan</string>
+    <string name="search">ค้นหา</string>
+    <string name="no_results">ไม่พบเพลง</string>
+    <string name="privacy_policy">ความเป็นส่วนตัว</string>
+    <string name="source_code">ซอร์สโค้ด</string>
+    <string name="lic_more_title">ส่วนประกอบอื่น</string>
+    <string name="pro_f_transpose">เปลี่ยนเป็นคีย์อื่น</string>
+    <string name="suspicious_hint">ค่าโน้ตในห้องนี้รวมกันไม่ครบพอดี กดโน้ตค้างไว้เพื่อแก้ไข</string>
+    <string name="settings_lines_note">ใช้กับโน้ตที่ถ่ายรูป</string>
 </resources>

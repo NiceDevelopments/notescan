@@ -1,5 +1,7 @@
 package com.nicedevelopments.vomblatt.model
 
+import kotlin.math.abs
+
 /**
  * Notenwert der Tempoangabe („𝅗𝅥 = 54“, „♩. = 60“): Die Texterkennung liest das Notensymbol vor dem „=“ nicht
  * verlässlich (die Viertel als „J“, die Halbe ebenso) – deshalb wird es im Bild selbst angesehen: Notenkopf hohl →
@@ -7,6 +9,12 @@ package com.nicedevelopments.vomblatt.model
  * „𝅗𝅥 = 54“ im Alla breve wurde als ♩ = 54 übernommen, halb so schnell wie notiert).
  */
 object TempoNote {
+    /** „♪ = 168  ♩. = 56“: Stehen zwei Angaben im Verhältnis 3 : 1 da, ist die erste die Achtel. */
+    fun eighthByPair(text: String): Boolean {
+        val n = Regex("=\\s*(\\d{2,3})").findAll(text).map { it.groupValues[1].toInt() }.toList()
+        return n.size >= 2 && abs(n[0] - 3 * n[1]) <= 2
+    }
+
     /**
      * Wert des Notensymbols in Vierteln (1 = Viertel, 2 = Halbe, 1,5 = punktierte Viertel, 3 = punktierte Halbe);
      * null, wenn kein Notensymbol zu finden ist. [gray]: Grauwerte zeilenweise (0 = schwarz), Ausschnitt links vom
@@ -65,7 +73,27 @@ object TempoNote {
                 if (glyph < 0 || b[2] > boxes[glyph - 1][2]) glyph = k
             }
         }
-        if (glyph < 0) return null
+        // Achtel („♪ = 168“ im 6/8-Takt, Gideon 24.12.: lief als Viertel doppelt so schnell): senkrechter Hals, Kopf links
+        // davon, Fähnchen rechts davon
+        if (glyph < 0) {
+            for (k in 1..n) {
+                val b = boxes[k - 1]
+                val bh = b[3] - b[1] + 1
+                if (bh < 0.9f * textH || bh > 3.5f * textH || b[2] - b[0] + 1 > 1.7f * textH) continue
+                fun rowOf(f: Float) = b[1] + (bh * f).toInt()
+                fun left(y: Int) = (b[0]..b[2]).firstOrNull { lab[y * w + it] == k }
+                fun right(y: Int) = (b[0]..b[2]).lastOrNull { lab[y * w + it] == k }
+                val lefts = (rowOf(0.08f)..rowOf(0.55f)).map { left(it) ?: -99 }
+                val stemX = lefts.sorted()[lefts.size / 2]
+                if (stemX < 0 || lefts.count { abs(it - stemX) <= maxOf(1f, 0.1f * textH) } < 0.85f * lefts.size) continue
+                val headRows = rowOf(0.65f)..minOf(b[3], rowOf(1f))
+                val headLeft = headRows.mapNotNull { left(it) }.minOrNull() ?: continue
+                val headRight = (rowOf(0.8f)..b[3]).mapNotNull { right(it) }.maxOrNull() ?: continue
+                val flag = (rowOf(0.05f)..rowOf(0.7f)).mapNotNull { right(it) }.maxOrNull() ?: continue
+                if (stemX - headLeft >= 0.25f * textH && flag - stemX >= 0.28f * textH && headRight - stemX <= 0.25f * textH) return 0.5f
+            }
+            return null
+        }
         val g = boxes[glyph - 1]
         val gh = g[3] - g[1] + 1
         // Kopf: unterer Teil des Symbols; hohl = helle Pixel darin, die vom Rand des Kopfbereichs nicht erreichbar sind

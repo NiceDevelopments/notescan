@@ -94,7 +94,7 @@ enum class Orn { TENUTO, STACCATISSIMO, MARCATO, FERMATA, TRILL, MORDENT, PRALL,
 /** Ein Ereignis einer Stimme: Einzelton, Akkord oder (ohne Noten) Pause. */
 data class Chord(
     val id: Long,
-    val staff: Int,          // 0 = oberes System (rechte Hand), 1 = unteres (linke Hand)
+    val staff: Int,          // 0 = oberes System (rechte Hand), 1 = unteres (linke Hand), ab 2 weitere Stimmen (Gesang …)
     val voice: Int,
     val start: Int,          // Ticks ab Taktbeginn
     val type: NoteType,
@@ -136,8 +136,14 @@ data class Measure(
     val voltaClosed: Boolean = false,
     /** Schlüsselwechsel mitten im Takt (gilt ab dem Notenanfang [ClefChange.tick] bis Taktende). */
     val clefChanges: List<ClefChange> = emptyList(),
+    /** Wirkliche Länge in Ticks bei unvollständigen Takten (Auftakt, geteilter Takt – siehe [Upbeat]), 0 = voller Takt. */
+    val actual: Int = 0,
 ) {
-    val length: Int get() = beats * TPQ * 4 / beatType
+    /** Länge nach der Taktart. */
+    val full: Int get() = beats * TPQ * 4 / beatType
+
+    /** Klingende Länge. */
+    val length: Int get() = if (actual > 0) minOf(actual, full) else full
 
     /** Schlüssel des Systems [staff] für einen Notenanfang bei [tick]. */
     fun clefAt(staff: Int, tick: Int): Clef =
@@ -262,6 +268,16 @@ data class Score(
         for (i in measures.indices) a[i + 1] = a[i] + measures[i].length
         a
     }
+
+    /** Vorhandene Systeme: 0 rechte Hand, 1 linke Hand (fehlt bei einstimmigen Noten), ab 2 weitere Stimmen, von oben nach unten. */
+    val staves: List<Int> by lazy {
+        val used = measures.flatMap { m -> m.chords.map { it.staff } }.toSet()
+        val count = measures.maxOfOrNull { it.clefs.size } ?: 2
+        (0 until count).filter { it != 1 || it in used }
+    }
+
+    /** Taktzahl je Takt, wie auf dem Blatt gezählt (Auftakt = 0). */
+    val numbers: IntArray by lazy { Upbeat.numbers(measures) }
 
     fun chordById(id: Long): Pair<Int, Chord>? {
         measures.forEachIndexed { mi, m -> m.chords.firstOrNull { it.id == id }?.let { return mi to it } }

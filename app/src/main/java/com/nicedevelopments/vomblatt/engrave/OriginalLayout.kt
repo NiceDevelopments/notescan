@@ -113,7 +113,7 @@ object OriginalLayout {
         return Spacing(on.toIntArray(), lead, dur, min, cls)
     }
 
-    fun build(score: Score, systems: List<SystemGeom>, width: Float, topPad: Float, spTarget: Float, dynamic: Boolean = false, unit: Engraver, marginOf: (Float) -> Float): PhotoFrame? {
+    fun build(score: Score, systems: List<SystemGeom>, width: Float, topPad: Float, spTarget: Float, dynamic: Boolean = false, perLine: Int = 2, unit: Engraver, marginOf: (Float) -> Float): PhotoFrame? {
         if (systems.isEmpty() || score.measures.isEmpty()) return null
         class Anchor(val tick: Int, val x: Float, val y: Float)
         val anchors0 = score.measures.map { m ->
@@ -195,10 +195,16 @@ object OriginalLayout {
         if (!dynamic) {
             // Gideon: immer zwei Takte je Zeile, über Fotozeilen hinweg; bei ungerader Zahl hat die letzte Zeile drei
             val all = rows.flatMap { r -> r.ms.indices.map { r to it } }
-            val groups = all.chunked(2).toMutableList()
-            if (groups.size > 1 && groups.last().size == 1) {
+            val groups = all.chunked(perLine).toMutableList()
+            if (perLine == 2 && groups.size > 1 && groups.last().size == 1) {
                 val tail = groups.removeAt(groups.size - 1)
                 groups[groups.size - 1] = groups[groups.size - 1] + tail
+            }
+            if (perLine > 2 && groups.size > 1 && groups.last().size < perLine - 1) {
+                // keine kurze Restzeile: die letzten beiden Zeilen gleichmäßig aufteilen
+                val tail = groups.removeAt(groups.size - 1); val both = groups.removeAt(groups.size - 1) + tail
+                val a = (both.size + 1) / 2
+                groups.add(both.subList(0, a)); groups.add(both.subList(a, both.size))
             }
             for (gr in groups) {
                 val segs = ArrayList<Seg>()
@@ -235,7 +241,7 @@ object OriginalLayout {
         // gleichmäßigem Zeitabstand noch passt (Mindestabstand der Notenanfänge, Platz für Vorzeichen und Wechsel).
         // Dreiergruppen bekommen dafür schmalere Takte. Höchstens 1,5 × die Größe des freien Satzes.
         fun count(line: List<Seg>) = line.sumOf { it.k1 - it.k0 }
-        val usual = lines.filter { count(it) <= 2 }.ifEmpty { lines }
+        val usual = lines.filter { count(it) <= perLine }.ifEmpty { lines }
         val headerSp = headSp(maxFifths, true)
         val spaces = score.measures.indices.map { spacing(score, it, unit) }
         fun chgSp(mi: Int, inLine: Int) =
@@ -261,7 +267,7 @@ object OriginalLayout {
             }
             lines.clear(); lines.addAll(split)
         }
-        val fitting = lines.filter { count(it) <= 2 && spContent(it) >= 0.7f * med }.ifEmpty { usual }
+        val fitting = lines.filter { count(it) <= perLine && spContent(it) >= 0.7f * med }.ifEmpty { usual }
         val sp = minOf(spTarget * 1.5f, fitting.minOf { spContent(it) })
         margin = marginOf(sp)
 
@@ -282,7 +288,7 @@ object OriginalLayout {
             // Zeilen übereinander
             val m0 = ms.first()
             val headTime = m0 == 0 || score.measures[m0 - 1].let { it.beats != score.measures[m0].beats || it.beatType != score.measures[m0].beatType }
-            barX[0] = minOf(barX[0], margin + sp * headSp(score.measures[m0].fifths, headTime))
+            barX[0] = minOf(barX[0], margin + sp * headSp(shownKey(score.measures.getOrNull(m0 - 1), score.measures[m0]), headTime))
             val slots = HashMap<Int, Map<Int, Float>>()
             var k = 0 // Takt in der Zeile
             line.forEachIndexed { si, sg ->

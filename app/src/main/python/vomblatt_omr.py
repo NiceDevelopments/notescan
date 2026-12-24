@@ -706,6 +706,276 @@ def _fix_accidentals(voices, multi_staffs, to_input_image) -> int:
     return removed
 
 
+def _drop_finger_notes(voices, multi_staffs, to_input_image) -> int:
+    """
+    Fingersatz-Ziffer als Note gelesen (Gideon 24.12., House of the Rising Sun T. 1: aus der „5“ unter der Bassnote
+    wurde ein tiefes D). Eine Note so weit außerhalb des Systems braucht Hilfslinien. Fehlt die äußerste und steht an der
+    Stelle ein freies, ziffernförmiges Zeichen ohne Notenkopf, ist es keine Note.
+    """
+    import cv2
+    import numpy as np
+
+    pred = _last_predictions.get("p")
+    staffs = [st for ms in multi_staffs for st in ms.staffs]
+    if pred is None or not staffs:
+        return 0
+    gray = pred.preprocessed
+    if gray.ndim == 3:
+        gray = cv2.cvtColor(gray, cv2.COLOR_BGR2GRAY)
+    ink = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 31, 8)
+    h, w = ink.shape[:2]
+    heads = np.asarray(pred.notehead)[:h, :w] > 0
+    ox, oy = to_input_image((0.0, 0.0))
+    sx = (to_input_image((1000.0, 0.0))[0] - ox) / 1000.0
+    sy = (to_input_image((0.0, 1000.0))[1] - oy) / 1000.0
+
+    def is_digit(tok, center) -> bool:
+        off = _step(tok.pitch) - center  # Stufen über der Mittellinie
+        ledgers = (abs(off) - 4) // 2
+        if ledgers < 1 or tok.image_coordinates is None:
+            return False
+        x, y = (tok.image_coordinates[0] - ox) / sx, (tok.image_coordinates[1] - oy) / sy
+        st = min(staffs, key=lambda s: max(s.min_y - y, y - s.max_y, 0))
+        lines = min(st.grid, key=lambda p: abs(p.x - x)).y
+        lines = lines[-5:] if "lower" in tok.position else lines[:5]
+        ls = float(np.median(np.diff(lines)))
+        below = off < 0
+        edge = float(lines[-1] if below else lines[0])
+        sign = 1 if below else -1
+        xa, xb = int(max(0, x - 2.5 * ls)), int(min(w, x + 2.5 * ls))
+        # Ein erkannter Notenkopf außerhalb des Systems an dieser Stelle: echte Note (Hey Roger, gewölbte Seite am Falz –
+        # die schräge Hilfslinie allein wäre dort übersehen worden)
+        y0, y1 = sorted((edge + sign * 0.3 * ls, edge + sign * ((abs(off) - 4) / 2 + 2.5) * ls))
+        if np.count_nonzero(heads[int(max(0, y0)):int(max(0, y1)), xa:xb]) > 0.25 * ls * ls:
+            return False
+        # äußerste nötige Hilfslinie: waagrechter Strich, breiter als jede Ziffer
+        yl = edge + sign * ledgers * ls
+        band = ink[int(max(0, yl - 0.45 * ls)):int(max(1, min(h, yl + 0.45 * ls))), xa:xb]
+        if band.size == 0:
+            return False
+        closed = cv2.morphologyEx(band, cv2.MORPH_CLOSE, np.ones((1, 5), np.uint8))
+        for row in closed > 0:
+            run = best = 0
+            for v in row:
+                run = run + 1 if v else 0
+                best = max(best, run)
+            if best >= 1.3 * ls:
+                return False
+        # frei stehendes Zeichen in Zifferngröße auf derselben Seite des Systems
+        ya, yb = sorted((edge + sign * 0.2 * ls, edge + sign * 6 * ls))
+        ya, yb = int(max(0, ya)), int(min(h, yb))
+        zone = ink[ya:yb, xa:xb]
+        if zone.size == 0:
+            return False
+        n, lab, stats, _ = cv2.connectedComponentsWithStats(zone, connectivity=8)
+        for i in range(1, n):
+            cx, cy, cw, ch, area = stats[i]
+            free = cx > 0 and cy > 0 and cx + cw < zone.shape[1] and cy + ch < zone.shape[0]
+            if (free and 0.6 * ls <= ch <= 1.9 * ls and 0.2 * ls <= cw <= 1.3 * ls and ch >= 1.05 * cw
+                    and not np.any(heads[ya:yb, xa:xb][lab == i])):
+                return True
+        return False
+
+    dropped = 0
+    for seq in voices:
+        clefs, out = {}, set()
+        for i, t in enumerate(seq):
+            if t.rhythm.startswith("clef"):
+                c = _clef_center(t.rhythm)
+                if c is not None:
+                    clefs["lower" if "lower" in t.position else "upper"] = c
+            elif _is_note(t) and "G" not in t.rhythm:
+                c = clefs.get("lower" if "lower" in t.position else "upper")
+                if c is not None and is_digit(t, c):
+                    print(f"Fingersatz als Note gelesen: {t.pitch} {t.rhythm} weggelassen, Foto {t.image_coordinates[0]:.0f}/{t.image_coordinates[1]:.0f}", file=sys.stderr)
+                    out.add(i)
+        if out:
+            seq[:] = [seq[i] for i in _without(seq, 0, len(seq), out)]
+            dropped += len(out)
+    return dropped
+
+
+def _bar_length(tokens):
+    """Länge eines Takts in ganzen Noten – gleiche Rechnung wie homrs MusicXML-Erzeuger."""
+    from fractions import Fraction
+
+    from homr.music_xml_generator import GroupClock, group_into_chords, split_mixed_chords
+
+    clock, end = GroupClock(), Fraction(0)
+    for group in split_mixed_chords(group_into_chords(list(tokens))):
+        if not group.symbols or not group.symbols[0].rhythm.startswith(("note", "rest")) or group.symbols[0].rhythm.endswith("m"):
+            continue
+        clock.wait_for_voices(group)
+        start = clock.time
+        end = max([end] + [start + s.get_duration().fraction for s in clock._timed(group)])
+        clock.advance(group)
+    return end
+
+
+def _drop_cue_notes(voices, multi_staffs, to_input_image) -> int:
+    """
+    Stichnoten (klein gedruckte Noten neben den normalen, z. B. der abweichende Rhythmus der 2. Strophe in
+    Liederbüchern): homr liest sie als normale Noten und reiht sie zwischen die Melodie – der Takt wird zu lang, alles
+    danach kommt zu spät (Musiker-Board 24.12.: „Tie a Yellow Ribbon“, 5½ statt 4 Schläge). Erkannt am Notenkopf: etwa
+    70 % so breit wie die übrigen, dazwischen liegt nichts. Weggelassen wird nur, wenn der Takt damit mindestens so
+    gut aufgeht wie vorher; ein Takt nur aus kleinen Noten bleibt, Vorschläge bleiben immer.
+    """
+    from collections import Counter
+    from itertools import combinations
+
+    import cv2
+    import numpy as np
+
+    pred = _last_predictions.get("p")
+    if pred is None:
+        return 0
+    n, _, stats, centers = cv2.connectedComponentsWithStats((np.asarray(pred.notehead) > 0).astype(np.uint8), connectivity=8)
+    raw = [(float(centers[i][0]), float(centers[i][1]), int(stats[i][2]), int(stats[i][3]), int(stats[i][4]))
+           for i in range(1, n) if stats[i][4] > 15]
+    staffs = [st for ms in multi_staffs for st in ms.staffs]
+    if len(raw) < 8 or not staffs:
+        return 0
+
+    def unit_at(x, y):  # Größe auf den Linienabstand der eigenen Zeile beziehen (schräg fotografierte Seiten)
+        return float(min(staffs, key=lambda s: max(s.min_y - y, y - s.max_y, 0)).average_unit_size) or 1.0
+
+    heads = []
+    for x, y, w, h, a in raw:
+        u = unit_at(x, y)
+        if w >= 0.6 * u and h >= 0.55 * u and a >= 0.4 * w * h:  # Schrift und Linienreste sind keine Köpfe
+            heads.append((x, y, w / u, h / u, a / (u * u)))
+    if len(heads) < 8:
+        return 0
+    mw, mh, ma = (float(np.median([h[k] for h in heads])) for k in (2, 3, 4))
+
+    def small(h):
+        return 0.55 * mw <= h[2] <= 0.8 * mw and 0.6 * mh <= h[3] <= 1.05 * mh and 0.35 * ma <= h[4] <= 0.75 * ma
+
+    if sum(1 for h in heads if small(h)) < 2:
+        return 0
+    ox, oy = to_input_image((0.0, 0.0))
+    sx = (to_input_image((1000.0, 0.0))[0] - ox) / 1000.0
+    sy = (to_input_image((0.0, 1000.0))[1] - oy) / 1000.0
+
+    def looks(tok):
+        """3 = Stichnote, 0 = normale Note; steht ein kleiner dicht neben einem normalen Kopf: 2 = eher klein, 1 = eher normal"""
+        if tok.image_coordinates is None:
+            return 0
+        x, y = (tok.image_coordinates[0] - ox) / sx, (tok.image_coordinates[1] - oy) / sy
+        u = unit_at(x, y)
+        near = sorted((np.hypot(h[0] - x, h[1] - y) / u, small(h)) for h in heads if h[4] >= 0.35 * ma)[:3]
+        if not near or near[0][0] > 4:
+            return 0
+        other = next((d for d, sm in near if sm != near[0][1]), 99.0)
+        close = other - near[0][0] < 1.6 * mw
+        return (2 if near[0][1] else 1) if close else (3 if near[0][1] else 0)
+
+    dropped = 0
+    for seq in voices:
+        single = not any("lower" in str(getattr(t, "position", "")) for t in seq)
+        bars, start = [], 0
+        for i, t in enumerate(seq):
+            if "barline" in t.rhythm or t.rhythm.startswith("repeat"):
+                bars.append((start, i))
+                start = i + 1
+        bars.append((start, len(seq)))
+        lengths = [_bar_length(seq[a:b]) for a, b in bars]
+        changed = []
+        for no, (a, b) in enumerate(bars):
+            marks = {i: looks(seq[i]) for i in range(a, b) if _is_note(seq[i]) and "G" not in seq[i].rhythm}
+            sure = [i for i, m in marks.items() if m == 3]
+            if sure and all(seq[i].position == "upper2" for i in sure):
+                # Kopf der Stichnote steckt im Kopf der normalen Note: Die Stimme verrät sie
+                for i, m in marks.items():
+                    if m < 2 and seq[i].position == "upper2":
+                        marks[i] = 2
+            maybe = [i for i, m in marks.items() if m]
+            if not sure or len(maybe) == len(marks) and len(sure) == len(marks):
+                continue
+            # übliche Taktlänge aus der Umgebung (Taktartwechsel)
+            around = Counter(x for x in lengths[max(0, no - 6):no] + lengths[no + 1:no + 7] if x > 0)
+            if not around:
+                continue
+            want = around.most_common(1)[0][0]
+
+            def rest_of(out):
+                left = [seq[i] for i in _without(seq, a, b, out)]
+                return _one_voice(left) if single and out else left
+
+            options = [()]
+            if len(maybe) <= 9:
+                options += [c for k in range(1, len(maybe) + 1) for c in combinations(maybe, k)]
+            else:
+                options.append(tuple(sure))
+            best = None
+            for out in options:
+                off = abs(_bar_length(rest_of(set(out))) - want)
+                kept = sum({3: 3, 2: 1}.get(marks[i], 0) for i in maybe if i not in out)
+                lost = sum(1 for i in out if marks[i] == 1)
+                # Klaviernoten: im Zweifel nichts weglassen; einstimmige Lieder: die Stichnoten sollen weg
+                score = (off, kept + lost, len(out)) if single else (off, len(out) if not out else 1, kept + lost)
+                if best is None or score < best[0]:
+                    best = (score, out)
+            out = set(best[1])
+            if not out:
+                continue
+            print(f"Stichnoten: Takt {no + 1}, {len(out)} weggelassen, Länge {lengths[no]} -> {_bar_length(rest_of(out))}", file=sys.stderr)
+            changed.append((a, b, rest_of(out)))
+            dropped += len(out)
+        for a, b, left in reversed(changed):
+            seq[a:b] = left
+    return dropped
+
+
+def _one_voice(tokens) -> list:
+    """Melodie ohne zweite Stimme: Pausen gleichzeitig mit einer Note und doppelte Töne eines Akkords fallen weg."""
+    import copy
+
+    groups = []
+    for i, t in enumerate(tokens):
+        if t.rhythm == "chord":
+            continue
+        if i > 0 and tokens[i - 1].rhythm == "chord" and groups:
+            groups[-1].append((tokens[i - 1], t))
+        else:
+            groups.append([(None, t)])
+    out = []
+    for group in groups:
+        sounding = any(_is_note(t) and "G" not in t.rhythm for _, t in group)
+        link, seen = next((c for c, _ in group if c is not None), None), set()
+        first = True
+        for _, t in group:
+            if sounding and t.rhythm.startswith("rest") or _is_note(t) and (t.pitch, t.rhythm) in seen:
+                continue
+            seen.add((t.pitch, t.rhythm))
+            if t.position == "upper2":
+                t = copy.copy(t)
+                t.position = "upper"
+            if not first:
+                out.append(link)
+            out.append(t)
+            first = False
+    return out
+
+
+def _without(seq, a, b, out) -> list:
+    """Stellen des Takts a..b ohne die Noten [out]; das Verbindungszeichen „chord“ steht vor jedem weiteren Akkordton."""
+    keep, first = [], True
+    for i in range(a, b):
+        if seq[i].rhythm == "chord":
+            continue
+        joined = i > a and seq[i - 1].rhythm == "chord"
+        if not joined:
+            first = True
+        if i in out:
+            continue
+        if joined and not first:
+            keep.append(i - 1)
+        keep.append(i)
+        first = False
+    return keep
+
+
 def _debug() -> bool:
     return bool(os.environ.get("VOMBLATT_DEBUG"))
 
@@ -727,10 +997,13 @@ def _detect_pedals(multi_staffs, to_input_image) -> list:
         gray = cv2.cvtColor(gray, cv2.COLOR_BGR2GRAY)
     ink = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 31, 8)
     h, w = ink.shape[:2]
+    heads = np.asarray(pred.notehead)[:h, :w] > 0
     systems = sorted(multi_staffs, key=lambda ms: ms.staffs[0].min_y)
     events = []
     for si, ms in enumerate(systems):
         st = max(ms.staffs, key=lambda s: s.max_y)  # unterstes System (Bass)
+        if len(ms.staffs) == 1 and np.median([len(p.y) for p in st.grid]) <= 5:
+            continue  # nur ein Notensystem (Melodie mit Text): Dehnungsstriche unter den Noten sind kein Pedal
         ls = float(np.median([np.median(np.diff(p.y[-5:])) for p in st.grid])) or 10.0
         y0 = int(st.max_y + 0.8 * ls)
         nxt = systems[si + 1].staffs[0].min_y if si + 1 < len(systems) else h
@@ -792,6 +1065,24 @@ def _detect_pedals(multi_staffs, to_input_image) -> list:
                 best = max(best, run)
             return best >= 0.75 * ls
 
+        def stem_up(x, yy) -> float:
+            """Höhe des Strichs nach oben in Linienabständen (auch über den Suchbereich hinaus); 0, wenn er nicht an einem Notenkopf endet."""
+            by, bx = int(y0 + yy - 0.15 * ls), int(x0 + x)
+            tall, at = 0, bx
+            for cx in range(max(0, int(bx - 0.6 * ls)), min(w, int(bx + 0.6 * ls) + 1)):
+                run = miss = 0
+                for yv in range(min(h - 1, by), max(0, int(by - 9 * ls)), -1):
+                    if ink[yv, max(0, cx - 1):cx + 2].any():
+                        run, miss = run + 1 + miss, 0
+                    else:
+                        miss += 1
+                        if miss > 0.25 * ls:
+                            break
+                if run > tall:
+                    tall, at = run, cx
+            box = heads[max(0, int(by - tall - 0.8 * ls)):max(1, int(by - tall + 1.5 * ls)), max(0, int(at - 1.2 * ls)):int(at + 1.2 * ls) + 1]
+            return tall / ls if np.count_nonzero(box) > 0.15 * ls * ls else 0.0
+
         lines = []
         for sx, ex, yl, yr in segs:
             if lines:
@@ -820,9 +1111,12 @@ def _detect_pedals(multi_staffs, to_input_image) -> list:
             end_tick = vertical_up(ln["x1"], ln["yr"])
             starts_system = ln["x0"] + x0 <= st.min_x + 6 * ls
             ends_system = ln["x1"] + x0 >= st.max_x - 3 * ls
+            stems = (stem_up(ln["x0"], ln["yl"]), stem_up(ln["x1"], ln["yr"]))
             if _debug():
                 print(f"  Pedal-Kandidat Sys{si}: x {ln['x0'] + x0:.0f}-{ln['x1'] + x0:.0f} Zacken {len(ln['changes'])} "
-                      f"Anfangsstrich {start_tick} Endstrich {end_tick}", file=sys.stderr)
+                      f"Anfangsstrich {start_tick} Endstrich {end_tick} Hälse {stems[0]:.1f}/{stems[1]:.1f}", file=sys.stderr)
+            if max(stems) >= 2.2:
+                continue  # Balken unter den Bassnoten: lange Hälse bis zum Notenkopf (Pedalhaken sind kurz und frei)
             if not (start_tick or starts_system or ln["changes"]):
                 continue  # ohne Anfangsstrich und ohne Zacken eher Bogen oder Unterstreichung
             if not (start_tick or ln["changes"]) and ln["x1"] - ln["x0"] < 8 * ls:
@@ -1188,10 +1482,14 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
     k = max(15, int(2.5 * ls)) | 1
     kern = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
     norm = np.empty_like(img)
+    shade = np.ones(img.shape[:2], np.float32)
     for c in range(3):
         bg = cv2.morphologyEx(img[:, :, c], cv2.MORPH_CLOSE, kern)
         bg = cv2.GaussianBlur(bg, (0, 0), k / 3)
         norm[:, :, c] = np.clip(img[:, :, c].astype(np.float32) / np.maximum(bg, 1) * 255.0, 0, 255).astype(np.uint8)
+        # Fürs Foto: was viel dunkler ist als das Papier (Tisch, Schatten am Rand), nicht mit aufhellen –
+        # sonst wird aus dem Rauschen dort ein bunter Streifen (Musiker-Board 24.12.)
+        shade = np.minimum(shade, bg.astype(np.float32) / max(1.0, 0.4 * float(np.percentile(bg, 75))))
     gray = cv2.cvtColor(norm, cv2.COLOR_BGR2GRAY)
     hsv = cv2.cvtColor(norm, cv2.COLOR_BGR2HSV)
     sat = hsv[:, :, 1]
@@ -1940,7 +2238,7 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
     alpha[~mask] = 0
     rgba = np.dstack([np.clip(norm_n, 0, 255).astype(np.uint8), alpha.astype(np.uint8)])
     if return_clean:
-        clean = norm.copy()
+        clean = (norm * shade[..., None]).astype(np.uint8)
     rgba[alpha == 0, :3] = 0  # unsichtbare Pixel ohne Farbe – das PNG wird viel kleiner
     # Fingersatz-Ziffern unabhängig suchen (auch dort, wo homrs Symbol-Ebene sie verdeckt): dunkle Druckstücke
     # ohne Notenlinien und Köpfe, ziffernförmig, an Notenspalten
@@ -2380,6 +2678,14 @@ def _recognize(image_path: str, models_dir: str, progress=None, inherited_time=N
             _fix_accidentals(result_staffs, multi_staffs, to_input_image)
         except Exception as e:  # Nachbesserung darf die Erkennung nie verhindern
             print("Nachbesserung:", e, file=sys.stderr)
+        try:
+            _drop_finger_notes(result_staffs, multi_staffs, to_input_image)
+        except Exception as e:
+            print("Fingersatz-Noten:", e, file=sys.stderr)
+        try:
+            _drop_cue_notes(result_staffs, multi_staffs, to_input_image)
+        except Exception as e:
+            print("Stichnoten:", e, file=sys.stderr)
         if progress is not None:
             try:
                 import json

@@ -19,7 +19,7 @@
     <string name="take_photo">악보 촬영</string>
     <string name="pick_gallery">갤러리에서 사진 선택</string>
     <string name="empty_title">악보를 평평하게 놓고 위에서 촬영하세요.</string>
-    <string name="empty_body">앱이 인터넷 없이 휴대폰에서 바로 음표를 읽고 그랜드 피아노 소리로 연주해 줍니다. 틀린 부분은 음표를 탭해서 고치면 됩니다.</string>
+    <string name="empty_body">앱이 인터넷 없이 휴대폰에서 바로 음표를 읽고 그랜드 피아노 소리로 연주해 줍니다. 틀린 부분은 음표를 길게 눌러 고치면 됩니다.</string>
     <plurals name="measures">
         <item quantity="other">%d마디</item>
     </plurals>
@@ -46,9 +46,9 @@
     <string name="view_score">악보</string>
     <string name="view_photo">사진</string>
     <string name="rename">이름 바꾸기</string>
-    <string name="discard_edits">수정 취소</string>
+    <string name="discard_edits">수정 내용 버리기</string>
     <string name="discard_body">이 곡의 모든 수정이 취소됩니다. 음표, 운지, 코드 기호가 인식 직후 상태로 돌아갑니다.</string>
-    <string name="discard">취소하기</string>
+    <string name="discard">버리기</string>
     <string name="show_original_photo">원본 사진 보기</string>
     <string name="brighten_photo">사진 밝게</string>
     <string name="hide_annotations">메모 숨기기</string>
@@ -91,8 +91,8 @@
     </plurals>
     <string name="right_hand_lower">오른손</string>
     <string name="left_hand_lower">왼손</string>
-    <string name="step_up">한 음 위로</string>
-    <string name="step_down">한 음 아래로</string>
+    <string name="step_up">한 단계 위로</string>
+    <string name="step_down">한 단계 아래로</string>
     <string name="acc_flat">플랫</string>
     <string name="acc_natural">임시표 없음</string>
     <string name="acc_sharp">샤프</string>
@@ -152,12 +152,11 @@
     <string name="pro_f_hands">한 손 음소거</string>
     <string name="pro_f_loop">마디 반복 재생</string>
     <string name="pro_f_tempo">템포 변경, 메트로놈</string>
-    <string name="export_midi">MIDI로 내보내기</string>
     <string name="export_midi_desc">음악 프로그램용 MIDI 파일(.mid): 손마다 트랙 하나, 설정한 템포로 저장됩니다.</string>
     <string name="share">공유</string>
-    <string name="export_saved">MIDI 파일을 저장했습니다</string>
-    <string name="export_failed">MIDI 파일을 만들 수 없습니다.</string>
-    <string name="pro_f_midi">MIDI 파일로 내보내기</string>
+    <string name="export_saved">파일을 저장했습니다</string>
+    <string name="export_failed">파일을 만들 수 없습니다.</string>
+    <string name="pro_f_midi">PDF, MusicXML, MIDI로 내보내기</string>
     <string name="pro_buy">%1$s에 잠금 해제</string>
     <string name="pro_buy_noprice">잠금 해제</string>
     <string name="pro_restore">구매 복원</string>
@@ -172,4 +171,40 @@
     <plurals name="delete_many_title">
         <item quantity="other">%d곡을 삭제할까요?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">노래</string>
+    <string name="cancel_recognition">읽기를 중단할까요?</string>
+    <string name="cancel_recognition_body">지금까지 읽은 음표가 사라집니다.</string>
+    <string name="cancel_recognition_yes">중단</string>
+    <string name="cancel_recognition_no">계속 읽기</string>
+    <string name="capture_discard">사진을 버릴까요?</string>
+    <string name="capture_discard_body">촬영한 사진은 읽지 않습니다.</string>
+    <string name="err_import">이 파일을 악보로 읽을 수 없습니다.</string>
+    <string name="err_file_type">NoteScan은 사진, PDF, MusicXML 파일을 엽니다.</string>
+    <string name="pdf_truncated">%2$d페이지 중 처음 %1$d페이지만 읽습니다.</string>
+    <string name="reading_file">파일을 여는 중…</string>
+    <string name="camera_settings">설정 열기</string>
+    <string name="export">내보내기</string>
+    <string name="export_pdf_desc">악보를 A4 크기 PDF로 만듭니다. 인쇄하거나 보낼 수 있습니다.</string>
+    <string name="export_musicxml_desc">MuseScore 같은 악보 프로그램용 MusicXML 파일입니다.</string>
+    <string name="transpose">조옮김</string>
+    <string name="semitones">반음</string>
+    <string name="higher">높게</string>
+    <string name="lower">낮게</string>
+    <string name="apply">적용</string>
+    <string name="count_in">시작 전에 한 마디 세기</string>
+    <string name="backup">곡 백업</string>
+    <string name="restore">백업 복원</string>
+    <string name="backup_saved">백업을 저장했습니다</string>
+    <string name="restore_done">복원한 곡: %1$d</string>
+    <string name="err_restore">이 파일은 NoteScan 백업이 아닙니다.</string>
+    <string name="search">검색</string>
+    <string name="no_results">일치하는 곡이 없습니다</string>
+    <string name="privacy_policy">개인정보 보호</string>
+    <string name="source_code">소스 코드</string>
+    <string name="lic_more_title">기타 구성 요소</string>
+    <string name="pro_f_transpose">다른 조로 조옮김</string>
+    <string name="suspicious_hint">이 마디의 음표 길이가 맞지 않습니다. 음표를 길게 눌러 고치세요.</string>
+    <string name="settings_lines_note">촬영한 악보에 적용됩니다.</string>
 </resources>

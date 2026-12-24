@@ -20,7 +20,7 @@
     <string name="take_photo">Fotografér noder</string>
     <string name="pick_gallery">Vælg foto fra galleriet</string>
     <string name="empty_title">Læg et nodeark fladt og fotografér det oppefra.</string>
-    <string name="empty_body">Appen læser noderne direkte på telefonen, uden internet, og spiller dem for dig med flygelklang. En fejl retter du ved at trykke på noden.</string>
+    <string name="empty_body">Appen læser noderne direkte på telefonen, uden internet, og spiller dem for dig med flygelklang. En fejl retter du ved at holde på noden.</string>
     <plurals name="measures">
         <item quantity="one">%d takt</item>
         <item quantity="other">%d takter</item>
@@ -60,7 +60,7 @@
     <string name="loop_pick_last">Tryk nu på den sidste takt.</string>
     <string name="to_start">Til start</string>
     <string name="loop">Løkke</string>
-    <string name="metronome">Klik</string>
+    <string name="metronome">Metronom</string>
     <string name="rename_title">Omdøb stykke</string>
     <string name="save">Gem</string>
     <string name="delete_title">Slet “%1$s”?</string>
@@ -157,12 +157,11 @@
     <string name="pro_f_hands">Slå én hånd fra</string>
     <string name="pro_f_loop">Spil takter i løkke</string>
     <string name="pro_f_tempo">Skift tempo, metronom</string>
-    <string name="export_midi">Eksportér som MIDI</string>
     <string name="export_midi_desc">MIDI-fil (.mid) til musikprogrammer: ét spor pr. hånd, i det tempo du har indstillet.</string>
     <string name="share">Del</string>
-    <string name="export_saved">MIDI-filen er gemt</string>
-    <string name="export_failed">MIDI-filen kunne ikke oprettes.</string>
-    <string name="pro_f_midi">Eksportér som MIDI-fil</string>
+    <string name="export_saved">Filen er gemt</string>
+    <string name="export_failed">Filen kunne ikke oprettes.</string>
+    <string name="pro_f_midi">Eksportér som PDF, MusicXML eller MIDI</string>
     <string name="pro_buy">Lås op for %1$s</string>
     <string name="pro_buy_noprice">Lås op</string>
     <string name="pro_restore">Gendan køb</string>
@@ -179,4 +178,40 @@
         <item quantity="one">Slet %d stykke?</item>
         <item quantity="other">Slet %d stykker?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Sang</string>
+    <string name="cancel_recognition">Stoppe læsningen?</string>
+    <string name="cancel_recognition_body">De noder, der er læst indtil nu, går tabt.</string>
+    <string name="cancel_recognition_yes">Stop</string>
+    <string name="cancel_recognition_no">Læs videre</string>
+    <string name="capture_discard">Kassér billeder?</string>
+    <string name="capture_discard_body">De billeder, du har taget, bliver ikke læst.</string>
+    <string name="err_import">Filen kunne ikke læses som noder.</string>
+    <string name="err_file_type">NoteScan åbner billeder, PDF- og MusicXML-filer.</string>
+    <string name="pdf_truncated">Kun de første %1$d af %2$d sider bliver læst.</string>
+    <string name="reading_file">Åbner fil …</string>
+    <string name="camera_settings">Åbn indstillinger</string>
+    <string name="export">Eksportér</string>
+    <string name="export_pdf_desc">Noderne som PDF i A4, til at printe eller sende.</string>
+    <string name="export_musicxml_desc">MusicXML-fil til nodeprogrammer som MuseScore.</string>
+    <string name="transpose">Transponér</string>
+    <string name="semitones">Halvtoner</string>
+    <string name="higher">Højere</string>
+    <string name="lower">Lavere</string>
+    <string name="apply">Anvend</string>
+    <string name="count_in">Tæl en takt for</string>
+    <string name="backup">Sikkerhedskopiér stykker</string>
+    <string name="restore">Gendan sikkerhedskopi</string>
+    <string name="backup_saved">Sikkerhedskopien er gemt</string>
+    <string name="restore_done">Gendannede stykker: %1$d</string>
+    <string name="err_restore">Filen er ikke en sikkerhedskopi fra NoteScan.</string>
+    <string name="search">Søg</string>
+    <string name="no_results">Intet stykke fundet</string>
+    <string name="privacy_policy">Privatliv</string>
+    <string name="source_code">Kildekode</string>
+    <string name="lic_more_title">Andre komponenter</string>
+    <string name="pro_f_transpose">Transponér til andre tonearter</string>
+    <string name="suspicious_hint">Nodeværdierne i denne takt går ikke op. Hold på en node for at rette den.</string>
+    <string name="settings_lines_note">Gælder fotograferede noder.</string>
 </resources>

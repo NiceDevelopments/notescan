@@ -21,7 +21,7 @@
     <string name="take_photo">Photographier une partition</string>
     <string name="pick_gallery">Choisir une photo dans la galerie</string>
     <string name="empty_title">Pose une partition à plat et photographie-la d’en haut.</string>
-    <string name="empty_body">L’app lit les notes directement sur ton téléphone, sans internet, et te les joue avec un son de piano à queue. Pour corriger une erreur, touche simplement la note.</string>
+    <string name="empty_body">L’app lit les notes directement sur ton téléphone, sans internet, et te les joue avec un son de piano à queue. Pour corriger une erreur, maintiens la note appuyée.</string>
     <plurals name="measures">
         <item quantity="one">%d mesure</item>
         <item quantity="many">%d mesures</item>
@@ -50,9 +50,9 @@
     <string name="view_score">Partition</string>
     <string name="view_photo">Photo</string>
     <string name="rename">Renommer</string>
-    <string name="discard_edits">Annuler les corrections</string>
+    <string name="discard_edits">Abandonner les corrections</string>
     <string name="discard_body">Toutes les corrections de ce morceau seront annulées. Les notes, doigtés et accords reviennent à l’état d’après la reconnaissance.</string>
-    <string name="discard">Annuler les corrections</string>
+    <string name="discard">Abandonner</string>
     <string name="show_original_photo">Afficher la photo originale</string>
     <string name="brighten_photo">Éclaircir la photo</string>
     <string name="hide_annotations">Masquer les annotations</string>
@@ -62,7 +62,7 @@
     <string name="loop_pick_last">Touche maintenant la dernière mesure.</string>
     <string name="to_start">Au début</string>
     <string name="loop">Boucle</string>
-    <string name="metronome">Clic</string>
+    <string name="metronome">Métronome</string>
     <string name="rename_title">Renommer le morceau</string>
     <string name="save">Enregistrer</string>
     <string name="delete_title">Supprimer « %1$s » ?</string>
@@ -115,7 +115,7 @@
     <string name="move_earlier">Plus tôt</string>
     <string name="move_later">Plus tard</string>
     <string name="other_hand">Autre main</string>
-    <string name="edit_hint">Maintenez une note et glissez vers le haut ou le bas pour changer sa hauteur. Maintenez un endroit vide de la portée pour y ajouter une note.</string>
+    <string name="edit_hint">Maintiens une note et glisse vers le haut ou le bas pour changer sa hauteur. Maintiens un endroit vide de la portée pour y ajouter une note.</string>
     <string name="redo">Rétablir</string>
     <string name="measure_missing">%1$s : il manque %2$s</string>
     <string name="measure_extra">%1$s : %2$s en trop</string>
@@ -162,12 +162,11 @@
     <string name="pro_f_hands">Couper une main</string>
     <string name="pro_f_loop">Jouer des mesures en boucle</string>
     <string name="pro_f_tempo">Changer le tempo, métronome</string>
-    <string name="export_midi">Exporter en MIDI</string>
     <string name="export_midi_desc">Fichier MIDI (.mid) pour logiciels de musique : une piste par main, au tempo réglé.</string>
     <string name="share">Partager</string>
-    <string name="export_saved">Fichier MIDI enregistré</string>
-    <string name="export_failed">Impossible de créer le fichier MIDI.</string>
-    <string name="pro_f_midi">Exporter en fichier MIDI</string>
+    <string name="export_saved">Fichier enregistré</string>
+    <string name="export_failed">Impossible de créer le fichier.</string>
+    <string name="pro_f_midi">Exporter en PDF, MusicXML ou MIDI</string>
     <string name="pro_buy">Débloquer pour %1$s</string>
     <string name="pro_buy_noprice">Débloquer</string>
     <string name="pro_restore">Restaurer l’achat</string>
@@ -184,4 +183,40 @@
         <item quantity="one">Supprimer %d morceau ?</item>
         <item quantity="other">Supprimer %d morceaux ?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Chant</string>
+    <string name="cancel_recognition">Arrêter la lecture ?</string>
+    <string name="cancel_recognition_body">Les notes déjà lues seront perdues.</string>
+    <string name="cancel_recognition_yes">Arrêter</string>
+    <string name="cancel_recognition_no">Continuer</string>
+    <string name="capture_discard">Supprimer les photos ?</string>
+    <string name="capture_discard_body">Les photos prises ne seront pas lues.</string>
+    <string name="err_import">Ce fichier n’a pas pu être lu comme partition.</string>
+    <string name="err_file_type">NoteScan ouvre les photos, les PDF et les fichiers MusicXML.</string>
+    <string name="pdf_truncated">Seules les %1$d premières pages sur %2$d seront lues.</string>
+    <string name="reading_file">Ouverture du fichier…</string>
+    <string name="camera_settings">Ouvrir les réglages</string>
+    <string name="export">Exporter</string>
+    <string name="export_pdf_desc">La partition en PDF au format A4, à imprimer ou à envoyer.</string>
+    <string name="export_musicxml_desc">Fichier MusicXML pour les logiciels de notation comme MuseScore.</string>
+    <string name="transpose">Transposer</string>
+    <string name="semitones">Demi-tons</string>
+    <string name="higher">Plus haut</string>
+    <string name="lower">Plus bas</string>
+    <string name="apply">Appliquer</string>
+    <string name="count_in">Décompter une mesure</string>
+    <string name="backup">Sauvegarder les morceaux</string>
+    <string name="restore">Restaurer une sauvegarde</string>
+    <string name="backup_saved">Sauvegarde enregistrée</string>
+    <string name="restore_done">Morceaux restaurés : %1$d</string>
+    <string name="err_restore">Ce fichier n’est pas une sauvegarde NoteScan.</string>
+    <string name="search">Rechercher</string>
+    <string name="no_results">Aucun morceau trouvé</string>
+    <string name="privacy_policy">Confidentialité</string>
+    <string name="source_code">Code source</string>
+    <string name="lic_more_title">Autres composants</string>
+    <string name="pro_f_transpose">Transposer dans d’autres tonalités</string>
+    <string name="suspicious_hint">Les valeurs de notes de cette mesure ne tombent pas juste. Maintiens une note pour la corriger.</string>
+    <string name="settings_lines_note">Valable pour les partitions photographiées.</string>
 </resources>

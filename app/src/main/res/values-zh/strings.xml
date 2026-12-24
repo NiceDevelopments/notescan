@@ -19,7 +19,7 @@
     <string name="take_photo">拍摄乐谱</string>
     <string name="pick_gallery">从相册选择照片</string>
     <string name="empty_title">将乐谱平放，从正上方拍照。</string>
-    <string name="empty_body">应用直接在手机上识别音符，无需联网，并用三角钢琴的音色为你演奏。发现错误时，只需点按该音符即可修改。</string>
+    <string name="empty_body">应用直接在手机上识别音符，无需联网，并用三角钢琴的音色为你演奏。发现错误时，按住该音符即可修改。</string>
     <plurals name="measures">
         <item quantity="other">%d 小节</item>
     </plurals>
@@ -152,12 +152,11 @@
     <string name="pro_f_hands">静音一只手</string>
     <string name="pro_f_loop">循环播放小节</string>
     <string name="pro_f_tempo">调整速度、节拍器</string>
-    <string name="export_midi">导出为 MIDI</string>
     <string name="export_midi_desc">供音乐软件使用的 MIDI 文件（.mid）：每只手一个音轨，采用当前设定的速度。</string>
     <string name="share">分享</string>
-    <string name="export_saved">MIDI 文件已保存</string>
-    <string name="export_failed">无法创建 MIDI 文件。</string>
-    <string name="pro_f_midi">导出为 MIDI 文件</string>
+    <string name="export_saved">文件已保存</string>
+    <string name="export_failed">无法创建文件。</string>
+    <string name="pro_f_midi">导出为 PDF、MusicXML 或 MIDI</string>
     <string name="pro_buy">以 %1$s 解锁</string>
     <string name="pro_buy_noprice">解锁</string>
     <string name="pro_restore">恢复购买</string>
@@ -172,4 +171,40 @@
     <plurals name="delete_many_title">
         <item quantity="other">删除 %d 首乐曲？</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">人声</string>
+    <string name="cancel_recognition">停止识别？</string>
+    <string name="cancel_recognition_body">目前已识别的音符将丢失。</string>
+    <string name="cancel_recognition_yes">停止</string>
+    <string name="cancel_recognition_no">继续识别</string>
+    <string name="capture_discard">放弃照片？</string>
+    <string name="capture_discard_body">已拍摄的照片将不会被识别。</string>
+    <string name="err_import">无法将此文件识别为乐谱。</string>
+    <string name="err_file_type">NoteScan 可以打开照片、PDF 和 MusicXML 文件。</string>
+    <string name="pdf_truncated">共 %2$d 页，只识别前 %1$d 页。</string>
+    <string name="reading_file">正在打开文件…</string>
+    <string name="camera_settings">打开设置</string>
+    <string name="export">导出</string>
+    <string name="export_pdf_desc">将乐谱导出为 A4 的 PDF，可打印或发送。</string>
+    <string name="export_musicxml_desc">适用于 MuseScore 等制谱软件的 MusicXML 文件。</string>
+    <string name="transpose">移调</string>
+    <string name="semitones">半音</string>
+    <string name="higher">升高</string>
+    <string name="lower">降低</string>
+    <string name="apply">应用</string>
+    <string name="count_in">开始前预数一小节</string>
+    <string name="backup">备份曲目</string>
+    <string name="restore">恢复备份</string>
+    <string name="backup_saved">备份已保存</string>
+    <string name="restore_done">已恢复的曲目：%1$d</string>
+    <string name="err_restore">此文件不是 NoteScan 备份。</string>
+    <string name="search">搜索</string>
+    <string name="no_results">没有匹配的曲目</string>
+    <string name="privacy_policy">隐私政策</string>
+    <string name="source_code">源代码</string>
+    <string name="lic_more_title">其他组件</string>
+    <string name="pro_f_transpose">移到其他调</string>
+    <string name="suspicious_hint">这一小节的音符时值不吻合。按住音符即可修改。</string>
+    <string name="settings_lines_note">适用于拍摄的乐谱。</string>
 </resources>

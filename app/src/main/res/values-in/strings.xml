@@ -19,7 +19,7 @@
     <string name="take_photo">Foto partitur</string>
     <string name="pick_gallery">Pilih foto dari galeri</string>
     <string name="empty_title">Letakkan partitur rata lalu foto dari atas.</string>
-    <string name="empty_body">Aplikasi membaca not langsung di ponselmu, tanpa internet, lalu memainkannya dengan suara grand piano. Untuk memperbaiki kesalahan, cukup ketuk notnya.</string>
+    <string name="empty_body">Aplikasi membaca not langsung di ponselmu, tanpa internet, lalu memainkannya dengan suara grand piano. Untuk memperbaiki kesalahan, tahan notnya.</string>
     <plurals name="measures">
         <item quantity="other">%d birama</item>
     </plurals>
@@ -107,7 +107,7 @@
     <string name="octave_up">Satu oktaf lebih tinggi</string>
     <string name="octave_down">Satu oktaf lebih rendah</string>
     <string name="move_earlier">Lebih awal</string>
-    <string name="move_later">Lebih lambat</string>
+    <string name="move_later">Lebih akhir</string>
     <string name="other_hand">Tangan lain</string>
     <string name="edit_hint">Tahan not lalu geser ke atas atau bawah untuk mengubah tinggi nadanya. Tahan tempat kosong di paranada untuk menambahkan not di sana.</string>
     <string name="redo">Ulangi</string>
@@ -152,12 +152,11 @@
     <string name="pro_f_hands">Bisukan satu tangan</string>
     <string name="pro_f_loop">Ulangi birama dalam loop</string>
     <string name="pro_f_tempo">Ubah tempo, metronom</string>
-    <string name="export_midi">Ekspor sebagai MIDI</string>
     <string name="export_midi_desc">File MIDI (.mid) untuk perangkat lunak musik: satu trek per tangan, dengan tempo yang kamu atur.</string>
     <string name="share">Bagikan</string>
-    <string name="export_saved">File MIDI disimpan</string>
-    <string name="export_failed">File MIDI tidak dapat dibuat.</string>
-    <string name="pro_f_midi">Ekspor sebagai file MIDI</string>
+    <string name="export_saved">File tersimpan</string>
+    <string name="export_failed">File tidak dapat dibuat.</string>
+    <string name="pro_f_midi">Ekspor sebagai PDF, MusicXML, atau MIDI</string>
     <string name="pro_buy">Buka seharga %1$s</string>
     <string name="pro_buy_noprice">Buka</string>
     <string name="pro_restore">Pulihkan pembelian</string>
@@ -172,4 +171,40 @@
     <plurals name="delete_many_title">
         <item quantity="other">Hapus %d lagu?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Vokal</string>
+    <string name="cancel_recognition">Hentikan pembacaan?</string>
+    <string name="cancel_recognition_body">Not yang sudah terbaca akan hilang.</string>
+    <string name="cancel_recognition_yes">Hentikan</string>
+    <string name="cancel_recognition_no">Lanjutkan</string>
+    <string name="capture_discard">Buang foto?</string>
+    <string name="capture_discard_body">Foto yang sudah diambil tidak akan dibaca.</string>
+    <string name="err_import">File ini tidak dapat dibaca sebagai partitur.</string>
+    <string name="err_file_type">NoteScan membuka foto, file PDF, dan MusicXML.</string>
+    <string name="pdf_truncated">Hanya %1$d halaman pertama dari %2$d yang akan dibaca.</string>
+    <string name="reading_file">Membuka file…</string>
+    <string name="camera_settings">Buka setelan</string>
+    <string name="export">Ekspor</string>
+    <string name="export_pdf_desc">Partitur sebagai PDF ukuran A4, untuk dicetak atau dikirim.</string>
+    <string name="export_musicxml_desc">File MusicXML untuk program notasi seperti MuseScore.</string>
+    <string name="transpose">Transposisi</string>
+    <string name="semitones">Semiton</string>
+    <string name="higher">Lebih tinggi</string>
+    <string name="lower">Lebih rendah</string>
+    <string name="apply">Terapkan</string>
+    <string name="count_in">Hitungan satu birama sebelum mulai</string>
+    <string name="backup">Cadangkan lagu</string>
+    <string name="restore">Pulihkan cadangan</string>
+    <string name="backup_saved">Cadangan tersimpan</string>
+    <string name="restore_done">Lagu dipulihkan: %1$d</string>
+    <string name="err_restore">File ini bukan cadangan NoteScan.</string>
+    <string name="search">Cari</string>
+    <string name="no_results">Lagu tidak ditemukan</string>
+    <string name="privacy_policy">Privasi</string>
+    <string name="source_code">Kode sumber</string>
+    <string name="lic_more_title">Komponen lain</string>
+    <string name="pro_f_transpose">Transposisi ke nada dasar lain</string>
+    <string name="suspicious_hint">Nilai not di birama ini tidak pas. Tahan not untuk memperbaikinya.</string>
+    <string name="settings_lines_note">Berlaku untuk partitur yang difoto.</string>
 </resources>

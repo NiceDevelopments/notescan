@@ -9,6 +9,7 @@ import com.nicedevelopments.vomblatt.model.OcrText
 import com.nicedevelopments.vomblatt.recognize.Recognition
 import org.json.JSONArray
 import org.json.JSONObject
+import com.nicedevelopments.vomblatt.model.MusicXml
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.io.File
@@ -163,19 +164,35 @@ object PageMerge {
         b.setEntityResolver { _, _ -> org.xml.sax.InputSource(java.io.StringReader("")) }
         val docs = parts.map { (x, _) -> b.parse(org.xml.sax.InputSource(java.io.StringReader(x))) }
         val main = docs.first()
-        val mainPart = main.getElementsByTagName("part").item(0) as Element
-        var number = mainPart.getElementsByTagName("measure").length
+        fun partsOf(d: org.w3c.dom.Document) = d.getElementsByTagName("part").let { l -> (0 until l.length).map { l.item(it) as Element } }
+        fun measuresOf(p: Element) = (0 until p.childNodes.length).map { p.childNodes.item(it) }.filterIsInstance<Element>().filter { it.tagName == "measure" }
+        val mainParts = partsOf(main).toMutableList()
+        /** Leerer Takt: hält die Stimmen im Gleichschritt, wenn eine auf einer Seite fehlt. */
+        fun blank(page: Int, number: Int) = main.createElement("measure").apply { setAttribute("number", number.toString()); setAttribute(MusicXml.PAGE, page.toString()) }
+        var count = 0 // bisherige Takte
         docs.forEachIndexed { i, d ->
             val p = parts[i].second
-            val part = if (i == 0) mainPart else d.getElementsByTagName("part").item(0) as? Element ?: return@forEachIndexed
-            if (i > 0 || p.s != 1f || p.dy != 0f) moveComments(part, p)
-            if (i == 0) return@forEachIndexed
-            val ms = (0 until part.childNodes.length).map { part.childNodes.item(it) }.filter { it is Element && it.tagName == "measure" }
-            for (m in ms) {
-                val imported = main.importNode(m, true) as Element
-                imported.setAttribute("number", (++number).toString())
-                mainPart.appendChild(imported)
+            val here = partsOf(d)
+            if (here.isEmpty()) return@forEachIndexed
+            val n = here.maxOf { measuresOf(it).size }
+            here.forEachIndexed { k, part ->
+                if (i > 0 || p.s != 1f || p.dy != 0f) moveComments(part, p)
+                if (i > 0 && k >= mainParts.size) {
+                    // Stimme, die es auf den Seiten davor nicht gab
+                    val np = main.createElement("part").apply { setAttribute("id", "P${k + 1}") }
+                    main.documentElement.appendChild(np)
+                    for (q in 1..count) np.appendChild(blank(0, q))
+                    mainParts.add(np)
+                }
+                measuresOf(part).forEachIndexed { q, m ->
+                    val e = if (i == 0) m else main.importNode(m, true) as Element
+                    e.setAttribute("number", (count + q + 1).toString())
+                    e.setAttribute(MusicXml.PAGE, i.toString())
+                    if (i > 0) mainParts[k].appendChild(e)
+                }
             }
+            count += n
+            for (mp in mainParts) for (q in measuresOf(mp).size until count) mp.appendChild(blank(i, q + 1))
         }
         val tf = TransformerFactory.newInstance().newTransformer().apply { setOutputProperty(OutputKeys.INDENT, "no") }
         val sw = StringWriter()

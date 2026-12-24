@@ -7,8 +7,8 @@
     <string name="licenses">التراخيص</string>
     <string name="rate_app">قيّم التطبيق</string>
     <string name="more_apps">المزيد من Nice Developments</string>
-    <string name="app_harmonica_desc">سلالم وأوتار وثقوب للهارمونيكا.</string>
-    <string name="app_harmonichords_desc">يتعرّف على الأوتار في ملف صوتي.</string>
+    <string name="app_harmonica_desc">سلالم وكوردات وثقوب للهارمونيكا.</string>
+    <string name="app_harmonichords_desc">يتعرّف على الكوردات في ملف صوتي.</string>
     <string name="library_empty_count">لا توجد مقطوعات بعد</string>
     <plurals name="pieces">
         <item quantity="zero">لا مقطوعات</item>
@@ -24,7 +24,7 @@
     <string name="take_photo">تصوير ورقة النوتة</string>
     <string name="pick_gallery">اختيار صورة من المعرض</string>
     <string name="empty_title">ضع ورقة النوتة مسطحة وصوّرها من الأعلى.</string>
-    <string name="empty_body">يقرأ التطبيق النوتات على هاتفك مباشرة، دون إنترنت، ويعزفها لك بصوت البيانو الكبير. لتصحيح خطأ، المس النوتة فقط.</string>
+    <string name="empty_body">يقرأ التطبيق النوتات على هاتفك مباشرة، دون إنترنت، ويعزفها لك بصوت البيانو الكبير. لتصحيح خطأ، اضغط مطولًا على النوتة.</string>
     <plurals name="measures">
         <item quantity="zero">%d مازورة</item>
         <item quantity="one">مازورة واحدة</item>
@@ -57,7 +57,7 @@
     <string name="view_photo">الصورة</string>
     <string name="rename">إعادة التسمية</string>
     <string name="discard_edits">تجاهل التصحيحات</string>
-    <string name="discard_body">سيتم التراجع عن كل التصحيحات في هذه القطعة. تعود النوتات والأصابع ورموز الكوردات كما كانت بعد التعرّف.</string>
+    <string name="discard_body">سيتم التراجع عن كل التصحيحات في هذه المقطوعة. تعود النوتات والأصابع ورموز الكوردات كما كانت بعد التعرّف.</string>
     <string name="discard">تجاهل</string>
     <string name="show_original_photo">عرض الصورة الأصلية</string>
     <string name="brighten_photo">تفتيح الصورة</string>
@@ -177,12 +177,11 @@
     <string name="pro_f_hands">كتم إحدى اليدين</string>
     <string name="pro_f_loop">تكرار المازورات</string>
     <string name="pro_f_tempo">تغيير السرعة والمترونوم</string>
-    <string name="export_midi">تصدير بصيغة MIDI</string>
     <string name="export_midi_desc">ملف MIDI ‏(.mid) لبرامج الموسيقى: مسار لكل يد، بالسرعة التي ضبطتها.</string>
     <string name="share">مشاركة</string>
-    <string name="export_saved">تم حفظ ملف MIDI</string>
-    <string name="export_failed">تعذّر إنشاء ملف MIDI.</string>
-    <string name="pro_f_midi">التصدير كملف MIDI</string>
+    <string name="export_saved">تم حفظ الملف</string>
+    <string name="export_failed">تعذّر إنشاء الملف.</string>
+    <string name="pro_f_midi">التصدير بصيغة PDF أو MusicXML أو MIDI</string>
     <string name="pro_buy">فتح مقابل %1$s</string>
     <string name="pro_buy_noprice">فتح</string>
     <string name="pro_restore">استعادة الشراء</string>
@@ -207,4 +206,40 @@
         <item quantity="many">حذف %d مقطوعة؟</item>
         <item quantity="other">حذف %d مقطوعة؟</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">الغناء</string>
+    <string name="cancel_recognition">إيقاف القراءة؟</string>
+    <string name="cancel_recognition_body">ستُفقد النوتات التي قُرئت حتى الآن.</string>
+    <string name="cancel_recognition_yes">إيقاف</string>
+    <string name="cancel_recognition_no">متابعة القراءة</string>
+    <string name="capture_discard">تجاهل الصور؟</string>
+    <string name="capture_discard_body">لن تُقرأ الصور التي التقطتها.</string>
+    <string name="err_import">تعذّرت قراءة هذا الملف كنوتة موسيقية.</string>
+    <string name="err_file_type">يفتح NoteScan الصور وملفات PDF وMusicXML.</string>
+    <string name="pdf_truncated">ستُقرأ أول %1$d صفحات فقط من أصل %2$d.</string>
+    <string name="reading_file">جارٍ فتح الملف…</string>
+    <string name="camera_settings">فتح الإعدادات</string>
+    <string name="export">تصدير</string>
+    <string name="export_pdf_desc">النوتة كملف PDF بمقاس A4 للطباعة أو الإرسال.</string>
+    <string name="export_musicxml_desc">ملف MusicXML لبرامج التدوين مثل MuseScore.</string>
+    <string name="transpose">نقل الطبقة</string>
+    <string name="semitones">أنصاف النغمات</string>
+    <string name="higher">أعلى</string>
+    <string name="lower">أخفض</string>
+    <string name="apply">تطبيق</string>
+    <string name="count_in">عدّ مازورة قبل البدء</string>
+    <string name="backup">نسخ المقطوعات احتياطيًا</string>
+    <string name="restore">استعادة نسخة احتياطية</string>
+    <string name="backup_saved">تم حفظ النسخة الاحتياطية</string>
+    <string name="restore_done">المقطوعات المستعادة: %1$d</string>
+    <string name="err_restore">هذا الملف ليس نسخة احتياطية من NoteScan.</string>
+    <string name="search">بحث</string>
+    <string name="no_results">لا توجد مقطوعة مطابقة</string>
+    <string name="privacy_policy">الخصوصية</string>
+    <string name="source_code">الكود المصدري</string>
+    <string name="lic_more_title">مكوّنات أخرى</string>
+    <string name="pro_f_transpose">نقل المقطوعة إلى طبقات أخرى</string>
+    <string name="suspicious_hint">قيم النوتات في هذه المازورة غير متوافقة. اضغط مطولًا على نوتة لتصحيحها.</string>
+    <string name="settings_lines_note">ينطبق على النوتات المصوّرة.</string>
 </resources>

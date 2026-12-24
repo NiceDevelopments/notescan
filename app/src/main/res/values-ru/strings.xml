@@ -22,7 +22,7 @@
     <string name="take_photo">Сфотографировать ноты</string>
     <string name="pick_gallery">Выбрать фото из галереи</string>
     <string name="empty_title">Положи нотный лист ровно и сфотографируй его сверху.</string>
-    <string name="empty_body">Приложение распознаёт ноты прямо на телефоне, без интернета, и играет их звуком концертного рояля. Чтобы исправить ошибку, просто нажми на ноту.</string>
+    <string name="empty_body">Приложение распознаёт ноты прямо на телефоне, без интернета, и играет их звуком концертного рояля. Чтобы исправить ошибку, нажми на ноту и удерживай её.</string>
     <plurals name="measures">
         <item quantity="one">%d такт</item>
         <item quantity="few">%d такта</item>
@@ -52,9 +52,9 @@
     <string name="view_score">Ноты</string>
     <string name="view_photo">Фото</string>
     <string name="rename">Переименовать</string>
-    <string name="discard_edits">Отменить исправления</string>
+    <string name="discard_edits">Сбросить исправления</string>
     <string name="discard_body">Все исправления в этой пьесе будут отменены. Ноты, аппликатура и аккордовые обозначения вернутся к результату распознавания.</string>
-    <string name="discard">Отменить</string>
+    <string name="discard">Сбросить</string>
     <string name="show_original_photo">Показать оригинал фото</string>
     <string name="brighten_photo">Осветлить фото</string>
     <string name="hide_annotations">Скрыть пометки</string>
@@ -118,7 +118,7 @@
     <string name="move_earlier">Раньше</string>
     <string name="move_later">Позже</string>
     <string name="other_hand">Другая рука</string>
-    <string name="edit_hint">Удерживайте ноту и ведите вверх или вниз, чтобы изменить высоту. Удерживайте пустое место на нотном стане, чтобы добавить туда ноту.</string>
+    <string name="edit_hint">Удерживай ноту и веди вверх или вниз, чтобы изменить высоту. Удерживай пустое место на нотном стане, чтобы добавить туда ноту.</string>
     <string name="redo">Повторить</string>
     <string name="measure_missing">%1$s: не хватает: %2$s</string>
     <string name="measure_extra">%1$s: лишнее: %2$s</string>
@@ -167,12 +167,11 @@
     <string name="pro_f_hands">Выключение одной руки</string>
     <string name="pro_f_loop">Повтор тактов по кругу</string>
     <string name="pro_f_tempo">Изменение темпа, метроном</string>
-    <string name="export_midi">Экспорт в MIDI</string>
     <string name="export_midi_desc">MIDI-файл (.mid) для музыкальных программ: отдельная дорожка для каждой руки, в заданном темпе.</string>
     <string name="share">Поделиться</string>
-    <string name="export_saved">MIDI-файл сохранён</string>
-    <string name="export_failed">Не удалось создать MIDI-файл.</string>
-    <string name="pro_f_midi">Экспорт в MIDI-файл</string>
+    <string name="export_saved">Файл сохранён</string>
+    <string name="export_failed">Не удалось создать файл.</string>
+    <string name="pro_f_midi">Экспорт в PDF, MusicXML или MIDI</string>
     <string name="pro_buy">Открыть за %1$s</string>
     <string name="pro_buy_noprice">Открыть</string>
     <string name="pro_restore">Восстановить покупку</string>
@@ -193,4 +192,40 @@
         <item quantity="many">Удалить %d пьес?</item>
         <item quantity="other">Удалить %d пьесы?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Вокал</string>
+    <string name="cancel_recognition">Прервать распознавание?</string>
+    <string name="cancel_recognition_body">Уже распознанные ноты будут потеряны.</string>
+    <string name="cancel_recognition_yes">Прервать</string>
+    <string name="cancel_recognition_no">Продолжить</string>
+    <string name="capture_discard">Удалить снимки?</string>
+    <string name="capture_discard_body">Сделанные снимки не будут распознаны.</string>
+    <string name="err_import">Не удалось прочитать этот файл как ноты.</string>
+    <string name="err_file_type">NoteScan открывает фото, файлы PDF и MusicXML.</string>
+    <string name="pdf_truncated">Будут распознаны только первые страницы: %1$d из %2$d.</string>
+    <string name="reading_file">Открываю файл…</string>
+    <string name="camera_settings">Открыть настройки</string>
+    <string name="export">Экспорт</string>
+    <string name="export_pdf_desc">Ноты в PDF формата A4 — распечатать или отправить.</string>
+    <string name="export_musicxml_desc">Файл MusicXML для нотных редакторов, например MuseScore.</string>
+    <string name="transpose">Транспонировать</string>
+    <string name="semitones">Полутоны</string>
+    <string name="higher">Выше</string>
+    <string name="lower">Ниже</string>
+    <string name="apply">Применить</string>
+    <string name="count_in">Отсчитать такт перед началом</string>
+    <string name="backup">Сохранить копию пьес</string>
+    <string name="restore">Восстановить из копии</string>
+    <string name="backup_saved">Копия сохранена</string>
+    <string name="restore_done">Восстановлено пьес: %1$d</string>
+    <string name="err_restore">Этот файл не является копией NoteScan.</string>
+    <string name="search">Поиск</string>
+    <string name="no_results">Ничего не найдено</string>
+    <string name="privacy_policy">Конфиденциальность</string>
+    <string name="source_code">Исходный код</string>
+    <string name="lic_more_title">Другие компоненты</string>
+    <string name="pro_f_transpose">Транспонирование в другие тональности</string>
+    <string name="suspicious_hint">Длительности в этом такте не сходятся. Удерживай ноту, чтобы исправить её.</string>
+    <string name="settings_lines_note">Действует для сфотографированных нот.</string>
 </resources>

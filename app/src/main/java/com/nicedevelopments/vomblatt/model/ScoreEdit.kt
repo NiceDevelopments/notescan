@@ -69,7 +69,10 @@ object ScoreEdit {
                     }
                 }
             }
-            m.copy(chords = chords.filter { it.start < m.length }).rebeam()
+            // Auftakt: reicht die Note jetzt weiter, wird der unvollständige Takt länger statt „zu voll“
+            val grown = if (m.actual > 0) chords.filter { !it.wholeMeasureRest }.maxOf { it.end }.coerceIn(m.actual, m.full) else 0
+            val gm = m.copy(actual = if (grown == m.full) 0 else grown)
+            gm.copy(chords = chords.filter { it.start < gm.length }.map { if (it.wholeMeasureRest) it.copy(duration = gm.length) else it }).rebeam()
         }
     }
 

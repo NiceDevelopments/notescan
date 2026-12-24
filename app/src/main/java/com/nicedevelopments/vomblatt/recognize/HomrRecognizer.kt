@@ -127,6 +127,7 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
                 // mehrere Seiten – alles wie bei Text)
                 lines = lines + signWords(sink.signs)
                 val printed = com.nicedevelopments.vomblatt.model.PhotoMarks.printBoxes(lines, systems)
+                android.util.Log.d("VomBlatt", "Liedtext-Zeilen je System: " + com.nicedevelopments.vomblatt.model.PhotoMarks.lyricRows(lines, systems).map { it.second.size })
                 val boxes = org.json.JSONArray(printed.map { org.json.JSONArray(it.toList()) })
                 val out = File(photo.parentFile, photo.name + ".notes.png")
                 // PDF-Seiten (gerendert, „pdf_…“) enthalten keine Bleistift-Notizen: nur Fingersatz-Kandidaten suchen

@@ -11,7 +11,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.ui.res.stringResource
+import com.nicedevelopments.vomblatt.R
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,21 +105,32 @@ fun IconAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: 
     ) { Icon(icon, contentDescription = label, tint = ink.ink, modifier = Modifier.size(24.dp)) }
 }
 
+/** Kleines Schloss oben rechts am Symbol: gehört zu NoteScan Pro (nur solange nicht gekauft). */
+@Composable
+fun androidx.compose.foundation.layout.BoxScope.LockMark() {
+    val ink = LocalInk.current
+    Icon(Icons.Outlined.Lock, stringResource(R.string.pro_title), tint = ink.ink3, modifier = Modifier.align(Alignment.TopEnd).offset(x = 11.dp, y = (-3).dp).size(11.dp))
+}
+
 /** Umschalter mit Symbol und kurzer Beschriftung (Hände, Schleife, Metronom). */
 @Composable
-fun ToggleTile(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ToggleTile(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, locked: Boolean = false) {
     val ink = LocalInk.current
     androidx.compose.foundation.layout.Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
             .background(if (on) ink.accentSoft else ink.bg.copy(alpha = 0f))
-            .clickable(role = Role.Switch, onClick = onClick)
+            .toggleable(on, role = Role.Switch) { onClick() }
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp, maxWidth = 96.dp)
             .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, tint = if (on) ink.accent else ink.ink2, modifier = Modifier.size(22.dp))
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = if (on) ink.accent else ink.ink2, modifier = Modifier.size(22.dp))
+            if (locked) LockMark()
+        }
         Spacer(Modifier.height(3.dp))
-        Text(label, style = Type.small, color = if (on) ink.accent else ink.ink2, maxLines = 1)
+        Text(label, style = Type.small, color = if (on) ink.accent else ink.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -128,7 +147,7 @@ fun SymbolPill(symbol: String, label: String, selected: Boolean, onClick: () -> 
             .height(48.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(if (selected) ink.ink else ink.raised)
-            .clickable(role = Role.RadioButton, onClickLabel = label, onClick = onClick)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = label },
     ) {
         androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
@@ -148,10 +167,10 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
     val ink = LocalInk.current
     Box(
         modifier
-            .heightIn(min = 40.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(if (selected) ink.ink else ink.raised)
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = Type.label, color = if (selected) ink.bg else ink.ink) }
@@ -159,7 +178,7 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
 
 /** Segmentierter Umschalter (z. B. Noten | Foto). */
 @Composable
-fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, tight: Boolean = false) {
     val ink = LocalInk.current
     Row(
         modifier
@@ -172,8 +191,8 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
                 Modifier
                     .clip(RoundedCornerShape(17.dp))
                     .background(if (i == selected) ink.ink else ink.bg.copy(alpha = 0f))
-                    .clickable(role = Role.Tab) { onSelect(i) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .selectable(i == selected, role = Role.Tab) { onSelect(i) }
+                    .padding(horizontal = if (tight) 9.dp else 14.dp, vertical = 9.dp),
             ) { Text(s, style = Type.label, color = if (i == selected) ink.bg else ink.ink2) }
         }
     }

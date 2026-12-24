@@ -22,7 +22,7 @@
     <string name="take_photo">Vyfotit noty</string>
     <string name="pick_gallery">Vybrat fotku z galerie</string>
     <string name="empty_title">Polož list s notami naplocho a vyfoť ho shora.</string>
-    <string name="empty_body">Aplikace přečte noty přímo v telefonu, bez internetu, a zahraje ti je zvukem koncertního křídla. Chybu opravíš klepnutím na notu.</string>
+    <string name="empty_body">Aplikace přečte noty přímo v telefonu, bez internetu, a zahraje ti je zvukem koncertního křídla. Chybu opravíš podržením noty.</string>
     <plurals name="measures">
         <item quantity="one">%d takt</item>
         <item quantity="few">%d takty</item>
@@ -118,7 +118,7 @@
     <string name="move_earlier">Dříve</string>
     <string name="move_later">Později</string>
     <string name="other_hand">Druhá ruka</string>
-    <string name="edit_hint">Podržte notu a posuňte nahoru nebo dolů pro změnu výšky. Podržte prázdné místo v osnově pro přidání noty.</string>
+    <string name="edit_hint">Podrž notu a posuň ji nahoru nebo dolů, tím změníš výšku. Podržením prázdného místa v osnově tam přidáš notu.</string>
     <string name="redo">Znovu</string>
     <string name="measure_missing">%1$s: chybí %2$s</string>
     <string name="measure_extra">%1$s: o %2$s navíc</string>
@@ -167,12 +167,11 @@
     <string name="pro_f_hands">Ztlumení jedné ruky</string>
     <string name="pro_f_loop">Přehrávání taktů ve smyčce</string>
     <string name="pro_f_tempo">Změna tempa, metronom</string>
-    <string name="export_midi">Exportovat jako MIDI</string>
     <string name="export_midi_desc">Soubor MIDI (.mid) pro hudební programy: jedna stopa pro každou ruku, v nastaveném tempu.</string>
     <string name="share">Sdílet</string>
-    <string name="export_saved">Soubor MIDI byl uložen</string>
-    <string name="export_failed">Soubor MIDI se nepodařilo vytvořit.</string>
-    <string name="pro_f_midi">Export do souboru MIDI</string>
+    <string name="export_saved">Soubor uložen</string>
+    <string name="export_failed">Soubor se nepodařilo vytvořit.</string>
+    <string name="pro_f_midi">Export do PDF, MusicXML nebo MIDI</string>
     <string name="pro_buy">Odemknout za %1$s</string>
     <string name="pro_buy_noprice">Odemknout</string>
     <string name="pro_restore">Obnovit nákup</string>
@@ -193,4 +192,40 @@
         <item quantity="many">Smazat %d skladby?</item>
         <item quantity="other">Smazat %d skladeb?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Zpěv</string>
+    <string name="cancel_recognition">Přerušit čtení?</string>
+    <string name="cancel_recognition_body">Dosud přečtené noty se ztratí.</string>
+    <string name="cancel_recognition_yes">Přerušit</string>
+    <string name="cancel_recognition_no">Číst dál</string>
+    <string name="capture_discard">Zahodit fotky?</string>
+    <string name="capture_discard_body">Pořízené fotky se nepřečtou.</string>
+    <string name="err_import">Tento soubor se nepodařilo přečíst jako noty.</string>
+    <string name="err_file_type">NoteScan otevírá fotky a soubory PDF a MusicXML.</string>
+    <string name="pdf_truncated">Přečtou se jen první strany: %1$d z %2$d.</string>
+    <string name="reading_file">Otevírání souboru…</string>
+    <string name="camera_settings">Otevřít nastavení</string>
+    <string name="export">Exportovat</string>
+    <string name="export_pdf_desc">Noty jako PDF ve formátu A4, k tisku nebo odeslání.</string>
+    <string name="export_musicxml_desc">Soubor MusicXML pro notační programy, například MuseScore.</string>
+    <string name="transpose">Transponovat</string>
+    <string name="semitones">Půltóny</string>
+    <string name="higher">Výš</string>
+    <string name="lower">Níž</string>
+    <string name="apply">Použít</string>
+    <string name="count_in">Odpočítat jeden takt předem</string>
+    <string name="backup">Zálohovat skladby</string>
+    <string name="restore">Obnovit zálohu</string>
+    <string name="backup_saved">Záloha uložena</string>
+    <string name="restore_done">Obnovené skladby: %1$d</string>
+    <string name="err_restore">Tento soubor není záloha NoteScan.</string>
+    <string name="search">Hledat</string>
+    <string name="no_results">Žádná skladba nenalezena</string>
+    <string name="privacy_policy">Ochrana soukromí</string>
+    <string name="source_code">Zdrojový kód</string>
+    <string name="lic_more_title">Další součásti</string>
+    <string name="pro_f_transpose">Transpozice do jiných tónin</string>
+    <string name="suspicious_hint">Hodnoty not v tomto taktu nevycházejí. Podrž notu a oprav ji.</string>
+    <string name="settings_lines_note">Platí pro vyfocené noty.</string>
 </resources>

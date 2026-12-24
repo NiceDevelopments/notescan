@@ -232,7 +232,7 @@ object TitleReader {
             android.util.Log.d("VomBlatt", "Kopftext: " + above.joinToString(" | ") { it.text })
             val tempo = above.firstNotNullOfOrNull { l -> tempoOf(l.text)?.let { l to it } }?.let { (l, n) ->
                 // Notenwert vor dem „=“ im Bild ansehen (Halbe, punktiert …) – die App rechnet in Vierteln
-                val beat = if (l in inv) null else runCatching { noteBeat(bmp, l) }.getOrNull()
+                val beat = if (l in inv) null else 0.5f.takeIf { com.nicedevelopments.vomblatt.model.TempoNote.eighthByPair(l.text) } ?: runCatching { noteBeat(bmp, l) }.getOrNull()
                 android.util.Log.d("VomBlatt", "Tempo: '${l.text}' → $n je ${beat ?: "?"} Viertel")
                 if (beat != null && beat != 1f) Math.round(n * beat).coerceIn(20, 400) else n
             }

@@ -37,7 +37,7 @@ object MidiFile {
         for (staff in staves) {
             val ch = staff.coerceIn(0, 8)
             val evs = ArrayList<Ev>()
-            val name = if (staves.size == 1) score.title else if (staff == 0) "Right hand" else "Left hand"
+            val name = if (staves.size == 1) score.title else when (staff) { 0 -> "Right hand"; 1 -> "Left hand"; else -> "Voice" + if (staves.count { it >= 2 } > 1) " ${staff - 1}" else "" }
             evs.add(Ev(0, 0, meta(3, name.toByteArray())))
             evs.add(Ev(0, 0, byteArrayOf((0xC0 or ch).toByte(), 0))) // Flügel
             for (p in perf.pedals) {
@@ -86,10 +86,16 @@ object MidiFile {
         var us = -1
         perf.timeline.forEachIndexed { i, pm ->
             val m = score.measures[pm.measureIndex]
-            if (time != m.beats to m.beatType) {
-                time = m.beats to m.beatType
-                val pow = Integer.numberOfTrailingZeros(m.beatType)
-                evs.add(Ev(starts[i] * K, 0, meta(0x58, byteArrayOf(m.beats.toByte(), pow.toByte(), (96 / m.beatType).coerceAtLeast(1).toByte(), 8))))
+            // Auftakt und geteilte Takte: eigene kurze Taktart, damit die folgenden Takte auf den Taktstrichen liegen
+            var beats = m.beats; var type = m.beatType
+            if (m.length < m.full) {
+                while (type < 32 && m.length % (TPQ * 4 / type) != 0) type *= 2
+                beats = (m.length * type / (TPQ * 4)).coerceAtLeast(1)
+            }
+            if (time != beats to type) {
+                time = beats to type
+                val pow = Integer.numberOfTrailingZeros(type)
+                evs.add(Ev(starts[i] * K, 0, meta(0x58, byteArrayOf(beats.toByte(), pow.toByte(), (96 / type).coerceAtLeast(1).toByte(), 8))))
             }
             if (key != m.fifths) {
                 key = m.fifths

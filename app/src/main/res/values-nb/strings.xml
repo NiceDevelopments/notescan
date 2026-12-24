@@ -20,7 +20,7 @@
     <string name="take_photo">Fotografer noter</string>
     <string name="pick_gallery">Velg bilde fra galleriet</string>
     <string name="empty_title">Legg et noteark flatt og fotografer det ovenfra.</string>
-    <string name="empty_body">Appen leser notene rett på telefonen, uten internett, og spiller dem for deg med flygelklang. En feil retter du ved å trykke på noten.</string>
+    <string name="empty_body">Appen leser notene rett på telefonen, uten internett, og spiller dem for deg med flygelklang. En feil retter du ved å holde på noten.</string>
     <plurals name="measures">
         <item quantity="one">%d takt</item>
         <item quantity="other">%d takter</item>
@@ -60,7 +60,7 @@
     <string name="loop_pick_last">Trykk nå på den siste takten.</string>
     <string name="to_start">Til start</string>
     <string name="loop">Løkke</string>
-    <string name="metronome">Klikk</string>
+    <string name="metronome">Metronom</string>
     <string name="rename_title">Gi stykket nytt navn</string>
     <string name="save">Lagre</string>
     <string name="delete_title">Slette «%1$s»?</string>
@@ -157,12 +157,11 @@
     <string name="pro_f_hands">Demp én hånd</string>
     <string name="pro_f_loop">Spill takter i løkke</string>
     <string name="pro_f_tempo">Endre tempo, metronom</string>
-    <string name="export_midi">Eksporter som MIDI</string>
     <string name="export_midi_desc">MIDI-fil (.mid) for musikkprogrammer: ett spor per hånd, i tempoet du har stilt inn.</string>
     <string name="share">Del</string>
-    <string name="export_saved">MIDI-filen er lagret</string>
-    <string name="export_failed">Kunne ikke opprette MIDI-filen.</string>
-    <string name="pro_f_midi">Eksporter som MIDI-fil</string>
+    <string name="export_saved">Filen er lagret</string>
+    <string name="export_failed">Kunne ikke opprette filen.</string>
+    <string name="pro_f_midi">Eksporter som PDF, MusicXML eller MIDI</string>
     <string name="pro_buy">Lås opp for %1$s</string>
     <string name="pro_buy_noprice">Lås opp</string>
     <string name="pro_restore">Gjenopprett kjøp</string>
@@ -179,4 +178,40 @@
         <item quantity="one">Slette %d stykke?</item>
         <item quantity="other">Slette %d stykker?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Sang</string>
+    <string name="cancel_recognition">Avbryte lesingen?</string>
+    <string name="cancel_recognition_body">Notene som er lest så langt, går tapt.</string>
+    <string name="cancel_recognition_yes">Avbryt</string>
+    <string name="cancel_recognition_no">Les videre</string>
+    <string name="capture_discard">Forkaste bildene?</string>
+    <string name="capture_discard_body">Bildene du har tatt, blir ikke lest.</string>
+    <string name="err_import">Filen kunne ikke leses som noter.</string>
+    <string name="err_file_type">NoteScan åpner bilder, PDF- og MusicXML-filer.</string>
+    <string name="pdf_truncated">Bare de første %1$d av %2$d sidene blir lest.</string>
+    <string name="reading_file">Åpner fil …</string>
+    <string name="camera_settings">Åpne innstillinger</string>
+    <string name="export">Eksporter</string>
+    <string name="export_pdf_desc">Notene som PDF i A4, til å skrive ut eller sende.</string>
+    <string name="export_musicxml_desc">MusicXML-fil for noteprogrammer som MuseScore.</string>
+    <string name="transpose">Transponer</string>
+    <string name="semitones">Halvtoner</string>
+    <string name="higher">Høyere</string>
+    <string name="lower">Lavere</string>
+    <string name="apply">Bruk</string>
+    <string name="count_in">Tell inn én takt</string>
+    <string name="backup">Sikkerhetskopier stykker</string>
+    <string name="restore">Gjenopprett sikkerhetskopi</string>
+    <string name="backup_saved">Sikkerhetskopien er lagret</string>
+    <string name="restore_done">Gjenopprettede stykker: %1$d</string>
+    <string name="err_restore">Filen er ikke en sikkerhetskopi fra NoteScan.</string>
+    <string name="search">Søk</string>
+    <string name="no_results">Fant ingen stykker</string>
+    <string name="privacy_policy">Personvern</string>
+    <string name="source_code">Kildekode</string>
+    <string name="lic_more_title">Andre komponenter</string>
+    <string name="pro_f_transpose">Transponer til andre tonearter</string>
+    <string name="suspicious_hint">Noteverdiene i denne takten går ikke opp. Hold på en note for å rette den.</string>
+    <string name="settings_lines_note">Gjelder fotograferte noter.</string>
 </resources>

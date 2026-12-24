@@ -25,7 +25,7 @@
     <string name="take_photo">Photograph sheet music</string>
     <string name="pick_gallery">Choose photo from gallery</string>
     <string name="empty_title">Lay a sheet of music flat and photograph it from above.</string>
-    <string name="empty_body">The app reads the notes right on your phone, without internet, and plays them for you with a grand piano sound. To fix a mistake, just tap the note.</string>
+    <string name="empty_body">The app reads the notes right on your phone, without internet, and plays them for you with a grand piano sound. To fix a mistake, press and hold the note.</string>
     <plurals name="measures">
         <item quantity="one">%d bar</item>
         <item quantity="other">%d bars</item>
@@ -71,7 +71,7 @@
     <string name="loop_pick_last">Now tap the last bar.</string>
     <string name="to_start">Back to start</string>
     <string name="loop">Loop</string>
-    <string name="metronome">Click</string>
+    <string name="metronome">Metronome</string>
     <string name="rename_title">Rename piece</string>
     <string name="save">Save</string>
     <string name="delete_title">Delete “%1$s”?</string>
@@ -175,12 +175,11 @@
     <string name="pro_f_hands">Mute one hand</string>
     <string name="pro_f_loop">Loop bars</string>
     <string name="pro_f_tempo">Change the tempo, use the metronome</string>
-    <string name="export_midi">Export as MIDI</string>
     <string name="export_midi_desc">A MIDI file (.mid) for music software: one track per hand, in the tempo you have set.</string>
     <string name="share">Share</string>
-    <string name="export_saved">MIDI file saved</string>
-    <string name="export_failed">The MIDI file couldn’t be created.</string>
-    <string name="pro_f_midi">Export as a MIDI file</string>
+    <string name="export_saved">File saved</string>
+    <string name="export_failed">The file couldn’t be created.</string>
+    <string name="pro_f_midi">Export as PDF, MusicXML or MIDI</string>
     <string name="pro_buy">Unlock for %1$s</string>
     <string name="pro_buy_noprice">Unlock</string>
     <string name="pro_restore">Restore purchase</string>
@@ -197,4 +196,40 @@
         <item quantity="one">Delete %d piece?</item>
         <item quantity="other">Delete %d pieces?</item>
     </plurals>
+
+    <!-- Export, Transponieren, Sicherung, Rückfragen (24.12.2026) -->
+    <string name="voice">Voice</string>
+    <string name="cancel_recognition">Stop reading?</string>
+    <string name="cancel_recognition_body">The notes read so far are not kept.</string>
+    <string name="cancel_recognition_yes">Stop</string>
+    <string name="cancel_recognition_no">Keep reading</string>
+    <string name="capture_discard">Discard photos?</string>
+    <string name="capture_discard_body">The photos you have taken won’t be read.</string>
+    <string name="err_import">This file couldn’t be read as sheet music.</string>
+    <string name="err_file_type">NoteScan can open photos, PDF and MusicXML files.</string>
+    <string name="pdf_truncated">Only the first %1$d of %2$d pages will be read.</string>
+    <string name="reading_file">Opening file …</string>
+    <string name="camera_settings">Open settings</string>
+    <string name="export">Export</string>
+    <string name="export_pdf_desc">Sheet music as a PDF on A4 pages, for printing or sending.</string>
+    <string name="export_musicxml_desc">MusicXML file for notation programs such as MuseScore.</string>
+    <string name="transpose">Transpose</string>
+    <string name="semitones">Semitones</string>
+    <string name="higher">Higher</string>
+    <string name="lower">Lower</string>
+    <string name="apply">Apply</string>
+    <string name="count_in">Count in one measure</string>
+    <string name="backup">Back up pieces</string>
+    <string name="restore">Restore backup</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="restore_done">Pieces restored: %1$d</string>
+    <string name="err_restore">This file isn’t a NoteScan backup.</string>
+    <string name="search">Search</string>
+    <string name="no_results">No matching piece</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="source_code">Source code</string>
+    <string name="lic_more_title">Other components</string>
+    <string name="pro_f_transpose">Transpose to other keys</string>
+    <string name="suspicious_hint">The note values in this measure don’t add up. Press and hold a note to correct it.</string>
+    <string name="settings_lines_note">Applies to photographed sheets.</string>
 </resources>

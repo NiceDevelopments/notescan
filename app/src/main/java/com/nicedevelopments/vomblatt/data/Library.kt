@@ -14,6 +14,7 @@ import com.nicedevelopments.vomblatt.model.PedalType
 import com.nicedevelopments.vomblatt.recognize.Overlay
 import org.json.JSONObject
 import java.io.File
+import kotlinx.coroutines.launch
 import java.io.InputStream
 
 data class PieceInfo(
@@ -41,9 +42,64 @@ data class PieceInfo(
     val hasPhoto: Boolean get() = photo.exists()
 }
 
+/** Eine Datei konnte nicht als Noten gelesen werden. */
+class ImportException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** Erst vollständig daneben schreiben, dann umbenennen: ein Abbruch mittendrin hinterlässt nie eine halbe Datei. */
+internal fun File.put(text: String) {
+    val tmp = File(parentFile, "$name.tmp")
+    tmp.writeText(text)
+    if (!tmp.renameTo(this)) { delete(); if (!tmp.renameTo(this)) { writeText(text); tmp.delete() } }
+}
+
+/** Beim letzten Üben eingestellt: Tempo, stumme Stimmen. */
+data class PlayState(val tempo: Int?, val right: Boolean = true, val left: Boolean = true, val voice: Boolean = true)
+
 /** Ablage im App-Speicher: je Stück ein Ordner mit Foto, Original-MusicXML und bearbeiteter Fassung. */
 class Library(context: Context) {
     private val root = File(context.filesDir, "pieces").apply { mkdirs() }
+
+    // Speichern läuft der Reihe nach auf einem eigenen Faden und auch dann zu Ende, wenn das Stück schon geschlossen ist
+    private val saver = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO.limitedParallelism(1))
+    private val writing = Any()
+
+    fun saveLater(info: PieceInfo, score: Score, done: (PieceInfo) -> Unit = {}) {
+        saver.launch {
+            runCatching { synchronized(writing) { if (info.dir.exists()) saveScore(info, score) else null } }
+                .onFailure { android.util.Log.e("VomBlatt", "Speichern", it) }
+                .getOrNull()?.let { r -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(r) } }
+        }
+    }
+
+    /** Löschen – nach allen noch ausstehenden Speicherungen dieser Stücke. */
+    fun deleteLater(list: List<PieceInfo>, done: () -> Unit) {
+        saver.launch {
+            synchronized(writing) { list.forEach { runCatching { delete(it) } } }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done() }
+        }
+    }
+
+    /** Korrekturen verwerfen – nach allen noch ausstehenden Speicherungen. */
+    fun resetLater(info: PieceInfo, done: (Score) -> Unit) {
+        saver.launch {
+            runCatching { synchronized(writing) { resetEdits(info); loadScore(info) } }
+                .onFailure { android.util.Log.e("VomBlatt", "Zurücksetzen", it) }
+                .getOrNull()?.let { r -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(r) } }
+        }
+    }
+
+    fun playState(info: PieceInfo): PlayState = runCatching {
+        val o = JSONObject(File(info.dir, "play.json").readText())
+        PlayState(if (o.has("tempo")) o.getInt("tempo") else null, o.optBoolean("right", true), o.optBoolean("left", true), o.optBoolean("voice", true))
+    }.getOrDefault(PlayState(null))
+
+    fun savePlayState(info: PieceInfo, st: PlayState) {
+        saver.launch {
+            if (info.dir.exists()) runCatching {
+                File(info.dir, "play.json").put(JSONObject().apply { st.tempo?.let { put("tempo", it) }; put("right", st.right); put("left", st.left); put("voice", st.voice) }.toString())
+            }
+        }
+    }
 
     fun list(): List<PieceInfo> = root.listFiles()?.mapNotNull { readInfo(it) }?.sortedByDescending { it.created } ?: emptyList()
 
@@ -70,7 +126,7 @@ class Library(context: Context) {
         if (info.key == score.keyName) return
         runCatching {
             val f = File(info.dir, "meta.json")
-            f.writeText(JSONObject(f.readText()).put("key", score.keyName).toString())
+            f.put(JSONObject(f.readText()).put("key", score.keyName).toString())
         }.onFailure { android.util.Log.w("VomBlatt", "Tonart nachziehen", it) }
     }
 
@@ -85,24 +141,27 @@ class Library(context: Context) {
             com.nicedevelopments.vomblatt.model.PhotoMarks.rebaseFingers(dropPencilOrnaments(score, notes, info.notesScale, systems), systems)
         }.onFailure { android.util.Log.w("VomBlatt", "Zeichen prüfen", it) }.getOrNull() ?: score else score
         meta.put("ornCheck", 1)
-        metaFile.writeText(meta.toString())
-        if (result !== score) File(info.dir, "score.json").writeText(ScoreJson.write(result))
+        metaFile.put(meta.toString())
+        if (result !== score) File(info.dir, "score.json").put(ScoreJson.write(result))
         return result
     }
 
     private fun loadStored(info: PieceInfo): Score {
-        val edited = File(info.dir, "score.json")
         val source = File(info.dir, "source.musicxml")
-        if (edited.exists()) {
-            val text = edited.readText()
-            val saved = ScoreJson.read(text)
-            if (ScoreJson.version(text) >= ScoreJson.VERSION || !source.exists()) return saved
-            // Gespeichert mit älterer App: neue Zeichen aus dem Erkennungsergebnis nachtragen
+        // Bearbeitete Fassung; ist sie beschädigt, der Stand nach der Erkennung, zuletzt das rohe Erkennungsergebnis
+        for (name in listOf("score.json", RECOGNIZED)) {
+            val f = File(info.dir, name)
+            if (!f.exists()) continue
+            val text = f.readText()
+            val saved = runCatching { ScoreJson.read(text) }.onFailure { android.util.Log.e("VomBlatt", "$name nicht lesbar", it) }.getOrNull() ?: continue
+            if (name == RECOGNIZED && File(info.dir, "score.json").exists()) File(info.dir, "score.json").renameTo(File(info.dir, "score.defekt.json"))
+            if (ScoreJson.version(text) >= ScoreJson.VERSION) return saved
+            // Gespeichert mit älterer App: vor 3 fehlen Zeichen (aus dem Erkennungsergebnis nachtragen), vor 4 die Auftakte
             val upgraded = runCatching {
-                val fresh = source.inputStream().use { MusicXml.parse(it, info.title) }
-                com.nicedevelopments.vomblatt.model.ScoreEdit.upgradeFrom(saved, fresh)
-            }.getOrElse { saved }
-            edited.writeText(ScoreJson.write(upgraded))
+                if (ScoreJson.version(text) >= 3 || !source.exists()) saved
+                else com.nicedevelopments.vomblatt.model.ScoreEdit.upgradeFrom(saved, source.inputStream().use { MusicXml.parse(it, info.title) })
+            }.getOrElse { saved }.let { com.nicedevelopments.vomblatt.model.Upbeat.mark(it) }
+            File(info.dir, "score.json").put(ScoreJson.write(upgraded))
             return upgraded
         }
         return source.inputStream().use { MusicXml.parse(it, info.title) }
@@ -113,7 +172,7 @@ class Library(context: Context) {
         // Stand vor der ersten Korrektur festhalten (ältere Stücke): „Korrekturen verwerfen“ kehrt dorthin zurück
         val recognized = File(info.dir, RECOGNIZED)
         if (!recognized.exists() && edited.exists()) edited.copyTo(recognized)
-        edited.writeText(ScoreJson.write(score))
+        edited.put(ScoreJson.write(score))
         return writeMeta(info.dir, score, info.created, info.sourceW, info.sourceH)
     }
 
@@ -130,7 +189,7 @@ class Library(context: Context) {
         File(info.dir, "score.json").delete()
         // Akkordsymbole und Anweisungen beim nächsten Öffnen erneut aus dem Foto lesen
         val metaFile = File(info.dir, "meta.json")
-        runCatching { JSONObject(metaFile.readText()).apply { remove("textRead"); remove("textReadV"); remove("ornCheck") }.let { metaFile.writeText(it.toString()) } }
+        runCatching { JSONObject(metaFile.readText()).apply { remove("textRead"); remove("textReadV"); remove("ornCheck") }.let { metaFile.put(it.toString()) } }
     }
 
     fun delete(info: PieceInfo) { info.dir.deleteRecursively() }
@@ -145,6 +204,9 @@ class Library(context: Context) {
         hairpinsJson: String? = null, text: List<com.nicedevelopments.vomblatt.model.OcrText> = emptyList(),
         notesPng: File? = null, notesScale: Float = 1f,
     ): PieceInfo {
+        // erst lesen, dann anlegen: eine unlesbare Datei darf keinen leeren Ordner hinterlassen
+        val parsed = musicXml.byteInputStream().use { MusicXml.parse(it, fallbackTitle) }
+        if (parsed.measures.none { it.chords.isNotEmpty() }) throw ImportException("keine Noten")
         val id = "p" + System.currentTimeMillis().toString(36)
         val dir = File(root, id).apply { mkdirs() }
         File(dir, "source.musicxml").writeText(musicXml)
@@ -162,7 +224,7 @@ class Library(context: Context) {
             val t = Bitmap.createScaledBitmap(bmp, 240, (240f * bmp.height / bmp.width).toInt(), true)
             File(dir, "thumb.jpg").outputStream().use { t.compress(Bitmap.CompressFormat.JPEG, 85, it) }
         }
-        var score = musicXml.byteInputStream().use { MusicXml.parse(it, fallbackTitle) }
+        var score = parsed
         var changed = false
         if (tempo != null) { score = score.copy(tempo = tempo); changed = true }
         if (overlayJson != null && w > 0) {
@@ -370,8 +432,56 @@ class Library(context: Context) {
         })
     }
 
-    fun importStream(input: InputStream, name: String): PieceInfo =
-        create(input.bufferedReader().readText(), null, name.substringBeforeLast('.'))
+    /** MusicXML-Datei anlegen, auch gepackt (.mxl). [name] = Dateiname, Titel für Stücke ohne eigenen. */
+    fun importStream(input: InputStream, name: String): PieceInfo = try {
+        create(readMusicXml(input.readBytes()), null, name.substringAfterLast('/').substringBeforeLast('.').replace('_', ' ').trim().ifEmpty { "MusicXML" })
+    } catch (e: ImportException) { throw e } catch (e: Exception) { throw ImportException("nicht lesbar", e) }
+
+    // ------------------------------------------------------------------ Sicherung
+
+    /** Ganze Bibliothek als ZIP: je Stück sein Ordner. */
+    fun backup(out: java.io.OutputStream): Int = synchronized(writing) {
+        var n = 0
+        java.util.zip.ZipOutputStream(out.buffered()).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry(BACKUP_MARK)); zip.write("1".toByteArray()); zip.closeEntry()
+            for (p in list()) {
+                for (f in p.dir.listFiles().orEmpty().filter { it.isFile && !it.name.endsWith(".tmp") }) {
+                    zip.putNextEntry(java.util.zip.ZipEntry("${p.id}/${f.name}"))
+                    f.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+                n++
+            }
+        }
+        n
+    }
+
+    /** Sicherung einspielen: fehlende Stücke kommen dazu, vorhandene bleiben unverändert. Liefert die Zahl der neuen. */
+    fun restore(input: InputStream): Int {
+        val tmp = File(root.parentFile, "restore").apply { deleteRecursively(); mkdirs() }
+        try {
+            var marked = false
+            java.util.zip.ZipInputStream(input.buffered()).use { zip ->
+                while (true) {
+                    val e = zip.nextEntry ?: break
+                    if (e.name == BACKUP_MARK) { marked = true; continue }
+                    // nur „ordner/datei“ mit harmlosen Namen – nie aus dem Zielordner hinaus
+                    val m = Regex("^([A-Za-z0-9_-]+)/([A-Za-z0-9_][A-Za-z0-9_.-]*)$").find(e.name) ?: continue
+                    val dir = File(tmp, m.groupValues[1]).apply { mkdirs() }
+                    File(dir, m.groupValues[2]).outputStream().use { zip.copyTo(it) }
+                }
+            }
+            if (!marked) throw ImportException("keine NoteScan-Sicherung")
+            var n = 0
+            for (d in tmp.listFiles().orEmpty()) {
+                val target = File(root, d.name)
+                if (target.exists() || readInfo(d) == null) continue
+                if (!d.renameTo(target)) { d.copyRecursively(target); d.deleteRecursively() }
+                n++
+            }
+            return n
+        } finally { tmp.deleteRecursively() }
+    }
 
     private fun parseHairpins(json: String?): List<com.nicedevelopments.vomblatt.model.PhotoHairpin> {
         val arr = runCatching { org.json.JSONArray(json ?: return emptyList()) }.getOrNull() ?: return emptyList()
@@ -400,8 +510,8 @@ class Library(context: Context) {
             com.nicedevelopments.vomblatt.model.PhotoMarks.place(score, lines, emptyList(), ov.systems(), hasSheetTempo = true)
         }.onFailure { android.util.Log.w("VomBlatt", "Text nachlesen", it) }.getOrNull() ?: score
         meta.put("textRead", true).put("textReadV", 2)
-        metaFile.writeText(meta.toString())
-        if (result != score) File(info.dir, "score.json").writeText(ScoreJson.write(result))
+        metaFile.put(meta.toString())
+        if (result != score) File(info.dir, "score.json").put(ScoreJson.write(result))
         return result
     }
 
@@ -410,7 +520,7 @@ class Library(context: Context) {
         val o = JSONObject()
             .put("title", score.title)
             .put("created", created)
-            .put("measures", score.measures.size)
+            .put("measures", score.numbers.lastOrNull()?.takeIf { it > 0 } ?: score.measures.size)
             .put("key", score.keyName)
             .put("time", first?.let { "${it.beats}/${it.beatType}" } ?: "")
             .put("sourceW", w).put("sourceH", h)
@@ -421,7 +531,7 @@ class Library(context: Context) {
         (notesScale?.toDouble() ?: old?.optDouble("notesScale")?.takeIf { !it.isNaN() })?.let { o.put("notesScale", it) }
         // neue Stücke sind schon geprüft (beim Anlegen), ältere behalten ihren Stand
         if (notesScale != null || old?.optInt("ornCheck") == 1) o.put("ornCheck", 1)
-        File(dir, "meta.json").writeText(o.toString())
+        File(dir, "meta.json").put(o.toString())
         return readInfo(dir)!!
     }
 
@@ -437,6 +547,30 @@ class Library(context: Context) {
             }
         }.getOrDefault(0)
 
+        private const val BACKUP_MARK = "notescan-sicherung.txt"
+
+        /** Text einer MusicXML-Datei: unkomprimiert (UTF-8, UTF-16, ISO-8859-1) oder als .mxl gepackt. */
+        fun readMusicXml(bytes: ByteArray): String {
+            if (bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
+                val files = LinkedHashMap<String, ByteArray>()
+                java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
+                    while (true) { val e = zip.nextEntry ?: break; if (!e.isDirectory && files.values.sumOf { it.size } < 60_000_000) files[e.name] = zip.readBytes() }
+                }
+                val named = files["META-INF/container.xml"]?.let { Regex("full-path\\s*=\\s*[\"']([^\"']+)").find(String(it, Charsets.UTF_8))?.groupValues?.get(1) }
+                val main = files[named] ?: files.entries.firstOrNull { (k, _) -> !k.startsWith("META-INF") && (k.endsWith(".xml", true) || k.endsWith(".musicxml", true)) }?.value
+                    ?: throw ImportException("keine Noten im Archiv")
+                return readMusicXml(main)
+            }
+            val head = bytes.take(200).filter { it != 0.toByte() }.toByteArray().toString(Charsets.ISO_8859_1)
+            val declared = Regex("encoding\\s*=\\s*[\"']([A-Za-z0-9._-]+)").find(head)?.groupValues?.get(1)
+            val cs = when {
+                bytes.size > 1 && (bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte() || bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) -> Charsets.UTF_16
+                else -> declared?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() }?.takeIf { !it.name().startsWith("UTF-16") } ?: Charsets.UTF_8
+            }
+            // gespeichert wird immer UTF-8
+            return String(bytes, cs).removePrefix("\uFEFF").replaceFirst(Regex("(<\\?xml[^>]*encoding\\s*=\\s*[\"'])[^\"']+"), "$1UTF-8")
+        }
+
         /** Foto aufrecht und auf höchstens [maxSide] Pixel verkleinert laden. */
         /**
          * Wie [decodeUpright], aber für lange Blätter aus mehreren Seiten: die Grenze gilt dann je Seite (bei einem
@@ -447,7 +581,9 @@ class Library(context: Context) {
             BitmapFactory.decodeFile(f.absolutePath, o)
             val lo = minOf(o.outWidth, o.outHeight).coerceAtLeast(1); val hi = maxOf(o.outWidth, o.outHeight)
             val pages = (hi.toFloat() / lo / 1.45f).coerceAtLeast(1f)
-            return decodeUpright(f, (maxSide * pages).toInt())
+            // höchstens 20 Millionen Bildpunkte: größere Bilder (> 100 MB) kann Android nicht zeichnen
+            val cap = kotlin.math.sqrt(20e6 * hi / lo)
+            return decodeUpright(f, minOf((maxSide * pages).toDouble(), cap).toInt())
         }
 
         fun decodeUpright(f: File, maxSide: Int): Bitmap {

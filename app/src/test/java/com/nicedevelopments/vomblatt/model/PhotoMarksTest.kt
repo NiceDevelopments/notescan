@@ -2,6 +2,7 @@ package com.nicedevelopments.vomblatt.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhotoMarksTest {
@@ -72,5 +73,18 @@ class PhotoMarksTest {
         assertEquals(listOf("Bb", "Bbm"), PhotoMarks.place(f, listOf(t("B", 96f, 75f), t("Bbm", 298f, 75f)), emptyList(), sys).chordSymbols.map { it.text })
         assertEquals("H", PhotoMarks.place(f, listOf(t("H", 96f, 75f)), emptyList(), sys).chordSymbols.single().text)
         assertEquals("B", PhotoMarks.place(score(), listOf(t("B", 96f, 75f)), emptyList(), sys).chordSymbols.single().text)
+    }
+
+    /** Liederbuch: Liedtext unter einem einzelnen System ist Druck – samt der Silben, die niemand gelesen hat. */
+    @Test fun liedtext_ist_druck() {
+        val g = listOf(SystemGeom(100f, 140f, 100f, 140f, 50f, 900f, 10f), SystemGeom(300f, 340f, 300f, 340f, 50f, 900f, 10f))
+        fun w(t: String, x: Float, y: Float) = OcrText(t, x, y, x + 40f, y + 14f)
+        val words = listOf(w("Sing", 100f, 160f), w("me", 200f, 160f), w("old", 400f, 161f), w("Come", 100f, 180f), w("my", 200f, 180f), w("days", 500f, 360f))
+        val rows = PhotoMarks.lyricRows(words, g)
+        assertEquals(listOf(2, 2), rows.map { it.second.size })
+        assertTrue(PhotoMarks.printBoxes(words, g).any { 320f in it[0]..it[2] && 167f in it[1]..it[3] })
+        assertTrue(PhotoMarks.lyricRows(words.take(3), g).isEmpty()) // zu wenig: kann Handschrift sein
+        val piano = g.map { it.copy(top1 = it.top0 + 90f, bot1 = it.bot0 + 90f) }
+        assertTrue(PhotoMarks.lyricRows(words, piano).isEmpty())
     }
 }
