@@ -79,6 +79,7 @@
     <string name="slower">Hitaammin</string>
     <string name="faster">Nopeammin</string>
     <string name="tempo_from_sheet">Nuottiarkin tempo</string>
+    <string name="tempo">Tempo</string>
     <string name="original_photo">Alkuperäinen kuva</string>
     <string name="rest">Tauko</string>
     <string name="dotted_fmt">pisteellinen %1$s</string>

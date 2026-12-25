@@ -79,6 +79,7 @@
     <string name="slower">Langsommere</string>
     <string name="faster">Hurtigere</string>
     <string name="tempo_from_sheet">Tempo fra nodearket</string>
+    <string name="tempo">Tempo</string>
     <string name="original_photo">Originalfoto</string>
     <string name="rest">Pause</string>
     <string name="dotted_fmt">punkteret %1$s</string>

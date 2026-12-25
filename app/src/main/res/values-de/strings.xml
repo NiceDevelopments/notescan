@@ -83,6 +83,7 @@
     <string name="slower">Langsamer</string>
     <string name="faster">Schneller</string>
     <string name="tempo_from_sheet">Tempo vom Blatt</string>
+    <string name="tempo">Tempo</string>
     <string name="original_photo">Originalfoto</string>
 
     <string name="rest">Pause</string>

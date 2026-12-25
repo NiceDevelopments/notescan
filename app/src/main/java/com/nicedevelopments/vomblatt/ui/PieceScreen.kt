@@ -8,7 +8,10 @@ import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.outlined.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
@@ -73,6 +76,18 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -536,7 +551,7 @@ fun PieceScreen(
                             IconAction(Icons.Outlined.SkipPrevious, stringResource(R.string.to_start), { toStart() }, size = 40.dp)
                             Timeline(pos, perf.totalTicks, Modifier.weight(1f)) { t -> jumpTo(t) }
                             if (hasVoice) VoiceToggle(voice, locked = !isPro) { pro.require { voice = !voice } }
-                            TempoStepper(tempo, sheetTempo = s.tempo) { t -> if (t != tempo) pro.require { tempo = t } }
+                            TempoStepper(tempo, sheetTempo = s.tempo, allowed = { pro.require(it) }) { t -> if (t != tempo) pro.require { tempo = t } }
                             ToggleTile(Icons.Outlined.Repeat, stringResource(R.string.loop), loop != null || loopPick != null, { toggleLoop() }, locked = !isPro)
                             PlayButton(playing, ready) { if (playing) engine.pause() else engine.play() }
                             ToggleTile(Icons.Outlined.Timer, stringResource(R.string.metronome), metro, { pro.require { metro = !metro } }, locked = !isPro)
@@ -555,7 +570,7 @@ fun PieceScreen(
                             IconAction(Icons.Outlined.SkipPrevious, stringResource(R.string.to_start), { toStart() }, size = 40.dp)
                             Timeline(pos, perf.totalTicks, Modifier.weight(1f)) { t -> jumpTo(t) }
                             if (hasVoice) VoiceToggle(voice, locked = !isPro) { pro.require { voice = !voice } }
-                            TempoStepper(tempo, sheetTempo = s.tempo) { t -> if (t != tempo) pro.require { tempo = t } }
+                            TempoStepper(tempo, sheetTempo = s.tempo, allowed = { pro.require(it) }) { t -> if (t != tempo) pro.require { tempo = t } }
                         }
                         Spacer(Modifier.height(6.dp))
                         if (loopPick != null) {
@@ -723,12 +738,14 @@ private fun Timeline(pos: Double, total: Int, modifier: Modifier = Modifier, onS
     )
 }
 
-/** Tempo als Zahl: − / +, lang drücken in Zehnerschritten, Tippen auf die Zahl = Tempo vom Blatt. */
+/** Tempo als Zahl: − / +, lang drücken in Zehnerschritten, Tippen auf die Zahl = Eingabe über die Zahlentastatur. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun TempoStepper(tempo: Int, sheetTempo: Int, onChange: (Int) -> Unit) {
+private fun TempoStepper(tempo: Int, sheetTempo: Int, allowed: (() -> Unit) -> Unit, onChange: (Int) -> Unit) {
     val ink = LocalInk.current
-    fun set(v: Int) = onChange(v.coerceIn(20, 240))
+    var typing by remember { mutableStateOf(false) }
+    fun set(v: Int) = onChange(v.coerceIn(TEMPO_RANGE))
+    if (typing) TempoDialog(tempo, sheetTempo, onClose = { typing = false }) { typing = false; set(it) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(36.dp).clip(CircleShape).background(ink.raised)
@@ -736,7 +753,7 @@ private fun TempoStepper(tempo: Int, sheetTempo: Int, onChange: (Int) -> Unit) {
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Outlined.Remove, stringResource(R.string.slower), tint = ink.ink, modifier = Modifier.size(18.dp)) }
         Column(
-            Modifier.width(58.dp).clickable(onClickLabel = stringResource(R.string.tempo_from_sheet)) { set(sheetTempo) },
+            Modifier.width(58.dp).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = stringResource(R.string.tempo)) { allowed { typing = true } },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("$tempo", style = Type.number, color = if (tempo == sheetTempo) ink.ink else ink.accent)
@@ -748,6 +765,41 @@ private fun TempoStepper(tempo: Int, sheetTempo: Int, onChange: (Int) -> Unit) {
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Outlined.Add, stringResource(R.string.faster), tint = ink.ink, modifier = Modifier.size(18.dp)) }
     }
+}
+
+private val TEMPO_RANGE = 20..240
+
+/** Tempo eintippen: öffnet gleich die Zahlentastatur, die alte Zahl ist markiert und wird beim Tippen ersetzt. */
+@Composable
+private fun TempoDialog(tempo: Int, sheetTempo: Int, onClose: () -> Unit, onApply: (Int) -> Unit) {
+    val ink = LocalInk.current
+    var field by remember { mutableStateOf(TextFieldValue("$tempo", TextRange(0, "$tempo".length))) }
+    val value = field.text.toIntOrNull()?.takeIf { it in TEMPO_RANGE }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { withFrameNanos { }; focus.requestFocus(); keyboard?.show() }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.tempo), style = Type.item) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    field,
+                    { v -> if (v.text.length <= 3 && v.text.all { it.isDigit() }) field = v },
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    singleLine = true, textStyle = Type.number,
+                    suffix = { Text("♩ / min", style = Type.label, color = ink.ink3) },
+                    supportingText = { Text("${TEMPO_RANGE.first} – ${TEMPO_RANGE.last}", style = Type.small) },
+                    isError = field.text.isNotEmpty() && value == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { value?.let(onApply) }),
+                )
+                if (tempo != sheetTempo) TextButton({ onApply(sheetTempo) }) { Text(stringResource(R.string.tempo_from_sheet) + ": $sheetTempo") }
+            }
+        },
+        confirmButton = { TextButton({ value?.let(onApply) }, enabled = value != null) { Text(stringResource(R.string.apply)) } },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -789,16 +841,24 @@ private fun ScoreArea(
         // passt die ganze Schleife ins Bild, bleibt der Ausschnitt ruhig stehen
         val loopTop = remember(reading, loop) { loop?.let { reading.whole(it) } }
         val viewTop = located?.takeIf { playing }?.let { (mi, t) -> loopTop?.takeIf { mi in loop!! } ?: reading.top(mi, t + frac, pos, jump) }
-        // beim Start der Wiedergabe (0,8 s) und nach dem Spulen (0,3 s) von der aktuellen Ansicht aus weich überblenden
-        val blend = remember { ViewBlend() }
-        LaunchedEffect(playing) { if (playing) blend.start(scroll.value, 8e8f) }
-        LaunchedEffect(viewTop) {
+        // Hat man selbst gescrollt, hält sich die App zurück, bis der Finger weg und der Schwung ausgelaufen ist
+        var held by remember { mutableStateOf(false) }
+        LaunchedEffect(scroll) {
+            scroll.interactionSource.interactions.collectLatest { i ->
+                if (i is DragInteraction.Start) held = true
+                else if (i is DragInteraction.Stop || i is DragInteraction.Cancel) {
+                    repeat(2) { withFrameNanos { } } // der Schwung beginnt erst nach dem Loslassen
+                    snapshotFlow { scroll.isScrollInProgress }.first { !it }
+                    held = false
+                }
+            }
+        }
+        val follow = remember { FollowView() }
+        LaunchedEffect(playing) { if (playing) follow.start(scroll.value, FollowView.START_MS, System.nanoTime()) }
+        LaunchedEffect(viewTop, pos, held) {
             if (viewTop == null) return@LaunchedEffect
             val gliding = loopTop == null && jump != null && located.first == jump.from && jump.view(pos) > 0f
-            if (!gliding && !blend.gliding && kotlin.math.abs(viewTop - blend.last) > vp * 0.15f) blend.start(scroll.value, 3e8f)
-            blend.last = viewTop; blend.gliding = gliding
-            val target = blend.at(viewTop).toInt().coerceIn(0, scroll.maxValue)
-            if (target != scroll.value) scroll.scrollTo(target)
+            follow.step(viewTop, scroll.value, vp.toFloat(), gliding, held, System.nanoTime())?.let { scroll.scrollTo(it.coerceIn(0, scroll.maxValue)) }
         }
         // Korrektur: die gewählte Note muss über dem Panel zu sehen sein
         LaunchedEffect(selected, selectedNote, layout, vp) {
@@ -822,18 +882,6 @@ private fun ScoreArea(
             ScoreCanvas(layout, font, active, selected, cursor, loop, suspicious, onHold, onTapMeasure, notes = pieces, onHoldMove = onHoldMove, onHoldEnd = onHoldEnd, selectedNote = selectedNote)
             Spacer(Modifier.height(24.dp))
         }
-    }
-}
-
-/** Weiche Überblendung des Bildausschnitts nach Start und Spulen. */
-private class ViewBlend {
-    private var t0 = 0L; private var from = 0; private var ns = 1f
-    var last = 0f
-    var gliding = false
-    fun start(value: Int, duration: Float) { t0 = System.nanoTime(); from = value; ns = duration; last = Float.NaN }
-    fun at(y: Float): Float {
-        val u = ((System.nanoTime() - t0) / ns).coerceIn(0f, 1f)
-        return from + (y - from) * (u * u * (3 - 2 * u))
     }
 }
 
@@ -881,19 +929,32 @@ private fun PhotoArea(
         ) else here
         // Beim Abspielen mitgehen: verlässt die laufende Zeile das Bild, rückt sie sanft nach oben
         val aim = if (there != null && jump!!.view(pos) > 0f) there else here
+        // … aber nie gegen den Finger: erst nach dem Loslassen, und eine Berührung hält die Bewegung an
+        var touching by remember { mutableStateOf(false) }
         LaunchedEffect(playing, aim?.top, zoom, base) {
             val c = aim ?: return@LaunchedEffect
             if (!playing) return@LaunchedEffect
+            snapshotFlow { touching }.first { !it }
             val z = base * zoom * k
             val o = hold(offset, zoom)
             val top = o.y + c.top * z; val bottom = o.y + c.bottom * z
             if (top >= h * 0.04f && bottom <= h * 0.8f) return@LaunchedEffect
             val goal = hold(Offset(o.x, h * 0.12f - c.top * z), zoom).y
-            androidx.compose.animation.core.animate(o.y, goal, animationSpec = tween(if (there != null) Jump.VIEW_MS.toInt() else 420)) { v, _ -> offset = Offset(offset.x, v) }
+            val glide = launch {
+                androidx.compose.animation.core.animate(o.y, goal, animationSpec = tween(if (there != null) Jump.VIEW_MS.toInt() else 420, easing = { Jump.ease(it.toDouble()) })) { v, _ -> offset = Offset(offset.x, v) }
+            }
+            val stop = launch { snapshotFlow { touching }.first { it }; glide.cancel() }
+            glide.join(); stop.cancel()
         }
         val label = stringResource(R.string.original_photo)
         Canvas(
-            Modifier.fillMaxSize().semantics { contentDescription = label }.pointerInput(base, b) {
+            Modifier.fillMaxSize().semantics { contentDescription = label }.pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    touching = true
+                    try { do { val e = awaitPointerEvent() } while (e.changes.any { it.pressed }) } finally { touching = false }
+                }
+            }.pointerInput(base, b) {
                 detectTransformGestures { centroid, pan, z, _ ->
                     val nz = (zoom * z).coerceIn(1f, 5f)
                     val o = hold(offset, zoom)

@@ -77,6 +77,7 @@
     <string name="slower">느리게</string>
     <string name="faster">빠르게</string>
     <string name="tempo_from_sheet">악보의 템포</string>
+    <string name="tempo">템포</string>
     <string name="original_photo">원본 사진</string>
     <string name="rest">쉼표</string>
     <string name="dotted_fmt">점%1$s</string>

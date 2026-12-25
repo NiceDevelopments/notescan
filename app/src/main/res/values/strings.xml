@@ -90,6 +90,7 @@
     <string name="slower">Slower</string>
     <string name="faster">Faster</string>
     <string name="tempo_from_sheet">Tempo from the sheet</string>
+    <string name="tempo">Tempo</string>
     <string name="original_photo">Original photo</string>
 
     <!-- Korrektur -->

@@ -87,6 +87,7 @@
     <string name="slower">أبطأ</string>
     <string name="faster">أسرع</string>
     <string name="tempo_from_sheet">السرعة من الورقة</string>
+    <string name="tempo">السرعة</string>
     <string name="original_photo">الصورة الأصلية</string>
     <string name="rest">سكتة</string>
     <string name="dotted_fmt">%1$s منقوطة</string>

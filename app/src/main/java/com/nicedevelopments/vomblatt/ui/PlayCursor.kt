@@ -4,6 +4,7 @@ import com.nicedevelopments.vomblatt.engrave.Layout
 import com.nicedevelopments.vomblatt.model.Performance
 import com.nicedevelopments.vomblatt.model.Score
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 
 /**
@@ -120,5 +121,45 @@ class ReadingView(private val layout: Layout, private val score: Score, private 
         if (jump == null || jump.from != measure) return here
         val there = top(jump.to, 0f) ?: return here
         return here + (there - here) * jump.view(pos)
+    }
+}
+
+/**
+ * Führt den Bildausschnitt beim Abspielen nach. Nach Start, Spulen und eigenem Scrollen gleitet er mit sanftem An- und
+ * Auslaufen von der aktuellen Ansicht zurück, wie bei Sprüngen (Gideon 25.12.: „nicht ruckig“).
+ */
+class FollowView {
+    private var t0 = 0L; private var ns = 1.0; private var from = 0
+    private var settled = true
+    private var last = Float.NaN
+    private var set = 0
+    private var gliding = false
+
+    fun start(value: Int, ms: Double, now: Long) { from = value; set = value; ns = ms * 1e6; t0 = now; settled = false }
+
+    /**
+     * Neue Scrollstelle für die Sollstelle [aim] oder null (nichts zu tun). [actual]: tatsächliche Stelle, [held]: der
+     * Nutzer scrollt gerade selbst, [jumping]: [aim] gleitet schon selbst zu einem Sprungziel.
+     */
+    fun step(aim: Float, actual: Int, viewport: Float, jumping: Boolean, held: Boolean, now: Long): Int? {
+        if (held) return null
+        // Steht das Soll still (Schleife, erste Zeile), darf man in Ruhe woanders nachsehen
+        if (aim == last && settled) return null
+        val off = abs(actual - set)
+        if (off > 2) start(actual, BACK_MS + (BACK_FAR_MS - BACK_MS) * (abs(aim - actual) / (2.0 * viewport)).coerceAtMost(1.0), now)
+        else if (!jumping && !gliding && abs(aim - last) > viewport * 0.15f) start(actual, SEEK_MS, now)
+        last = aim; gliding = jumping
+        val u = if (settled) 1.0 else (now - t0) / ns
+        if (u >= 1.0) settled = true
+        set = if (settled) aim.toInt() else (from + (aim - from) * Jump.ease(u)).toInt()
+        return set.takeIf { it != actual }
+    }
+
+    companion object {
+        const val START_MS = 800.0
+        const val SEEK_MS = 300.0
+        /** Rückkehr nach eigenem Scrollen: so flink wie ein Sprung, über weite Strecken etwas länger. */
+        const val BACK_MS = Jump.VIEW_MS
+        const val BACK_FAR_MS = 450.0
     }
 }

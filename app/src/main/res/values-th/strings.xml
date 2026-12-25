@@ -77,6 +77,7 @@
     <string name="slower">ช้าลง</string>
     <string name="faster">เร็วขึ้น</string>
     <string name="tempo_from_sheet">จังหวะจากโน้ต</string>
+    <string name="tempo">ความเร็ว</string>
     <string name="original_photo">ภาพต้นฉบับ</string>
     <string name="rest">ตัวหยุด</string>
     <string name="dotted_fmt">%1$s ประจุด</string>

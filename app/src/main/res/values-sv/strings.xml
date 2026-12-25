@@ -79,6 +79,7 @@
     <string name="slower">Långsammare</string>
     <string name="faster">Snabbare</string>
     <string name="tempo_from_sheet">Tempo från notbladet</string>
+    <string name="tempo">Tempo</string>
     <string name="original_photo">Originalfoto</string>
     <string name="rest">Paus</string>
     <string name="dotted_fmt">punkterad %1$s</string>

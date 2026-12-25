@@ -77,6 +77,7 @@
     <string name="slower">遅く</string>
     <string name="faster">速く</string>
     <string name="tempo_from_sheet">楽譜のテンポ</string>
+    <string name="tempo">テンポ</string>
     <string name="original_photo">元の写真</string>
     <string name="rest">休符</string>
     <string name="dotted_fmt">付点%1$s</string>

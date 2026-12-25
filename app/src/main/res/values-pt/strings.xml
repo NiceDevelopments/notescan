@@ -81,6 +81,7 @@
     <string name="slower">Mais lento</string>
     <string name="faster">Mais rápido</string>
     <string name="tempo_from_sheet">Andamento da partitura</string>
+    <string name="tempo">Andamento</string>
     <string name="original_photo">Foto original</string>
     <string name="rest">Pausa</string>
     <string name="dotted_fmt">%1$s pontuada</string>

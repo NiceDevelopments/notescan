@@ -79,6 +79,7 @@
     <string name="slower">Saktere</string>
     <string name="faster">Raskere</string>
     <string name="tempo_from_sheet">Tempo fra notearket</string>
+    <string name="tempo">Tempo</string>
     <string name="original_photo">Originalbilde</string>
     <string name="rest">Pause</string>
     <string name="dotted_fmt">punktert %1$s</string>

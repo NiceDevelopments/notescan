@@ -79,6 +79,7 @@
     <string name="slower">धीमा</string>
     <string name="faster">तेज़</string>
     <string name="tempo_from_sheet">शीट की गति</string>
+    <string name="tempo">गति</string>
     <string name="original_photo">मूल फ़ोटो</string>
     <string name="rest">विराम</string>
     <string name="dotted_fmt">डॉटेड %1$s</string>

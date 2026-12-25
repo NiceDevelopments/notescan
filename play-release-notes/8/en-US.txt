@@ -1,0 +1,3 @@
+Type the tempo: tap the tempo number and enter a value on the number keyboard (Pro).
+If you scroll away during playback, the view now glides back smoothly.
+Also new recently: smooth jumps at repeats, more accurate reading, count-in, backup of your pieces, search. In Pro: transpose, export as PDF and MusicXML.

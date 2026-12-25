@@ -83,6 +83,7 @@
     <string name="slower">Медленнее</string>
     <string name="faster">Быстрее</string>
     <string name="tempo_from_sheet">Темп из нот</string>
+    <string name="tempo">Темп</string>
     <string name="original_photo">Оригинал фото</string>
     <string name="rest">Пауза</string>
     <string name="dotted_fmt">%1$s с точкой</string>

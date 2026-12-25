@@ -83,6 +83,7 @@
     <string name="slower">Wolniej</string>
     <string name="faster">Szybciej</string>
     <string name="tempo_from_sheet">Tempo z nut</string>
+    <string name="tempo">Tempo</string>
     <string name="original_photo">Oryginalne zdjęcie</string>
     <string name="rest">Pauza</string>
     <string name="dotted_fmt">%1$s z kropką</string>

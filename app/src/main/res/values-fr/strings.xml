@@ -81,6 +81,7 @@
     <string name="slower">Plus lent</string>
     <string name="faster">Plus rapide</string>
     <string name="tempo_from_sheet">Tempo de la partition</string>
+    <string name="tempo">Tempo</string>
     <string name="original_photo">Photo originale</string>
     <string name="rest">Silence</string>
     <string name="dotted_fmt">%1$s pointée</string>

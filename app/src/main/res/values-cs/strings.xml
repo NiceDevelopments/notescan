@@ -83,6 +83,7 @@
     <string name="slower">Pomaleji</string>
     <string name="faster">Rychleji</string>
     <string name="tempo_from_sheet">Tempo z not</string>
+    <string name="tempo">Tempo</string>
     <string name="original_photo">Původní fotka</string>
     <string name="rest">Pomlka</string>
     <string name="dotted_fmt">%1$s s tečkou</string>

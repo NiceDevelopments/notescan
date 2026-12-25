@@ -1,0 +1,3 @@
+Tempo eintippen: auf die Tempozahl tippen und den Wert über die Zahlentastatur eingeben (Pro).
+Nach eigenem Scrollen während der Wiedergabe gleitet die Ansicht weich zurück.
+Außerdem neu seit Kurzem: weiche Rücksprünge bei Wiederholungen, genauere Erkennung, Vorzählen, Sicherung der Stücke, Suche. In Pro: Transponieren, Export als PDF und MusicXML.

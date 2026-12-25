@@ -77,6 +77,7 @@
     <string name="slower">Lebih lambat</string>
     <string name="faster">Lebih cepat</string>
     <string name="tempo_from_sheet">Tempo dari partitur</string>
+    <string name="tempo">Tempo</string>
     <string name="original_photo">Foto asli</string>
     <string name="rest">Tanda diam</string>
     <string name="dotted_fmt">%1$s bertitik</string>

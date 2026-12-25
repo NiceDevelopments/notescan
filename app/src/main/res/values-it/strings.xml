@@ -81,6 +81,7 @@
     <string name="slower">Più lento</string>
     <string name="faster">Più veloce</string>
     <string name="tempo_from_sheet">Tempo dello spartito</string>
+    <string name="tempo">Tempo</string>
     <string name="original_photo">Foto originale</string>
     <string name="rest">Pausa</string>
     <string name="dotted_fmt">%1$s puntata</string>
