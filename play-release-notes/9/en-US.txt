@@ -1,0 +1,2 @@
+Tied notes: if the held note appears in two voices in the next bar (e.g. in songbooks with several verses), it now keeps sounding instead of being played again. For pieces you have already scanned, please take a new photo.
+Also new recently: enter the tempo on the number keyboard (Pro), smooth return after you scroll away.

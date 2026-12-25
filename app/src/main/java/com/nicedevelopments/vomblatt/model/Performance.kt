@@ -65,6 +65,9 @@ class PlayedMeasure(
 /** Pedal in absoluter Zeit der Aufführung. */
 data class PlayPedal(val tick: Int, val type: PedalType)
 
+/** Ein Ton ([note] = Stelle in der Liste), der bei [at] per Haltebogen weiterklang; [goesOn] = Bogen führt noch weiter. */
+private class HeldTie(val note: Int, val at: Int, val goesOn: Boolean)
+
 class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, val pedals: List<PlayPedal> = emptyList()) {
     val totalTicks: Int = timeline.lastOrNull()?.let { it.tick + it.length } ?: 0
 
@@ -361,6 +364,7 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
             val timeline = mutableListOf<PlayedMeasure>()
             // Offene Haltebögen: (System, MIDI) -> Index in notes
             val openTies = HashMap<Pair<Int, Int>, Int>()
+            val heldTies = HashMap<Pair<Int, Int>, HeldTie>()
             val tempo = TempoMap(score)
             val levels = LevelMap(score)
             val punches = score.dynamics.filter { it.punch > 0 }
@@ -446,10 +450,15 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                         val vel = base + rnd.nextInt(-3, 4)
                         val key = c.staff to n.pitch.midi
                         val tied = openTies[key]
-                        if (n.tieStop && tied != null) {
-                            val prev = notes[tied]
-                            notes[tied] = prev.copy(length = at(soundEnd) - prev.tick)
-                            if (!n.tieStart) openTies.remove(key)
+                        // Steht der gehaltene Ton in zwei Stimmen, gehören beide Köpfe zu dem einen klingenden Ton
+                        val twin = heldTies[key]?.takeIf { it.at == at(c.start) }
+                        val sounding = tied ?: twin?.note
+                        if (n.tieStop && sounding != null) {
+                            val prev = notes[sounding]
+                            notes[sounding] = prev.copy(length = maxOf(prev.length, at(soundEnd) - prev.tick))
+                            val goesOn = n.tieStart || twin?.goesOn == true
+                            if (goesOn) openTies[key] = sounding else openTies.remove(key)
+                            heldTies[key] = HeldTie(sounding, at(c.start), goesOn)
                             continue
                         }
                         val start = c.start + roll * sorted.indexOf(n)
@@ -488,6 +497,12 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                     }
                 }
                 t += pm.length
+            }
+            // Einklang zweier Stimmen ist eine Taste: Sie klingt so lange wie die längere (sonst schneidet die kürzere sie ab)
+            for (same in notes.indices.groupBy { Triple(notes[it].tick, notes[it].staff, notes[it].midi) }.values) {
+                if (same.size < 2) continue
+                val longest = same.maxOf { notes[it].length }
+                for (i in same) notes[i] = notes[i].copy(length = longest)
             }
             notes.sortBy { it.tick }
             val pedals = timeline.flatMap { pm ->

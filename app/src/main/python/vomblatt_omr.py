@@ -812,6 +812,81 @@ def _bar_length(tokens):
     return end
 
 
+def _tie_unisons(part) -> int:
+    """Haltebögen über Stimmen hinweg (Liederbuch: ein Bogen je Strophe, zwei Notenköpfe auf demselben Ton).
+
+    homr sucht das Ende eines Haltebogens nur in derselben Stimme. Steht der gehaltene Ton im nächsten Takt in zwei
+    Stimmen, bleibt einer davon ohne Bogen und wird beim Abspielen neu angeschlagen. Hier zählt die Zeit statt der
+    Stimme: Endet ein Ton mit Bogenanfang genau dort, wo derselbe Ton im selben System mit Bogenende beginnt, sind
+    alle dort beginnenden Noten dieser Tonhöhe gehalten.
+    """
+    from homr import music_xml_generator as mx
+
+    def drop(note, kind):
+        found = mx.get_slur(note, kind)
+        if found:
+            found[1].remove(found[0])
+
+    starts, ends = {}, {}
+    base = 0
+    for measure in part.findall("measure"):
+        now = last = longest = 0
+        here = []
+        for el in measure:
+            length = int(el.findtext("duration", "0"))
+            if el.tag == "backup":
+                now -= length
+            elif el.tag == "forward":
+                now += length
+            elif el.tag == "note" and el.find("grace") is None:
+                if el.find("chord") is None:
+                    last = now
+                    now += length
+                longest = max(longest, now)
+                pitch = mx.get_note_pitch(el)
+                if pitch is not None:
+                    here.append((el.findtext("staff", "1"), pitch, last, last + length, el))
+        for staff, pitch, a, b, el in here:
+            starts.setdefault((staff, pitch, base + a), []).append(el)
+            ends.setdefault((staff, pitch, base + b), []).append(el)
+        base += longest
+    count = 0
+    for key, before in ends.items():
+        after = starts.get(key, [])
+        begins = [n for n in before if mx._has_tie(n, "start") or mx.get_slur(n, "start")]
+        if not begins or not any(mx._has_tie(n, "stop") or mx.get_slur(n, "stop") for n in after):
+            continue
+        for notes, kind in ((begins, "start"), (after, "stop")):
+            for n in notes:
+                if mx._has_tie(n, kind):
+                    continue
+                drop(n, kind)
+                mx.add_tie(n, kind, mx._notations(n))
+                count += 1
+    return count
+
+
+def _patch_ties() -> None:
+    """Hängt _tie_unisons an homrs convert_ties an."""
+    from homr import music_xml_generator as mx
+
+    if getattr(mx, "_vomblatt_ties", False):
+        return
+    original = mx.convert_ties
+
+    def convert_ties(part):
+        original(part)
+        try:
+            n = _tie_unisons(part)
+            if n:
+                print(f"Haltebögen über Stimmen: {n}", file=sys.stderr)
+        except Exception as e:  # Nachbesserung darf die Erkennung nie verhindern
+            print("Haltebögen:", e, file=sys.stderr)
+
+    mx.convert_ties = convert_ties
+    mx._vomblatt_ties = True
+
+
 def _drop_cue_notes(voices, multi_staffs, to_input_image) -> int:
     """
     Stichnoten (klein gedruckte Noten neben den normalen, z. B. der abweichende Rhythmus der 2. Strophe in
@@ -2605,6 +2680,8 @@ def _recognize(image_path: str, models_dir: str, progress=None, inherited_time=N
             detect_staffs_in_image,
         )
         from homr.music_xml_generator import XmlGeneratorArguments, generate_xml
+
+        _patch_ties()
         from homr.staff_parsing import parse_staffs
         from homr.system_repair import repair_systems
         from homr.transformer.configs import Config
