@@ -1,0 +1,5 @@
+Zdjęcia nut są odczytywane dokładniej:
+• Każda nuta jest lepiej przypisywana do swojego miejsca na zdjęciu, także w gęstych akordach.
+• Symbole akordów, znaki pedału i palcowanie rzadziej trafiają do niewłaściwej nuty.
+• Tytuły są odczytywane pewniej.
+Dotyczy nut fotografowanych od teraz.

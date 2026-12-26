@@ -1,0 +1,5 @@
+Notenfotos werden genauer erkannt:
+• Jede Note wird genauer ihrer Stelle im Foto zugeordnet, auch in dichten Akkorden.
+• Akkordsymbole, Pedalzeichen und Fingersätze landen seltener an der falschen Note.
+• Titel werden zuverlässiger gelesen.
+Gilt für Noten, die du neu fotografierst.

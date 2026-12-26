@@ -46,6 +46,16 @@ class PhotoMarksTest {
         assertEquals(out, ScoreJson.read(ScoreJson.write(out)))
     }
 
+    /** Achtel im Abstand von 2,5 Linienabständen: Breite Akkorde treffen nur, wenn die App merkt, ob sie mittig oder linksbündig stehen. */
+    @Test fun breite_akkorde_mittig_oder_linksbuendig() {
+        val eighths = (0 until 8).map { i -> Chord(i + 1L, 0, 1, i * 12, NoteType.EIGHTH, 0, listOf(Note(Pitch(0, 5, 0), imgX = 100f + 25 * i, imgY = 120f))) }
+        val s = Score("T", 100, listOf(Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), eighths)))
+        val want = listOf(ChordSymbol(0, 12, "Am/G"), ChordSymbol(0, 48, "Em/B"), ChordSymbol(0, 84, "Dm/C"))
+        fun at(c: ChordSymbol) = 100f + 25 * (c.tick / 12)
+        assertEquals(want, PhotoMarks.place(s, want.map { t(it.text, at(it) - 20, 75f) }, emptyList(), sys).chordSymbols)
+        assertEquals(want, PhotoMarks.place(s, want.map { t(it.text, at(it) - 5, 75f) }, emptyList(), sys).chordSymbols)
+    }
+
     @Test fun text_wird_den_takten_zugeordnet() {
         val texts = listOf(
             t("C", 96f, 75f), t("G7", 298f, 75f),            // Akkorde über dem System

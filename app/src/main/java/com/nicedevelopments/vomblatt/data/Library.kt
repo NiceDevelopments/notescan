@@ -251,7 +251,7 @@ class Library(context: Context) {
         if (overlayJson != null && w > 0) {
             File(dir, "layout.json").writeText(overlayJson)
             runCatching { Overlay.parse(overlayJson) }.getOrNull()?.let { ov ->
-                score = snapToHeads(score, ov.notes, w); changed = true
+                score = com.nicedevelopments.vomblatt.model.HeadMatch.place(score, ov.notes, ov.systems(), rest = snapToHeads(score, ov.notes, w)); changed = true
                 if (pedalsJson != null) {
                     val marks = pedalsToMarks(score, pedalsJson, ov.staffBoxes, w)
                     if (marks.isNotEmpty()) score = score.copy(pedals = marks)

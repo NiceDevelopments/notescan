@@ -1,0 +1,5 @@
+Billeder af noder læses mere præcist:
+• Hver node knyttes bedre til sin plads på billedet, også i tætte akkorder.
+• Akkordsymboler, pedaltegn og fingersætninger havner sjældnere ved den forkerte node.
+• Titler læses mere pålideligt.
+Gælder noder, du fotograferer fra nu af.

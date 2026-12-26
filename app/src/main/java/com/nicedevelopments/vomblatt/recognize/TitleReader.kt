@@ -469,10 +469,11 @@ object TitleReader {
         val lines = all.filter { l ->
             val b = l.boundingBox ?: return@filter false
             // nur über der Seite mit den Noten (nicht der Titel einer Nachbarseite)
-            b.bottom < limit && plausible(l.text) && (pageX == null || b.exactCenterX() in pageX)
+            // und nie eine kopfstehend gelesene Zeile („Amazing Grace“ kam sonst als „ƏNIesuzeuy“)
+            b.bottom < limit && abs(l.angle) < 45f && plausible(l.text) && (pageX == null || b.exactCenterX() in pageX)
         }
         for (l in all) android.util.Log.d(
-            "VomBlatt", "Titel-Kandidat '${l.text}' h=${l.boundingBox?.height()} y=${l.boundingBox?.top} " +
+            "VomBlatt", "Titel-Kandidat '${l.text}' h=${l.boundingBox?.height()} y=${l.boundingBox?.top} ${l.angle.toInt()}° " +
                 (if (l in lines) "ok" else "verworfen")
         )
         if (lines.isEmpty()) return null

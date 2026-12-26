@@ -192,6 +192,18 @@ object PhotoMarks {
         val sungWords = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<OcrText, Boolean>())
         for ((_, rows) in sung) for (r in rows) sungWords.addAll(r.words)
 
+        // Manche Ausgaben setzen Akkorde linksbündig zur Note, andere mittig darüber. Bei breiten („F/G“) macht das ein
+        // Achtel aus – was hier gilt, zeigen die breiten Symbole der Seite selbst.
+        val wide = texts.filter { it !in sungWords }.flatMap { l -> l.words.ifEmpty { listOf(l) } }.filter { it !in sungWords }.mapNotNull { w ->
+            if (chordOf(w.text.trim().trim('[', ']', '|', '(', ')')) == null) return@mapNotNull null
+            val (si, zone) = locate(w) ?: return@mapNotNull null
+            val ls = systems[si].ls
+            if (zone != 0 || w.r - w.l < 2f * ls) return@mapNotNull null
+            fun off(x: Float) = nearest(si, x)?.let { (abs(it.x - x) / ls).coerceAtMost(2f) }
+            (off(w.l + ls * 0.5f) ?: return@mapNotNull null) to (off(w.cx) ?: return@mapNotNull null)
+        }
+        val centred = wide.size >= 3 && wide.sumOf { it.second.toDouble() } < 0.6 * wide.sumOf { it.first.toDouble() }
+
         for (line in texts) {
             if (line in sungWords || (line.words.isNotEmpty() && line.words.all { it in sungWords })) continue
             if ('=' in line.text) continue // Tempoangabe „♩ = 120“ liest der Kopf
@@ -224,7 +236,7 @@ object PhotoMarks {
                 }
                 // Akkordsymbole stehen dicht über dem System
                 if (s.top0 + s.shiftAt(w.cx) - w.b > s.ls * 6f) continue
-                val a = nearest(si, w.l + s.ls * 0.5f) ?: continue
+                val a = nearest(si, if (centred) w.cx else w.l + s.ls * 0.5f) ?: continue
                 chords.add(ChordSymbol(a.measure, a.tick, chord))
             }
         }

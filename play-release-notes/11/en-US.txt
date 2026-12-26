@@ -1,0 +1,5 @@
+Photos of sheet music are read more precisely:
+• Each note is matched more accurately to its place in the photo, even in dense chords.
+• Chord symbols, pedal marks and fingerings end up on the wrong note less often.
+• Titles are read more reliably.
+Applies to music you photograph from now on.

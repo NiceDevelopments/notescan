@@ -1,0 +1,5 @@
+Les photos de partitions sont lues plus précisément :
+• Chaque note est mieux associée à sa place sur la photo, même dans les accords denses.
+• Symboles d’accords, pédale et doigtés tombent moins souvent sur la mauvaise note.
+• Les titres sont lus de façon plus fiable.
+Valable pour les partitions que vous photographiez désormais.
