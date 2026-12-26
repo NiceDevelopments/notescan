@@ -215,4 +215,20 @@
     <string name="pro_f_transpose">दूसरे स्केल में ट्रांसपोज़ करना</string>
     <string name="suspicious_hint">इस बार में नोटों की अवधि का जोड़ सही नहीं है। ठीक करने के लिए नोट को दबाए रखें।</string>
     <string name="settings_lines_note">फ़ोटो से पढ़े गए पन्नों पर लागू।</string>
+    <string name="chords">कॉर्ड</string>
+    <string name="export_chords_desc">गीत के बोल और उनके ऊपर कॉर्ड, जैसे शीट पर छपे हैं। बिना बोल वाले हिस्से मात्रा-खंडों के रूप में दिखते हैं। फ़ोटो से पढ़ा गया है – साझा करने से पहले जाँच लें।</string>
+    <string name="export_chords_none">इस रचना में न कॉर्ड चिह्न मिले, न गीत के बोल।</string>
+    <string name="sound">ध्वनि</string>
+    <string name="sound_piano">पियानो</string>
+    <string name="sound_steel">स्टील गिटार</string>
+    <string name="sound_bass">इलेक्ट्रिक बेस</string>
+    <string name="sound_bass_desc">बेस एक ही पंक्ति बजाता है: हर बार केवल सबसे निचला स्वर।</string>
+    <string name="accompaniment">संगत</string>
+    <string name="accompaniment_off">बंद</string>
+    <string name="accompaniment_desc">गिटार और बेस पेज पर छपे कॉर्ड साथ में बजाते हैं।</string>
+    <string name="accompaniment_none">इस पेज पर कोई कॉर्ड चिह्न नहीं मिला।</string>
+    <string name="pro_f_sound">गिटार और बेस की ध्वनि, कॉर्ड से संगत</string>
+    <string name="pro_f_chords">कॉर्ड के साथ गीत के बोल</string>
+    <string name="lic_guitar_title">गिटार और बेस की ध्वनि</string>
+    <string name="lic_guitar">Meta का Meta-open-sound, CC0 1.0. ऐप के लिए चुना, छोटा किया और आवाज़ में बराबर किया गया।</string>
 </resources>

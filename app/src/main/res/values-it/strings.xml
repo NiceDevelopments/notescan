@@ -220,4 +220,20 @@
     <string name="pro_f_transpose">Trasportare in altre tonalità</string>
     <string name="suspicious_hint">I valori delle note in questa battuta non tornano. Tieni premuta una nota per correggerla.</string>
     <string name="settings_lines_note">Vale per gli spartiti fotografati.</string>
+    <string name="chords">Accordi</string>
+    <string name="export_chords_desc">Il testo con gli accordi sopra, come stampati sullo spartito. I passaggi senza testo appaiono come battute. Letto dalla foto: controllare prima di condividere.</string>
+    <string name="export_chords_none">In questo brano non sono state trovate sigle di accordi né testo.</string>
+    <string name="sound">Suono</string>
+    <string name="sound_piano">Pianoforte</string>
+    <string name="sound_steel">Chitarra acustica</string>
+    <string name="sound_bass">Basso elettrico</string>
+    <string name="sound_bass_desc">Il basso suona una sola linea: solo la nota più grave.</string>
+    <string name="accompaniment">Accompagnamento</string>
+    <string name="accompaniment_off">No</string>
+    <string name="accompaniment_desc">Chitarra e basso suonano gli accordi stampati sulla pagina.</string>
+    <string name="accompaniment_none">In questa pagina non sono stati trovati simboli di accordi.</string>
+    <string name="pro_f_sound">Suoni di chitarra e basso, accompagnamento dagli accordi</string>
+    <string name="pro_f_chords">Testo con accordi come foglio di accordi</string>
+    <string name="lic_guitar_title">Suono di chitarra e basso</string>
+    <string name="lic_guitar">Meta-open-sound di Meta, CC0 1.0. Selezionato, accorciato e uniformato nel volume per l’app.</string>
 </resources>

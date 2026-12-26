@@ -5,8 +5,8 @@ import org.json.JSONObject
 
 /** Speicherformat für bearbeitete Stücke. Bewusst schlicht und verlustfrei für das App-Modell. */
 object ScoreJson {
-    /** 2 = mit Dynamik, Bögen, Verzierungen, Triolen, Vorschlägen, Volta, 8va; 3 = Schlüsselwechsel im Takt; 4 = Auftakte. */
-    const val VERSION = 4
+    /** 2 = mit Dynamik, Bögen, Verzierungen, Triolen, Vorschlägen, Volta, 8va; 3 = Schlüsselwechsel im Takt; 4 = Auftakte; 5 = Liedtext. */
+    const val VERSION = 5
 
     fun version(text: String): Int = runCatching { JSONObject(text).optInt("v", 1) }.getOrDefault(1)
 
@@ -28,6 +28,9 @@ object ScoreJson {
         })
         if (s.hairpins.isNotEmpty()) put("pins", JSONArray().apply {
             for (h in s.hairpins) put(JSONArray().put(h.measure).put(h.tick).put(h.endMeasure).put(h.endTick).put(h.cresc))
+        })
+        if (s.lyrics.isNotEmpty()) put("lyr", JSONArray().apply {
+            for (l in s.lyrics) put(JSONArray().put(l.measure).put(l.tick).put(l.verse).put(l.text).put(l.hyphen))
         })
         if (s.slurs.isNotEmpty()) put("slurs", JSONArray().apply {
             for (sl in s.slurs) put(JSONArray().put(sl.from).put(sl.to))
@@ -145,6 +148,10 @@ object ScoreJson {
         val pins = if (ps2 == null) emptyList() else (0 until ps2.length()).map { i ->
             ps2.getJSONArray(i).let { Hairpin(it.getInt(0), it.getInt(1), it.getInt(2), it.getInt(3), it.getBoolean(4)) }
         }
-        return Score(o.getString("title"), o.getInt("tempo"), measures, pedals, dynamics, slurs, words, harm, pins)
+        val ls = o.optJSONArray("lyr")
+        val lyrics = if (ls == null) emptyList() else (0 until ls.length()).map { i ->
+            ls.getJSONArray(i).let { Lyric(it.getInt(0), it.getInt(1), it.getInt(2), it.getString(3), it.getBoolean(4)) }
+        }
+        return Score(o.getString("title"), o.getInt("tempo"), measures, pedals, dynamics, slurs, words, harm, pins, lyrics)
     }
 }

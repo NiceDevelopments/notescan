@@ -14,7 +14,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -37,6 +40,7 @@ import com.nicedevelopments.vomblatt.R
 import com.nicedevelopments.vomblatt.engrave.Engraver
 import com.nicedevelopments.vomblatt.engrave.Op
 import com.nicedevelopments.vomblatt.engrave.TextStyle
+import com.nicedevelopments.vomblatt.model.ChordSheet
 import com.nicedevelopments.vomblatt.model.MidiFile
 import com.nicedevelopments.vomblatt.model.MusicXmlWriter
 import com.nicedevelopments.vomblatt.model.Performance
@@ -54,9 +58,19 @@ private enum class Format(val ext: String, val mime: String, val label: String) 
     PDF("pdf", "application/pdf", "PDF"),
     XML("musicxml", "application/vnd.recordare.musicxml+xml", "MusicXML"),
     MIDI("mid", "audio/midi", "MIDI"),
+    // Akkordblatt (Liedtext mit Akkorden darüber)
+    CHORD_PDF("pdf", "application/pdf", "PDF"),
+    CHORD_TEXT("txt", "text/plain", "Text"),
+    CHORD_PRO("cho", "text/plain", "ChordPro"),
 }
 
-/** Exportieren (Pro): Notenbild als PDF, MusicXML für Notenprogramme, MIDI – auf dem Handy speichern oder an eine App geben. */
+private val NOTES = listOf(Format.PDF, Format.XML, Format.MIDI)
+private val CHORDS = listOf(Format.CHORD_PDF, Format.CHORD_TEXT, Format.CHORD_PRO)
+
+/**
+ * Exportieren (Pro): Notenbild als PDF, MusicXML für Notenprogramme, MIDI, dazu das Akkordblatt – auf dem Handy speichern
+ * oder an eine App geben.
+ */
 @Composable
 fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Unit) {
     val ink = LocalInk.current
@@ -64,12 +78,21 @@ fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Uni
     val scope = rememberCoroutineScope()
     var sel by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
-    val format = Format.entries[sel]
-    val name = MidiFile.fileName(score.title).removeSuffix(".mid") + "." + format.ext
+    var kind by remember { mutableIntStateOf(0) }
+    val chords = sel == NOTES.size
+    val format = if (chords) CHORDS[kind] else NOTES[sel]
+    val sheet = remember(score, tempo) { if (ChordSheet.hasContent(score)) ChordSheet.of(score.copy(tempo = tempo)) else null }
+    val possible = !chords || sheet != null
+    val first = score.measures.firstOrNull()
+    val subtitle = keyLabel(first?.fifths ?: 0, score.minor) + (first?.let { " · ${it.beats}/${it.beatType}" } ?: "") + " · ♩ = $tempo"
+    val name = MidiFile.fileName(score.title).removeSuffix(".mid") + (if (format == Format.CHORD_PDF) " - " + stringResource(R.string.chords) else "") + "." + format.ext
     fun bytes(): ByteArray = when (format) {
         Format.PDF -> scorePdf(context, score)
         Format.XML -> MusicXmlWriter.write(score, tempo).toByteArray()
         Format.MIDI -> MidiFile.write(score, perf, tempo)
+        Format.CHORD_PDF -> chordPdf(context, sheet!!, subtitle)
+        Format.CHORD_TEXT -> sheet!!.text(subtitle).toByteArray()
+        Format.CHORD_PRO -> sheet!!.chordPro().toByteArray()
     }
     fun run(ok: Int?, use: suspend (ByteArray) -> Unit) {
         busy = true
@@ -83,7 +106,7 @@ fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Uni
     }
     // Beim Speichern genau den Typ nennen, den dieses Gerät für die Endung führt – sonst hängt Android eine fremde Endung an
     // (Android 15 machte aus „audio/midi“ die Datei „….mid.rtx“); unbekannte Endungen als neutrale Datei
-    val saveMime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(format.ext) ?: if (format == Format.PDF) format.mime else "application/octet-stream"
+    val saveMime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(format.ext) ?: if (format.ext == "pdf") format.mime else "application/octet-stream"
     // Speicherort wählt der Nutzer im Systemdialog – dafür braucht die App keine Berechtigung
     val save = rememberLauncherForActivityResult(remember(saveMime) { ActivityResultContracts.CreateDocument(saveMime) }) { uri ->
         if (uri != null) run(R.string.export_saved) { b -> withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(b) } } }
@@ -93,19 +116,33 @@ fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Uni
         title = { Text(stringResource(R.string.export), style = Type.item) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Segmented(Format.entries.map { it.label }, sel, { if (!busy) sel = it })
+                Segmented(NOTES.map { it.label } + stringResource(R.string.chords), sel, { if (!busy) sel = it }, Modifier.horizontalScroll(rememberScrollState()), tight = true)
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    stringResource(when (format) { Format.PDF -> R.string.export_pdf_desc; Format.XML -> R.string.export_musicxml_desc; Format.MIDI -> R.string.export_midi_desc }),
+                    stringResource(when (format) { Format.PDF -> R.string.export_pdf_desc; Format.XML -> R.string.export_musicxml_desc; Format.MIDI -> R.string.export_midi_desc
+                        else -> if (sheet == null) R.string.export_chords_none else R.string.export_chords_desc }),
                     style = Type.body, color = ink.ink2,
                 )
+                if (chords && sheet != null) {
+                    Spacer(Modifier.height(14.dp))
+                    Segmented(CHORDS.map { it.label }, kind, { if (!busy) kind = it })
+                    Spacer(Modifier.height(10.dp))
+                    // Vorschau: Text und Akkorde sind vom Foto gelesen – der Nutzer sieht vor dem Weitergeben, was dasteht
+                    Text(
+                        if (format == Format.CHORD_PRO) sheet.chordPro() else sheet.text(subtitle),
+                        style = Type.label.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                        color = ink.ink, softWrap = false,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
+                            .verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()),
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton({ run(null) { b -> share(context, name, b, format.mime) } }, enabled = !busy) { Text(stringResource(R.string.share)) }
+            TextButton({ run(null) { b -> share(context, name, b, format.mime) } }, enabled = !busy && possible) { Text(stringResource(R.string.share)) }
         },
         dismissButton = {
-            TextButton({ runCatching { save.launch(name) }.onFailure { Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show() } }, enabled = !busy) { Text(stringResource(R.string.save)) }
+            TextButton({ runCatching { save.launch(name) }.onFailure { Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show() } }, enabled = !busy && possible) { Text(stringResource(R.string.save)) }
         },
     )
 }
@@ -166,6 +203,100 @@ fun scorePdf(context: Context, score: Score): ByteArray {
             painter.draw(c, layout.ops.filter { yOf(it).let { v -> v >= top && v < bottom } }, sp, Color.rgb(0x5D, 0x63, 0x70)) { Color.BLACK }
             c.restore()
             if (pages.size > 1) c.drawText("${p + 1}", w / 2f, h - 24f, small)
+            pdf.finishPage(page)
+        }
+        return ByteArrayOutputStream().also { pdf.writeTo(it) }.toByteArray()
+    } finally { pdf.close() }
+}
+
+/** Akkordblatt als PDF im Format A4: Akkorde fett über der Silbe, Strophen möglichst nicht über Seiten zerrissen. */
+fun chordPdf(context: Context, sheet: ChordSheet, subtitle: String): ByteArray {
+    val w = 595; val h = 842
+    val side = 48f; val head = 44f; val foot = 46f
+    val inner = w - 2 * side
+    val ui = ResourcesCompat.getFont(context, R.font.instrument_sans)
+    val bold = ui?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+    // ohne Rundung auf ganze Bildpunkte messen und zeichnen – sonst klafft mitten im Wort eine Lücke
+    val exact = Paint.ANTI_ALIAS_FLAG or Paint.LINEAR_TEXT_FLAG or Paint.SUBPIXEL_TEXT_FLAG
+    val measure = Paint(exact)
+    fun paint(face: Typeface?, size: Float, tint: Int = Color.BLACK) = Paint(exact).apply { typeface = face; textSize = size; color = tint }
+    fun width(t: String, face: Typeface?, size: Float): Float { measure.typeface = face; measure.textSize = size; return measure.measureText(t) }
+    val grey = Color.rgb(0x5D, 0x63, 0x70)
+
+    // Schriftgröße für das ganze Blatt so, dass die längste Zeile passt
+    fun spots(l: ChordSheet.Line.Sung, size: Float) = ChordSheet.place(l.segs, width("n", ui, size) * 0.55f) { t, c -> if (c) width(t, bold, size * 0.92f) else width(t, ui, size) }
+    // Takte ohne Text: gleich breite Felder, die Taktstriche stehen in allen Zeilen untereinander
+    fun chordsOf(b: ChordSheet.Bar) = b.hits.joinToString("   ") { it.chord }.ifEmpty { "%" }
+    fun cell(size: Float) = (sheet.lines.filterIsInstance<ChordSheet.Line.Bars>().flatMap { it.bars }.maxOfOrNull { width(chordsOf(it), bold, size * 0.92f) } ?: 0f)
+        .coerceAtLeast(size * 4.5f) + size * 1.6f
+    fun widest(size: Float) = sheet.lines.maxOfOrNull { l ->
+        when (l) {
+            is ChordSheet.Line.Sung -> spots(l, size).maxOfOrNull { it.x + width(it.text, if (it.chord) bold else ui, size) } ?: 0f
+            is ChordSheet.Line.Bars -> cell(size) * l.bars.size
+            else -> 0f
+        }
+    } ?: 0f
+    val size = (12f * inner / widest(12f).coerceAtLeast(1f)).coerceIn(7f, 12f)
+    val textPaint = paint(ui, size); val chordPaint = paint(bold, size * 0.92f)
+    val headPaint = paint(bold, size, grey); val notePaint = paint(ui, size * 0.9f, grey)
+    val barPaint = paint(null, size, Color.rgb(0xB4, 0xB9, 0xC2)).apply { strokeWidth = 0.6f; style = Paint.Style.STROKE }
+    fun height(l: ChordSheet.Line) = size * when (l) {
+        is ChordSheet.Line.Sung -> if (l.segs.any { it.chord != null }) 2.75f else 1.5f
+        is ChordSheet.Line.Bars -> 2.3f
+        is ChordSheet.Line.Gap -> 1f
+        else -> 1.7f
+    }
+    // Absätze (zwischen Leerzeilen) zusammenhalten, solange sie auf eine Seite passen
+    val paragraphs = ArrayList<ArrayList<ChordSheet.Line>>().apply { add(ArrayList()) }
+    for (l in sheet.lines) { if (l is ChordSheet.Line.Gap) paragraphs.add(ArrayList()) else paragraphs.last().add(l) }
+    val full = h - head - foot
+    val pages = ArrayList<ArrayList<Pair<ChordSheet.Line, Float>>>().apply { add(ArrayList()) }
+    var y = 58f
+    for (p in paragraphs.filter { it.isNotEmpty() }) {
+        val need = p.sumOf { height(it).toDouble() }.toFloat()
+        if (y > 0f && pages.last().isNotEmpty()) y += height(ChordSheet.Line.Gap)
+        if (y + need > full && need <= full && pages.last().isNotEmpty()) { pages.add(ArrayList()); y = 0f }
+        for (l in p) {
+            if (y + height(l) > full) { pages.add(ArrayList()); y = 0f }
+            pages.last().add(l to y); y += height(l)
+        }
+    }
+    val pdf = PdfDocument()
+    try {
+        pages.forEachIndexed { i, list ->
+            val page = pdf.startPage(PdfDocument.PageInfo.Builder(w, h, i + 1).create())
+            val c = page.canvas
+            if (i == 0) {
+                val t = paint(bold, 20f)
+                while (t.measureText(sheet.title) > inner && t.textSize > 9f) t.textSize -= 1f
+                c.drawText(sheet.title, side, head + 16f, t)
+                c.drawText(subtitle, side, head + 32f, paint(ui, 9.5f, grey))
+            }
+            for ((l, at) in list) {
+                val base = head + at + height(l) - size * 0.45f
+                when (l) {
+                    is ChordSheet.Line.Head -> c.drawText(l.text, side, base, headPaint)
+                    is ChordSheet.Line.Note -> c.drawText(l.text, side, base, notePaint)
+                    is ChordSheet.Line.Bars -> {
+                        // Taktstriche als feine, hohe, graue Linien – ein Buchstabe „|“ sähe aus wie ein I
+                        val wide = cell(size); val y0 = base - size * 1.4f; val y1 = base + size * 0.55f
+                        val dots = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = barPaint.color }
+                        fun line(x: Float) = c.drawLine(x, y0, x, y1, barPaint)
+                        fun repeat(x: Float, dir: Int) { line(x + dir * size * 0.2f); for (d in listOf(-0.25f, 0.25f)) c.drawCircle(x + dir * size * 0.48f, (y0 + y1) / 2 + d * size, size * 0.075f, dots) }
+                        l.bars.forEachIndexed { k, b ->
+                            val x = side + k * wide
+                            line(x)
+                            if (b.repeatStart) repeat(x, 1)
+                            c.drawText(chordsOf(b), x + size * 0.8f, base, chordPaint)
+                            if (b.repeatEnd) repeat(x + wide, -1)
+                        }
+                        line(side + l.bars.size * wide)
+                    }
+                    is ChordSheet.Line.Sung -> for (s in spots(l, size)) c.drawText(s.text, side + s.x, if (s.chord) base - size * 1.15f else base, if (s.chord) chordPaint else textPaint)
+                    is ChordSheet.Line.Gap -> {}
+                }
+            }
+            if (pages.size > 1) c.drawText("${i + 1}", w / 2f, h - 24f, paint(ui, 8.5f, grey).apply { textAlign = Paint.Align.CENTER })
             pdf.finishPage(page)
         }
         return ByteArrayOutputStream().also { pdf.writeTo(it) }.toByteArray()

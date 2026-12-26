@@ -119,10 +119,17 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
                 val systems = ov.systems()
                 runCatching {
                     android.graphics.BitmapFactory.decodeFile(photo.absolutePath)?.let { b ->
-                        lines = TitleReader.linesWithBands(b, 1f, Overlay.bands(systems)); b.recycle()
+                        lines = TitleReader.linesWithBands(b, 1f, Overlay.bands(systems))
+                        lap("Text")
+                        lines = lines + TitleReader.lyrics(b, 1f, systems, lines)
+                        lines = lines + TitleReader.chords(b, 1f, systems, lines)
+                        b.recycle()
                     }
                 }.onFailure { android.util.Log.w("VomBlatt", "Text", it) }
-                lap("Text")
+                lap("Liedtext/Akkorde")
+                if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG) lines.chunked(40).forEach { part ->
+                    android.util.Log.d("VomBlatt", "Text: " + part.joinToString(" | ") { "%s@%.0f,%.0f".format(it.text, it.cx, it.cy) })
+                }
                 // Segno/Coda als Grafik gefunden: wie gelesene Wörter weiterreichen (Zuordnung zum Takt, Druck-Rahmen,
                 // mehrere Seiten – alles wie bei Text)
                 lines = lines + signWords(sink.signs)

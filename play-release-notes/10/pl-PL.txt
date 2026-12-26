@@ -1,0 +1,5 @@
+Nowości w NoteScan Pro:
+• Eksport tekstu piosenki z akordami nad słowami: PDF, tekst lub ChordPro.
+• Odtwarzanie utworów brzmieniem gitary akustycznej lub basowej.
+• Akompaniament: gitara i bas grają akordy wydrukowane na kartce.
+Dla wszystkich: mniej niesłusznych czerwonych kropek przy taktach w śpiewnikach.

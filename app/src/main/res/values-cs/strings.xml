@@ -229,4 +229,20 @@
     <string name="pro_f_transpose">Transpozice do jiných tónin</string>
     <string name="suspicious_hint">Hodnoty not v tomto taktu nevycházejí. Podrž notu a oprav ji.</string>
     <string name="settings_lines_note">Platí pro vyfocené noty.</string>
+    <string name="chords">Akordy</string>
+    <string name="export_chords_desc">Text písně s akordy nad ním, jak jsou vytištěny v notách. Místa bez textu se zobrazí jako takty. Přečteno z fotografie – před sdílením prosím zkontrolujte.</string>
+    <string name="export_chords_none">V této skladbě nebyly nalezeny akordové značky ani text.</string>
+    <string name="sound">Zvuk</string>
+    <string name="sound_piano">Klavír</string>
+    <string name="sound_steel">Westernová kytara</string>
+    <string name="sound_bass">Baskytara</string>
+    <string name="sound_bass_desc">Basa hraje jedinou linku: vždy jen nejnižší tón.</string>
+    <string name="accompaniment">Doprovod</string>
+    <string name="accompaniment_off">Vyp.</string>
+    <string name="accompaniment_desc">Kytara a basa hrají akordy vytištěné na listu.</string>
+    <string name="accompaniment_none">Na tomto listu nebyly nalezeny žádné akordové značky.</string>
+    <string name="pro_f_sound">Zvuk kytary a basy, doprovod podle akordů</string>
+    <string name="pro_f_chords">Text písně s akordy</string>
+    <string name="lic_guitar_title">Zvuk kytary a basy</string>
+    <string name="lic_guitar">Meta-open-sound od společnosti Meta, CC0 1.0. Pro aplikaci vybráno, zkráceno a hlasitostně srovnáno.</string>
 </resources>

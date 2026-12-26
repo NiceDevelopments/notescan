@@ -208,4 +208,20 @@
     <string name="pro_f_transpose">เปลี่ยนเป็นคีย์อื่น</string>
     <string name="suspicious_hint">ค่าโน้ตในห้องนี้รวมกันไม่ครบพอดี กดโน้ตค้างไว้เพื่อแก้ไข</string>
     <string name="settings_lines_note">ใช้กับโน้ตที่ถ่ายรูป</string>
+    <string name="chords">คอร์ด</string>
+    <string name="export_chords_desc">เนื้อเพลงพร้อมคอร์ดด้านบนตามที่พิมพ์ในโน้ต ท่อนที่ไม่มีเนื้อร้องจะแสดงเป็นห้องเพลง ข้อมูลอ่านจากภาพถ่าย โปรดตรวจสอบก่อนแชร์</string>
+    <string name="export_chords_none">ไม่พบสัญลักษณ์คอร์ดหรือเนื้อเพลงในเพลงนี้</string>
+    <string name="sound">เสียง</string>
+    <string name="sound_piano">เปียโน</string>
+    <string name="sound_steel">กีตาร์โปร่ง</string>
+    <string name="sound_bass">เบสไฟฟ้า</string>
+    <string name="sound_bass_desc">เบสเล่นแนวเดียว: เฉพาะโน้ตต่ำสุดเท่านั้น</string>
+    <string name="accompaniment">ดนตรีประกอบ</string>
+    <string name="accompaniment_off">ปิด</string>
+    <string name="accompaniment_desc">กีตาร์และเบสเล่นตามคอร์ดที่พิมพ์อยู่บนหน้าโน้ต</string>
+    <string name="accompaniment_none">ไม่พบสัญลักษณ์คอร์ดในหน้านี้</string>
+    <string name="pro_f_sound">เสียงกีตาร์และเบส ดนตรีประกอบจากคอร์ด</string>
+    <string name="pro_f_chords">เนื้อเพลงพร้อมคอร์ด</string>
+    <string name="lic_guitar_title">เสียงกีตาร์และเบส</string>
+    <string name="lic_guitar">Meta-open-sound โดย Meta, CC0 1.0 คัดเลือก ตัดให้สั้น และปรับระดับเสียงให้เท่ากันสำหรับแอป</string>
 </resources>

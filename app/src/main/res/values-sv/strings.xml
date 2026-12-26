@@ -215,4 +215,20 @@
     <string name="pro_f_transpose">Transponera till andra tonarter</string>
     <string name="suspicious_hint">Notvärdena i den här takten går inte jämnt ut. Håll på en not för att rätta den.</string>
     <string name="settings_lines_note">Gäller fotograferade noter.</string>
+    <string name="chords">Ackord</string>
+    <string name="export_chords_desc">Sångtexten med ackorden ovanför, som de står på notbladet. Partier utan text visas som takter. Avläst från fotot – kontrollera innan du delar.</string>
+    <string name="export_chords_none">Inga ackordsymboler eller sångtext hittades i det här stycket.</string>
+    <string name="sound">Klang</string>
+    <string name="sound_piano">Piano</string>
+    <string name="sound_steel">Stålsträngad gitarr</string>
+    <string name="sound_bass">Elbas</string>
+    <string name="sound_bass_desc">Basen spelar en enda stämma: bara den lägsta tonen.</string>
+    <string name="accompaniment">Ackompanjemang</string>
+    <string name="accompaniment_off">Av</string>
+    <string name="accompaniment_desc">Gitarr och bas spelar med i ackorden som står på bladet.</string>
+    <string name="accompaniment_none">Inga ackordsymboler hittades på det här bladet.</string>
+    <string name="pro_f_sound">Gitarr- och basljud, ackompanjemang från ackorden</string>
+    <string name="pro_f_chords">Sångtext med ackord som ackordblad</string>
+    <string name="lic_guitar_title">Gitarr- och basljud</string>
+    <string name="lic_guitar">Meta-open-sound från Meta, CC0 1.0. Urval, förkortat och volymjusterat för appen.</string>
 </resources>

@@ -233,4 +233,20 @@
     <string name="pro_f_transpose">Transpose to other keys</string>
     <string name="suspicious_hint">The note values in this measure don’t add up. Press and hold a note to correct it.</string>
     <string name="settings_lines_note">Applies to photographed sheets.</string>
+    <string name="chords">Chords</string>
+    <string name="export_chords_desc">Song lyrics with the chords above them, as printed on the sheet. Passages without lyrics appear as bars. Read from the photo – please check before passing it on.</string>
+    <string name="export_chords_none">No chord symbols or lyrics were found in this piece.</string>
+    <string name="sound">Sound</string>
+    <string name="sound_piano">Piano</string>
+    <string name="sound_steel">Steel guitar</string>
+    <string name="sound_bass">Electric bass</string>
+    <string name="sound_bass_desc">The bass plays a single line: only the lowest note at a time.</string>
+    <string name="accompaniment">Accompaniment</string>
+    <string name="accompaniment_off">Off</string>
+    <string name="accompaniment_desc">Guitar and bass play along with the chords printed on the page.</string>
+    <string name="accompaniment_none">No chord symbols were found on this page.</string>
+    <string name="pro_f_sound">Guitar and bass sounds, accompaniment from the chords</string>
+    <string name="pro_f_chords">Lyrics with chords as a chord sheet</string>
+    <string name="lic_guitar_title">Guitar and bass sound</string>
+    <string name="lic_guitar">Meta-open-sound by Meta, CC0 1.0. Selected, shortened and matched in level for the app.</string>
 </resources>

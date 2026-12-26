@@ -52,8 +52,11 @@ internal fun File.put(text: String) {
     if (!tmp.renameTo(this)) { delete(); if (!tmp.renameTo(this)) { writeText(text); tmp.delete() } }
 }
 
-/** Beim letzten Üben eingestellt: Tempo, stumme Stimmen. */
-data class PlayState(val tempo: Int?, val right: Boolean = true, val left: Boolean = true, val voice: Boolean = true)
+/** Beim letzten Üben eingestellt: Tempo, stumme Stimmen, Klänge. */
+data class PlayState(
+    val tempo: Int?, val right: Boolean = true, val left: Boolean = true, val voice: Boolean = true,
+    val sounds: com.nicedevelopments.vomblatt.model.Sounds = com.nicedevelopments.vomblatt.model.Sounds(),
+)
 
 /** Ablage im App-Speicher: je Stück ein Ordner mit Foto, Original-MusicXML und bearbeiteter Fassung. */
 class Library(context: Context) {
@@ -90,13 +93,21 @@ class Library(context: Context) {
 
     fun playState(info: PieceInfo): PlayState = runCatching {
         val o = JSONObject(File(info.dir, "play.json").readText())
-        PlayState(if (o.has("tempo")) o.getInt("tempo") else null, o.optBoolean("right", true), o.optBoolean("left", true), o.optBoolean("voice", true))
+        fun sound(k: String) = com.nicedevelopments.vomblatt.model.Instrument.entries.firstOrNull { it.folder == o.optString(k) }
+        val piano = com.nicedevelopments.vomblatt.model.Instrument.PIANO
+        PlayState(
+            if (o.has("tempo")) o.getInt("tempo") else null, o.optBoolean("right", true), o.optBoolean("left", true), o.optBoolean("voice", true),
+            com.nicedevelopments.vomblatt.model.Sounds(sound("rightSound") ?: piano, sound("leftSound") ?: piano, sound("voiceSound") ?: piano, sound("band")),
+        )
     }.getOrDefault(PlayState(null))
 
     fun savePlayState(info: PieceInfo, st: PlayState) {
         saver.launch {
             if (info.dir.exists()) runCatching {
-                File(info.dir, "play.json").put(JSONObject().apply { st.tempo?.let { put("tempo", it) }; put("right", st.right); put("left", st.left); put("voice", st.voice) }.toString())
+                File(info.dir, "play.json").put(JSONObject().apply { st.tempo?.let { put("tempo", it) }; put("right", st.right); put("left", st.left); put("voice", st.voice)
+                    val s = st.sounds
+                    put("rightSound", s.right.folder); put("leftSound", s.left.folder); put("voiceSound", s.voice.folder); s.band?.let { put("band", it.folder) }
+                }.toString())
             }
         }
     }
@@ -156,11 +167,15 @@ class Library(context: Context) {
             val saved = runCatching { ScoreJson.read(text) }.onFailure { android.util.Log.e("VomBlatt", "$name nicht lesbar", it) }.getOrNull() ?: continue
             if (name == RECOGNIZED && File(info.dir, "score.json").exists()) File(info.dir, "score.json").renameTo(File(info.dir, "score.defekt.json"))
             if (ScoreJson.version(text) >= ScoreJson.VERSION) return saved
-            // Gespeichert mit älterer App: vor 3 fehlen Zeichen (aus dem Erkennungsergebnis nachtragen), vor 4 die Auftakte
+            // Gespeichert mit älterer App: vor 3 fehlen Zeichen (aus dem Erkennungsergebnis nachtragen), vor 4 die Auftakte,
+            // vor 5 der Liedtext (nur aus MusicXML-Dateien; bei Fotos liest ihn readTextLater)
             val upgraded = runCatching {
                 if (ScoreJson.version(text) >= 3 || !source.exists()) saved
                 else com.nicedevelopments.vomblatt.model.ScoreEdit.upgradeFrom(saved, source.inputStream().use { MusicXml.parse(it, info.title) })
-            }.getOrElse { saved }.let { com.nicedevelopments.vomblatt.model.Upbeat.mark(it) }
+            }.getOrElse { saved }.let { com.nicedevelopments.vomblatt.model.Upbeat.mark(it) }.let { sc ->
+                if (sc.lyrics.isNotEmpty() || !source.exists()) sc
+                else runCatching { sc.copy(lyrics = source.inputStream().use { MusicXml.parse(it, info.title) }.lyrics) }.getOrDefault(sc)
+            }
             File(info.dir, "score.json").put(ScoreJson.write(upgraded))
             return upgraded
         }
@@ -185,7 +200,13 @@ class Library(context: Context) {
     fun resetEdits(info: PieceInfo) {
         // Erkennungsergebnis samt Nachbearbeitung (Fingersätze, Akkordsymbole, Pedal, Tempo …) – nicht nur homrs MusicXML
         val recognized = File(info.dir, RECOGNIZED)
-        if (recognized.exists()) { recognized.copyTo(File(info.dir, "score.json"), overwrite = true); return }
+        if (recognized.exists()) {
+            recognized.copyTo(File(info.dir, "score.json"), overwrite = true)
+            // Stand aus einer Fassung ohne Liedtext: ihn beim nächsten Öffnen noch einmal lesen
+            val meta = File(info.dir, "meta.json")
+            runCatching { JSONObject(meta.readText()).let { if (it.optInt("textReadV") > 2) meta.put(it.put("textReadV", 2).toString()) } }
+            return
+        }
         File(info.dir, "score.json").delete()
         // Akkordsymbole und Anweisungen beim nächsten Öffnen erneut aus dem Foto lesen
         val metaFile = File(info.dir, "meta.json")
@@ -240,7 +261,7 @@ class Library(context: Context) {
                 val systems = ov.systems()
                 // Streifen um die Systeme vergrößert nachlesen – findet einzelne Akkordbuchstaben zuverlässiger
                 val allText = if (text.isNotEmpty()) text else photoBmp?.let { bmp ->
-                    runCatching { com.nicedevelopments.vomblatt.recognize.TitleReader.linesWithBands(bmp, w.toFloat() / bmp.width, Overlay.bands(systems)) }
+                    runCatching { com.nicedevelopments.vomblatt.recognize.TitleReader.let { r -> r.linesWithBands(bmp, w.toFloat() / bmp.width, Overlay.bands(systems)).let { it + r.lyrics(bmp, w.toFloat() / bmp.width, systems, it) } } }
                         .onFailure { android.util.Log.w("VomBlatt", "Text", it) }.getOrNull()
                 } ?: text
                 score = com.nicedevelopments.vomblatt.model.PhotoMarks.place(
@@ -501,15 +522,19 @@ class Library(context: Context) {
     private fun readTextLater(info: PieceInfo, score: Score): Score {
         val metaFile = File(info.dir, "meta.json")
         val meta = runCatching { JSONObject(metaFile.readText()) }.getOrNull() ?: return score
-        // Stand 2: mit Fingersätzen
-        if (meta.optInt("textReadV") >= 2 || !info.photo.exists() || !info.layout.exists() || info.sourceW <= 0) return score
+        // Stand 2: mit Fingersätzen, 3: mit Liedtext
+        val stand = meta.optInt("textReadV")
+        if (stand >= TEXT_READ || !info.photo.exists() || !info.layout.exists() || info.sourceW <= 0) return score
         val result = runCatching {
             val ov = Overlay.parse(info.layout.readText())
             val bmp = BitmapFactory.decodeFile(info.photo.absolutePath) ?: return score
             val lines = com.nicedevelopments.vomblatt.recognize.TitleReader.linesWithBands(bmp, info.sourceW.toFloat() / bmp.width, Overlay.bands(ov.systems()))
-            com.nicedevelopments.vomblatt.model.PhotoMarks.place(score, lines, emptyList(), ov.systems(), hasSheetTempo = true)
+                .let { it + com.nicedevelopments.vomblatt.recognize.TitleReader.lyrics(bmp, info.sourceW.toFloat() / bmp.width, ov.systems(), it) }
+            // ab Stand 2 fehlt nur der Liedtext; Akkorde und Fingersätze bleiben, wie sie (auch korrigiert) sind
+            if (stand >= 2) score.copy(lyrics = com.nicedevelopments.vomblatt.model.PhotoLyrics.place(score, lines, ov.systems()))
+            else com.nicedevelopments.vomblatt.model.PhotoMarks.place(score, lines, emptyList(), ov.systems(), hasSheetTempo = true)
         }.onFailure { android.util.Log.w("VomBlatt", "Text nachlesen", it) }.getOrNull() ?: score
-        meta.put("textRead", true).put("textReadV", 2)
+        meta.put("textRead", true).put("textReadV", TEXT_READ)
         metaFile.put(meta.toString())
         if (result != score) File(info.dir, "score.json").put(ScoreJson.write(result))
         return result
@@ -527,7 +552,7 @@ class Library(context: Context) {
         // Merker „Text gelesen“ bei späteren Speicherungen erhalten
         val old = runCatching { JSONObject(File(dir, "meta.json").readText()) }.getOrNull()
         if (textRead ?: old?.optBoolean("textRead") == true) o.put("textRead", true)
-        if (textRead == true) o.put("textReadV", 2) else old?.optInt("textReadV")?.takeIf { it > 0 }?.let { o.put("textReadV", it) }
+        if (textRead == true) o.put("textReadV", TEXT_READ) else old?.optInt("textReadV")?.takeIf { it > 0 }?.let { o.put("textReadV", it) }
         (notesScale?.toDouble() ?: old?.optDouble("notesScale")?.takeIf { !it.isNaN() })?.let { o.put("notesScale", it) }
         // neue Stücke sind schon geprüft (beim Anlegen), ältere behalten ihren Stand
         if (notesScale != null || old?.optInt("ornCheck") == 1) o.put("ornCheck", 1)
@@ -538,6 +563,8 @@ class Library(context: Context) {
     companion object {
         /** Erkanntes und nachbearbeitetes Stück vor jeder Korrektur. */
         private const val RECOGNIZED = "recognized.json"
+        /** Stand der Texterkennung, siehe [readTextLater]. */
+        private const val TEXT_READ = 3
         fun exifRotation(f: File): Int = runCatching {
             when (ExifInterface(f.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
                 ExifInterface.ORIENTATION_ROTATE_90 -> 90

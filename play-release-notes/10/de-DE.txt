@@ -1,0 +1,5 @@
+Neu in NoteScan Pro:
+• Liedtext mit Akkorden darüber exportieren – als PDF, Text oder ChordPro.
+• Stücke mit Westerngitarre oder E-Bass abspielen.
+• Begleitung: Gitarre und Bass spielen die Akkorde mit, die auf dem Blatt stehen.
+Für alle: Der rote Punkt für unstimmige Takte erscheint in Liederbüchern seltener zu Unrecht.

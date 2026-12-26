@@ -127,6 +127,7 @@ import com.nicedevelopments.vomblatt.ui.theme.LocalInk
 import com.nicedevelopments.vomblatt.ui.theme.Type
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import com.nicedevelopments.vomblatt.R
 import androidx.compose.ui.res.pluralStringResource
@@ -164,6 +165,24 @@ fun PieceScreen(
     var ready by remember { mutableStateOf(false) }
     var pos by remember { mutableDoubleStateOf(0.0) }
     val shownPerf = remember { arrayOfNulls<Performance>(1) }
+    // Klang je Hand und Begleitung (Pro), je Stück gemerkt
+    var sounds by remember(initial.id) { mutableStateOf(if (pro.isPro.value) play.sounds else com.nicedevelopments.vomblatt.model.Sounds()) }
+    /** Töne laden und an die Wiedergabe geben: erst die der ersten Takte, dann ist das Stück spielbereit; der Rest lädt weiter. */
+    suspend fun applySounds(perf: Performance, snd: com.nicedevelopments.vomblatt.model.Sounds) = withContext(Dispatchers.IO) {
+        val band = if (snd.band != null) com.nicedevelopments.vomblatt.model.Accompaniment.build(s, perf) else emptyList()
+        val voicing = snd.voicing(perf.notes)
+        val soon = perf.tickOfMeasure(minOf(4, s.measures.size - 1)) + 1
+        val tones = perf.notes.indices.filter { voicing[it] >= 0 }.map { perf.notes[it].tick to (snd.of(perf.notes[it].staff) to voicing[it]) } +
+            band.map { it.tick to (snd.of(it.staff) to it.midi) }
+        engine.bank.preload(tones.filter { it.first < soon }.map { it.second }.toSet())
+        // inzwischen schon ein anderer Klang gewählt: dieser gilt nicht mehr
+        kotlin.coroutines.coroutineContext.ensureActive()
+        engine.setSounds(snd, perf, band)
+        ready = true
+        engine.bank.preload(tones.map { it.second }.toSet())
+        kotlin.coroutines.coroutineContext.ensureActive()
+        engine.bank.keep(tones.map { it.second.first }.toSet())
+    }
     LaunchedEffect(perf) {
         // Nach einer Korrektur an derselben notierten Stelle bleiben (auch wenn sich davor Längen geändert haben)
         val old = shownPerf[0]
@@ -175,10 +194,7 @@ fun PieceScreen(
             if (at != null) pos = at.toDouble()
         }
         // Erst die Töne der ersten Takte, dann sofort spielbereit; der Rest lädt weiter.
-        val firstBars = perf.notes.takeWhile { it.tick < perf.tickOfMeasure(minOf(4, s.measures.size - 1)) + 1 }.map { it.midi }.toSet()
-        withContext(Dispatchers.IO) { engine.bank.preload(firstBars) }
-        ready = true
-        withContext(Dispatchers.IO) { engine.bank.preload(perf.notes.map { it.midi }.toSet()) }
+        applySounds(perf, sounds)
     }
     val playing by engine.playing.collectAsState()
     // Beim Mitlesen soll das Display nicht ausgehen
@@ -217,8 +233,10 @@ fun PieceScreen(
     var right by remember { mutableStateOf(play.right || !isPro) }
     var left by remember { mutableStateOf(play.left || !isPro) }
     var voice by remember { mutableStateOf(play.voice || !isPro) }
-    LaunchedEffect(tempo, right, left, voice) {
-        val st = com.nicedevelopments.vomblatt.data.PlayState(tempo.takeIf { it != s.tempo }, right, left, voice)
+    val firstSounds = remember { sounds }
+    LaunchedEffect(sounds) { if (sounds != firstSounds || ready) applySounds(perf, sounds) }
+    LaunchedEffect(tempo, right, left, voice, sounds) {
+        val st = com.nicedevelopments.vomblatt.data.PlayState(tempo.takeIf { it != s.tempo }, right, left, voice, if (isPro) sounds else play.sounds)
         if (st == play) return@LaunchedEffect
         kotlinx.coroutines.delay(400)
         play = st; library.savePlayState(info, st)
@@ -269,6 +287,7 @@ fun PieceScreen(
     var export by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var transposing by remember { mutableStateOf(false) }
+    var choosingSound by remember { mutableStateOf(false) }
     var explained by remember { mutableStateOf(false) }
     // Zurück schließt zuerst die Korrektur bzw. die Schleifenwahl
     androidx.activity.compose.BackHandler(selected != null || loopPick != null) { selected = null; loopPick = null }
@@ -307,7 +326,7 @@ fun PieceScreen(
         save(ns)
     }
     fun preview(chordId: Long, noteIndex: Int, sc: Score = s) {
-        sc.chordById(chordId)?.second?.notes?.getOrNull(noteIndex)?.let { engine.preview(it.pitch.midi) }
+        sc.chordById(chordId)?.second?.notes?.getOrNull(noteIndex)?.let { engine.preview(it.pitch.midi, sc.chordById(chordId)!!.second.staff) }
     }
     /** Änderung, nach der die Auswahl dem Ton folgen soll (Tonhöhe, Oktave, andere Hand …). */
     fun editFollow(f: (Score) -> Pair<Score, Pair<Long, Int>?>) {
@@ -434,6 +453,7 @@ fun PieceScreen(
                 IconAction(Icons.Outlined.MoreVert, stringResource(R.string.more_actions), { menu = true })
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.rename), style = Type.body) }, onClick = { menu = false; renaming = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.sound), style = Type.body) }, onClick = { menu = false; pro.require { choosingSound = true } })
                     DropdownMenuItem(text = { Text(stringResource(R.string.transpose), style = Type.body) }, onClick = { menu = false; pro.require { transposing = true } })
                     DropdownMenuItem(text = { Text(stringResource(R.string.export), style = Type.body) }, onClick = { menu = false; pro.require { export = true } })
                     if (info.clean.exists()) DropdownMenuItem(
@@ -616,6 +636,7 @@ fun PieceScreen(
         )
     }
     if (export) ExportDialog(s, perf, tempo) { export = false }
+    if (choosingSound) SoundDialog(s, sounds, { sounds = it }) { choosingSound = false }
     if (transposing) TransposeDialog(s, onClose = { transposing = false }) { n ->
         transposing = false
         if (n != 0) edit { com.nicedevelopments.vomblatt.model.Transpose.apply(it, n) }

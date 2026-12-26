@@ -222,4 +222,20 @@
     <string name="pro_f_transpose">In andere Tonarten transponieren</string>
     <string name="suspicious_hint">In diesem Takt gehen die Notenwerte nicht auf. Halte eine Note gedrückt, um sie zu korrigieren.</string>
     <string name="settings_lines_note">Gilt für fotografierte Blätter.</string>
+    <string name="chords">Akkorde</string>
+    <string name="export_chords_desc">Liedtext mit den Akkorden darüber, wie sie auf dem Blatt stehen. Stellen ohne Text erscheinen als Takte. Vom Foto gelesen – bitte vor dem Weitergeben prüfen.</string>
+    <string name="export_chords_none">In diesem Stück wurden keine Akkordsymbole und kein Liedtext gefunden.</string>
+    <string name="sound">Klang</string>
+    <string name="sound_piano">Klavier</string>
+    <string name="sound_steel">Westerngitarre</string>
+    <string name="sound_bass">E-Bass</string>
+    <string name="sound_bass_desc">Der Bass spielt eine einzelne Linie: immer nur den tiefsten Ton.</string>
+    <string name="accompaniment">Begleitung</string>
+    <string name="accompaniment_off">Aus</string>
+    <string name="accompaniment_desc">Gitarre und Bass spielen die Akkorde mit, die auf dem Blatt stehen.</string>
+    <string name="accompaniment_none">Auf diesem Blatt wurden keine Akkordsymbole gefunden.</string>
+    <string name="pro_f_sound">Gitarren- und Bassklang, Begleitung aus den Akkorden</string>
+    <string name="pro_f_chords">Liedtext mit Akkorden als Akkordblatt</string>
+    <string name="lic_guitar_title">Gitarren- und Bassklang</string>
+    <string name="lic_guitar">Meta-open-sound von Meta, CC0 1.0. Für die App ausgewählt, gekürzt und in der Lautstärke angeglichen.</string>
 </resources>

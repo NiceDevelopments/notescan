@@ -56,7 +56,10 @@ object PhotoMarks {
     fun printBoxes(texts: List<OcrText>, systems: List<SystemGeom>): List<FloatArray> {
         val out = mutableListOf<FloatArray>()
         // Liedtext: ganze Textzeilen sind Druck, auch Silben, die die Texterkennung ausgelassen hat
-        for ((g, rows) in lyricRows(texts, systems)) for ((y0, y1) in rows) {
+        val sung = lyricRows(texts, systems) + PhotoLyrics.lines(texts, systems).filter { (i, _) -> systems[i].let { it.top1 - it.bot0 > 0.5f * it.ls } }.map { (i, rows) ->
+            systems[i] to rows.map { r -> val h = r.words.maxOf { it.b - it.t } / 2; r.y - h to r.y + h }
+        }
+        for ((g, rows) in sung) for ((y0, y1) in rows) {
             var x = g.left - 3 * g.ls
             while (x < g.right + 3 * g.ls) {
                 val d = g.shiftAt(x + 2 * g.ls)
@@ -184,13 +187,20 @@ object PhotoMarks {
             words.add(WordMark(anchor.measure, anchor.tick, staff, t.text.trim(), kind))
         }
 
+        // Wörter des Liedtexts sind keine Akkorde („A“ am Zeilenanfang) und keine Anweisungen
+        val sung = PhotoLyrics.lines(texts, systems)
+        val sungWords = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<OcrText, Boolean>())
+        for ((_, rows) in sung) for (r in rows) sungWords.addAll(r.words)
+
         for (line in texts) {
+            if (line in sungWords || (line.words.isNotEmpty() && line.words.all { it in sungWords })) continue
             if ('=' in line.text) continue // Tempoangabe „♩ = 120“ liest der Kopf
             val (si, zone) = locate(line) ?: continue
             val s = systems[si]
             val whole = WordKind.of(line.text)
             if (whole != null && !(whole == WordKind.TEMPO && zone != 0)) { addWord(line, whole, si, zone); continue }
             for (w in line.words.ifEmpty { listOf(line) }) {
+                if (w in sungWords) continue
                 val txt = w.text.trim().trim('[', ']', '|', '(', ')')
                 if (txt.isEmpty() || txt.all { it.isDigit() || it in ".,()" }) continue // Fingersätze, Zahlen
                 val kind = WordKind.of(txt)
@@ -222,6 +232,9 @@ object PhotoMarks {
         val hairpins = pins.mapNotNull { p ->
             val si = p.system.takeIf { it in systems.indices } ?: return@mapNotNull null
             val list = bySystem[si] ?: return@mapNotNull null
+            // Trennstriche des Liedtexts sehen einer schmalen Gabel ähnlich
+            val mid = p.y - systems[si].shiftAt((p.x0 + p.x1) / 2)
+            if (sung.any { (i, rows) -> i == si && rows.any { abs(it.y - mid) < 1.2f * systems[si].ls } }) return@mapNotNull null
             val start = list.filter { it.x >= p.x0 - systems[si].ls * 1.5f }.minByOrNull { it.x } ?: return@mapNotNull null
             val endA = list.filter { it.x <= p.x1 + systems[si].ls * 0.5f }.maxByOrNull { it.x } ?: return@mapNotNull null
             // Ende: bis zur nächsten Note nach der letzten überspannten (bzw. Taktende)
@@ -240,6 +253,7 @@ object PhotoMarks {
             words = dedupWords.sortedWith(compareBy({ it.measure }, { it.tick })),
             chordSymbols = dedupChords.sortedWith(compareBy({ it.measure }, { it.tick })),
             hairpins = hairpins.distinct(),
+            lyrics = PhotoLyrics.place(score, texts, systems),
         ).let { sc -> if (tempoWord != null && !hasSheetTempo) WordKind.tempoOf(tempoWord.text)?.let { sc.copy(tempo = it) } ?: sc else sc }
     }
 
@@ -315,7 +329,10 @@ object PhotoMarks {
         fun sysOf(y: Float) = systems.minByOrNull { s -> if (y in s.top0 - 6 * s.ls..s.bot1 + 6 * s.ls) 0f else minOf(abs(y - s.top0), abs(y - s.bot1)) }
         // unter einem System mit Liedtext stehen keine Fingersätze („1“ war sonst ein i oder l im Text)
         val sung = lyricRows(texts, systems).map { it.first }
-        val usable = digits.indices.filter { k -> sysOf(digits[k].cy).let { g -> g == null || g !in sung || digits[k].cy - g.shiftAt(digits[k].cx) < g.bot1 } }.filter { k -> val g = sysOf(digits[k].cy); g != null && digits[k].b - digits[k].t <= 1.9f * g.ls } // große Ziffern sind Handschrift
+        // im Chorsatz (Text zwischen den Systemen) gilt das für die Textzeilen selbst
+        val sungRows = PhotoLyrics.lines(texts, systems).map { (i, rows) -> systems[i] to rows }
+        fun inLyrics(d: OcrText) = sungRows.any { (g, rows) -> rows.any { abs(it.y - (d.cy - g.shiftAt(d.cx))) < 0.9f * g.ls } }
+        val usable = digits.indices.filter { !inLyrics(digits[it]) }.filter { k -> sysOf(digits[k].cy).let { g -> g == null || g !in sung || digits[k].cy - g.shiftAt(digits[k].cx) < g.bot1 } }.filter { k -> val g = sysOf(digits[k].cy); g != null && digits[k].b - digits[k].t <= 1.9f * g.ls } // große Ziffern sind Handschrift
         val used = HashSet<Int>()
         val chordHeads = heads.groupBy { it.chordId }
         // 1. links neben einem Akkord (auf Höhe seiner Köpfe): zum Akkord gleich rechts daneben

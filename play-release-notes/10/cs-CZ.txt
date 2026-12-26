@@ -1,0 +1,5 @@
+Novinky v NoteScan Pro:
+• Export textu písně s akordy nad slovy: PDF, text nebo ChordPro.
+• Přehrávání skladeb zvukem westernové kytary nebo baskytary.
+• Doprovod: kytara a basa hrají akordy vytištěné na listu.
+Pro všechny: méně neoprávněných červených teček u taktů ve zpěvnících.

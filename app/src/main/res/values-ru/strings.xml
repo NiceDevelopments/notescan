@@ -229,4 +229,20 @@
     <string name="pro_f_transpose">Транспонирование в другие тональности</string>
     <string name="suspicious_hint">Длительности в этом такте не сходятся. Удерживай ноту, чтобы исправить её.</string>
     <string name="settings_lines_note">Действует для сфотографированных нот.</string>
+    <string name="chords">Аккорды</string>
+    <string name="export_chords_desc">Текст песни с аккордами над ним, как напечатано в нотах. Места без текста показаны тактами. Прочитано с фотографии – проверьте перед отправкой.</string>
+    <string name="export_chords_none">В этой пьесе не найдено ни обозначений аккордов, ни текста.</string>
+    <string name="sound">Звук</string>
+    <string name="sound_piano">Фортепиано</string>
+    <string name="sound_steel">Акустическая гитара</string>
+    <string name="sound_bass">Бас-гитара</string>
+    <string name="sound_bass_desc">Бас играет одну линию: только самый низкий звук.</string>
+    <string name="accompaniment">Аккомпанемент</string>
+    <string name="accompaniment_off">Выкл.</string>
+    <string name="accompaniment_desc">Гитара и бас играют аккорды, напечатанные на листе.</string>
+    <string name="accompaniment_none">На этом листе не найдено обозначений аккордов.</string>
+    <string name="pro_f_sound">Звуки гитары и баса, аккомпанемент по аккордам</string>
+    <string name="pro_f_chords">Текст песни с аккордами</string>
+    <string name="lic_guitar_title">Звук гитары и баса</string>
+    <string name="lic_guitar">Meta-open-sound от Meta, CC0 1.0. Отобрано, сокращено и выровнено по громкости для приложения.</string>
 </resources>

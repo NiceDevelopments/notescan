@@ -220,4 +220,20 @@
     <string name="pro_f_transpose">Transposer dans d’autres tonalités</string>
     <string name="suspicious_hint">Les valeurs de notes de cette mesure ne tombent pas juste. Maintiens une note pour la corriger.</string>
     <string name="settings_lines_note">Valable pour les partitions photographiées.</string>
+    <string name="chords">Accords</string>
+    <string name="export_chords_desc">Les paroles avec les accords au-dessus, tels qu’imprimés sur la partition. Les passages sans paroles apparaissent en mesures. Lu sur la photo : à vérifier avant de partager.</string>
+    <string name="export_chords_none">Aucun symbole d’accord ni parole n’a été trouvé dans ce morceau.</string>
+    <string name="sound">Son</string>
+    <string name="sound_piano">Piano</string>
+    <string name="sound_steel">Guitare folk</string>
+    <string name="sound_bass">Basse électrique</string>
+    <string name="sound_bass_desc">La basse joue une seule ligne : uniquement la note la plus grave.</string>
+    <string name="accompaniment">Accompagnement</string>
+    <string name="accompaniment_off">Désactivé</string>
+    <string name="accompaniment_desc">La guitare et la basse jouent les accords imprimés sur la page.</string>
+    <string name="accompaniment_none">Aucun symbole d’accord n’a été trouvé sur cette page.</string>
+    <string name="pro_f_sound">Sons de guitare et de basse, accompagnement à partir des accords</string>
+    <string name="pro_f_chords">Paroles avec accords sous forme de grille</string>
+    <string name="lic_guitar_title">Son de guitare et de basse</string>
+    <string name="lic_guitar">Meta-open-sound de Meta, CC0 1.0. Sélectionné, raccourci et égalisé en volume pour l’application.</string>
 </resources>

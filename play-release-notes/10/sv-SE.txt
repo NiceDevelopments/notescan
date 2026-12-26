@@ -1,0 +1,5 @@
+Nytt i NoteScan Pro:
+• Exportera sångtexten med ackorden ovanför, som PDF, text eller ChordPro.
+• Spela upp stycken med stålsträngad gitarr eller elbas.
+• Ackompanjemang: gitarr och bas spelar med i ackorden som står på bladet.
+För alla: färre felaktiga röda prickar vid takter i sångböcker.

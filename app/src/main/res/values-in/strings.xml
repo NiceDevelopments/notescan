@@ -208,4 +208,20 @@
     <string name="pro_f_transpose">Transposisi ke nada dasar lain</string>
     <string name="suspicious_hint">Nilai not di birama ini tidak pas. Tahan not untuk memperbaikinya.</string>
     <string name="settings_lines_note">Berlaku untuk partitur yang difoto.</string>
+    <string name="chords">Akor</string>
+    <string name="export_chords_desc">Lirik lagu dengan akor di atasnya, seperti yang tercetak pada partitur. Bagian tanpa lirik ditampilkan sebagai birama. Dibaca dari foto – periksa sebelum dibagikan.</string>
+    <string name="export_chords_none">Tidak ditemukan simbol akor maupun lirik dalam karya ini.</string>
+    <string name="sound">Suara</string>
+    <string name="sound_piano">Piano</string>
+    <string name="sound_steel">Gitar akustik</string>
+    <string name="sound_bass">Bas elektrik</string>
+    <string name="sound_bass_desc">Bas memainkan satu jalur: hanya nada terendah.</string>
+    <string name="accompaniment">Iringan</string>
+    <string name="accompaniment_off">Nonaktif</string>
+    <string name="accompaniment_desc">Gitar dan bas mengiringi akor yang tercetak di lembar.</string>
+    <string name="accompaniment_none">Tidak ditemukan simbol akor di lembar ini.</string>
+    <string name="pro_f_sound">Suara gitar dan bas, iringan dari akor</string>
+    <string name="pro_f_chords">Lirik dengan akor dalam satu lembar</string>
+    <string name="lic_guitar_title">Suara gitar dan bas</string>
+    <string name="lic_guitar">Meta-open-sound dari Meta, CC0 1.0. Dipilih, dipendekkan, dan disamakan volumenya untuk aplikasi.</string>
 </resources>

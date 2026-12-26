@@ -220,4 +220,20 @@
     <string name="pro_f_transpose">Transpor para outros tons</string>
     <string name="suspicious_hint">Os valores das notas deste compasso não fecham. Mantenha uma nota pressionada para corrigi-la.</string>
     <string name="settings_lines_note">Vale para partituras fotografadas.</string>
+    <string name="chords">Acordes</string>
+    <string name="export_chords_desc">A letra com os acordes por cima, como estão impressos na partitura. Trechos sem letra aparecem como compassos. Lido da foto – verifique antes de partilhar.</string>
+    <string name="export_chords_none">Não foram encontradas cifras nem letra nesta peça.</string>
+    <string name="sound">Som</string>
+    <string name="sound_piano">Piano</string>
+    <string name="sound_steel">Violão de aço</string>
+    <string name="sound_bass">Baixo elétrico</string>
+    <string name="sound_bass_desc">O baixo toca uma única linha: apenas a nota mais grave.</string>
+    <string name="accompaniment">Acompanhamento</string>
+    <string name="accompaniment_off">Não</string>
+    <string name="accompaniment_desc">O violão e o baixo tocam os acordes impressos na folha.</string>
+    <string name="accompaniment_none">Nenhum símbolo de acorde foi encontrado nesta folha.</string>
+    <string name="pro_f_sound">Sons de violão e baixo, acompanhamento a partir dos acordes</string>
+    <string name="pro_f_chords">Letra com acordes em uma folha</string>
+    <string name="lic_guitar_title">Som de violão e baixo</string>
+    <string name="lic_guitar">Meta-open-sound da Meta, CC0 1.0. Selecionado, encurtado e nivelado em volume para o app.</string>
 </resources>

@@ -149,11 +149,29 @@ data class Measure(
     fun clefAt(staff: Int, tick: Int): Clef =
         clefChanges.filter { it.staff == staff && it.tick <= tick }.maxByOrNull { it.tick }?.clef ?: clefs[staff]
 
-    /** Summe der Notenwerte je Stimme stimmt nicht mit der Taktart überein – Hinweis auf Erkennungsfehler. */
-    fun suspicious(): Boolean = chords.groupBy { it.staff to it.voice }.values.any { v ->
-        val end = v.maxOf { it.end }
-        end != length && !(v.size == 1 && v[0].wholeMeasureRest)
+    /**
+     * Was im System [staff] nicht aufgeht, in Ticks: positiv = fehlt, negativ = zu viel, 0 = geht auf. Alle Stimmen
+     * zählen gemeinsam: Eine zweite Stimme steht oft nur an einer Stelle im Takt (Liederbuch: Rhythmus der 2. Strophe),
+     * den Rest füllt die andere. Lücken zählen nur, wenn eine Stimme vor dem Taktende aufhört.
+     */
+    fun imbalance(staff: Int): Int {
+        val here = chords.filter { it.staff == staff && !it.wholeMeasureRest }
+        if (here.isEmpty()) return 0
+        val over = here.maxOf { it.end } - length
+        if (over > 0) return -over
+        if (chords.any { it.staff == staff && it.wholeMeasureRest }) return 0
+        if (here.groupBy { it.voice }.values.all { v -> v.maxOf { it.end } == length }) return 0
+        var at = 0
+        var gap = 0
+        for (c in here.sortedBy { it.start }) {
+            gap += (c.start - at).coerceAtLeast(0)
+            at = maxOf(at, c.end)
+        }
+        return gap + (length - at)
     }
+
+    /** Die Notenwerte eines Systems füllen den Takt nicht oder sind zu lang – Hinweis auf Erkennungsfehler. */
+    fun suspicious(): Boolean = chords.map { it.staff }.distinct().any { imbalance(it) != 0 }
 }
 
 enum class PedalType { DOWN, CHANGE, UP }
@@ -238,6 +256,9 @@ data class WordMark(val measure: Int, val tick: Int, val staff: Int, val text: S
 /** Akkordsymbol über dem System („C“, „Am“, „F/G“, „B♭“). */
 data class ChordSymbol(val measure: Int, val tick: Int, val text: String)
 
+/** Silbe oder Wort des Liedtexts unter der Note an dieser Stelle; [verse] ab 1, [hyphen]: das Wort geht in der nächsten Silbe weiter. */
+data class Lyric(val measure: Int, val tick: Int, val verse: Int, val text: String, val hyphen: Boolean = false)
+
 /** Gabel: lauter (cresc.) oder leiser werden, von einer Stelle bis zu einer anderen. */
 data class Hairpin(val measure: Int, val tick: Int, val endMeasure: Int, val endTick: Int, val cresc: Boolean)
 
@@ -251,6 +272,7 @@ data class Score(
     val words: List<WordMark> = emptyList(),
     val chordSymbols: List<ChordSymbol> = emptyList(),
     val hairpins: List<Hairpin> = emptyList(),
+    val lyrics: List<Lyric> = emptyList(),
 ) {
     /** Fortlaufende notierte Position (Ticks ab Stückbeginn, ohne Wiederholungen). */
     fun abs(measure: Int, tick: Int): Int = (measureStarts.getOrElse(measure.coerceIn(0, measures.size)) { 0 }) + tick

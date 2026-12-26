@@ -215,4 +215,20 @@
     <string name="pro_f_transpose">Transponeren naar andere toonsoorten</string>
     <string name="suspicious_hint">De nootwaarden in deze maat kloppen niet. Houd een noot ingedrukt om die te verbeteren.</string>
     <string name="settings_lines_note">Geldt voor gefotografeerde bladen.</string>
+    <string name="chords">Akkoorden</string>
+    <string name="export_chords_desc">De songtekst met de akkoorden erboven, zoals ze op het blad staan. Passages zonder tekst verschijnen als maten. Gelezen van de foto – controleer dit vóór het delen.</string>
+    <string name="export_chords_none">In dit stuk zijn geen akkoordsymbolen of songtekst gevonden.</string>
+    <string name="sound">Klank</string>
+    <string name="sound_piano">Piano</string>
+    <string name="sound_steel">Westerngitaar</string>
+    <string name="sound_bass">Basgitaar</string>
+    <string name="sound_bass_desc">De bas speelt één lijn: alleen de laagste noot.</string>
+    <string name="accompaniment">Begeleiding</string>
+    <string name="accompaniment_off">Uit</string>
+    <string name="accompaniment_desc">Gitaar en bas spelen mee met de akkoorden op het blad.</string>
+    <string name="accompaniment_none">Op dit blad zijn geen akkoordsymbolen gevonden.</string>
+    <string name="pro_f_sound">Gitaar- en basklank, begeleiding op basis van de akkoorden</string>
+    <string name="pro_f_chords">Songtekst met akkoorden als akkoordenblad</string>
+    <string name="lic_guitar_title">Gitaar- en basklank</string>
+    <string name="lic_guitar">Meta-open-sound van Meta, CC0 1.0. Voor de app geselecteerd, ingekort en in volume gelijkgemaakt.</string>
 </resources>

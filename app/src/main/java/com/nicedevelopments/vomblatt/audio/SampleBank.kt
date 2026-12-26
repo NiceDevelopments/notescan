@@ -4,42 +4,45 @@ import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import com.nicedevelopments.vomblatt.model.Instrument
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Salamander Grand Piano V3 (Alexander Holm, CC-BY 3.0): im Kleinterz-Abstand gesampelt,
- * drei Anschlagstufen. Dekodiert wird erst bei Bedarf und dann im Speicher gehalten.
+ * Klänge im Kleinterz-Abstand: Flügel (Salamander Grand Piano V3, Alexander Holm, CC-BY 3.0), Gitarren und E-Bass
+ * (Meta-open-sound, CC0). Drei Anschlagstufen, beim Bass nur eine. Dekodiert wird erst bei Bedarf und dann im Speicher gehalten.
  */
 class SampleBank(private val context: Context) {
 
-    class Sample(val data: ShortArray, val frames: Int, val rootMidi: Int)
+    /** [data]: [channels] = 1 (Gitarren, Bass) oder 2 Werte je Frame. */
+    class Sample(val data: ShortArray, val frames: Int, val rootMidi: Int, val channels: Int = 2)
 
     enum class Layer(val tag: String) { P("p"), M("m"), F("f") }
 
     private val cache = ConcurrentHashMap<String, Sample>()
 
-    /** Sample-Grundton, der einem MIDI-Ton am nächsten liegt (A0 = 21, dann alle 3 Halbtöne). */
-    fun rootFor(midi: Int): Int {
-        val m = midi.coerceIn(21, 108)
-        val k = Math.round((m - 21) / 3f)
-        return (21 + k * 3).coerceAtMost(108)
-    }
+    private fun key(inst: Instrument, root: Int, layer: Layer) = "${inst.folder}/${root}_${layer.tag}"
 
-    fun get(root: Int, layer: Layer): Sample? = cache["${root}_${layer.tag}"]
+    /** Anschlagstufen, die es für das Instrument gibt. */
+    fun layers(inst: Instrument): List<Layer> = if (inst == Instrument.BASS) listOf(Layer.M) else Layer.entries
+
+    fun get(inst: Instrument, root: Int, layer: Layer): Sample? = cache[key(inst, root, layer)]
+
+    /** Klänge, die gerade niemand spielt, aus dem Speicher nehmen (der Flügel bleibt). */
+    fun keep(used: Set<Instrument>) { cache.keys.removeAll { k -> used.none { k.startsWith(it.folder + "/") } && !k.startsWith(Instrument.PIANO.folder + "/") } }
 
     /** Lädt alle Samples, die für die gegebenen Töne gebraucht werden (blockierend, im Hintergrund aufrufen). */
-    fun preload(midis: Collection<Int>) {
-        val jobs = midis.map { rootFor(it) }.toSet().flatMap { r -> Layer.entries.map { l -> r to l } }
-            .filter { (r, l) -> cache["${r}_${l.tag}"] == null }
-            .map { (r, l) -> pool.submit<Sample?> { load(r, l) } }
+    fun preload(tones: Collection<Pair<Instrument, Int>>) {
+        val jobs = tones.map { (i, midi) -> i to i.rootFor(midi) }.toSet().flatMap { (i, r) -> layers(i).map { l -> Triple(i, r, l) } }
+            .filter { (i, r, l) -> get(i, r, l) == null }
+            .map { (i, r, l) -> pool.submit<Sample?> { load(i, r, l) } }
         jobs.forEach { runCatching { it.get() } }
     }
 
     /** Im Hintergrund nachladen, ohne zu warten (z. B. aus dem Audio-Thread). */
-    fun requestAsync(root: Int, layer: Layer) {
-        val key = "${root}_${layer.tag}"
-        if (cache[key] == null && pending.add(key)) pool.execute { load(root, layer); pending.remove(key) }
+    fun requestAsync(inst: Instrument, root: Int, layer: Layer) {
+        val key = key(inst, root, layer)
+        if (cache[key] == null && pending.add(key)) pool.execute { load(inst, root, layer); pending.remove(key) }
     }
 
     private val pending = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
@@ -47,11 +50,11 @@ class SampleBank(private val context: Context) {
         Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
     ) { r -> Thread(r, "sample-decode").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
 
-    fun load(root: Int, layer: Layer): Sample? {
-        val key = "${root}_${layer.tag}"
+    fun load(inst: Instrument, root: Int, layer: Layer): Sample? {
+        val key = key(inst, root, layer)
         cache[key]?.let { return it }
         val t0 = System.nanoTime()
-        val s = runCatching { decode("piano/$key.ogg", root) }
+        val s = runCatching { decode("$key.ogg", root) }
             .onFailure { android.util.Log.e("VomBlatt", "Sample $key", it) }.getOrNull() ?: return null
         android.util.Log.d("VomBlatt", "Sample $key ${s.frames} Frames in ${(System.nanoTime() - t0) / 1_000_000} ms")
         cache[key] = s
@@ -95,13 +98,8 @@ class SampleBank(private val context: Context) {
                 buf.position(info.offset); buf.limit(info.offset + info.size)
                 val sb = buf.order(ByteOrder.nativeOrder()).asShortBuffer()
                 val count = sb.remaining()
-                if (channels == 1) {
-                    while (n + count * 2 > out.size) out = out.copyOf(out.size * 2)
-                    for (i in 0 until count) { val v = sb.get(); out[n++] = v; out[n++] = v }
-                } else {
-                    while (n + count > out.size) out = out.copyOf(out.size * 2)
-                    sb.get(out, n, count); n += count
-                }
+                while (n + count > out.size) out = out.copyOf(out.size * 2)
+                sb.get(out, n, count); n += count
                 codec.releaseOutputBuffer(oi, false)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
             } else if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
@@ -109,6 +107,6 @@ class SampleBank(private val context: Context) {
             }
         }
         codec.stop(); codec.release(); ex.release()
-        return Sample(out.copyOf(n), n / 2, root)
+        return Sample(out.copyOf(n), n / channels, root, channels)
     }
 }

@@ -220,4 +220,20 @@
     <string name="pro_f_transpose">Transportar a otras tonalidades</string>
     <string name="suspicious_hint">Los valores de las notas de este compás no cuadran. Mantén pulsada una nota para corregirla.</string>
     <string name="settings_lines_note">Se aplica a las partituras fotografiadas.</string>
+    <string name="chords">Acordes</string>
+    <string name="export_chords_desc">La letra con los acordes encima, tal como están impresos en la partitura. Los pasajes sin letra aparecen como compases. Leído de la foto: revísalo antes de compartirlo.</string>
+    <string name="export_chords_none">No se encontraron cifrados de acordes ni letra en esta pieza.</string>
+    <string name="sound">Sonido</string>
+    <string name="sound_piano">Piano</string>
+    <string name="sound_steel">Guitarra acústica</string>
+    <string name="sound_bass">Bajo eléctrico</string>
+    <string name="sound_bass_desc">El bajo toca una sola línea: solo la nota más grave.</string>
+    <string name="accompaniment">Acompañamiento</string>
+    <string name="accompaniment_off">No</string>
+    <string name="accompaniment_desc">La guitarra y el bajo tocan los acordes impresos en la hoja.</string>
+    <string name="accompaniment_none">No se han encontrado símbolos de acordes en esta hoja.</string>
+    <string name="pro_f_sound">Sonidos de guitarra y bajo, acompañamiento a partir de los acordes</string>
+    <string name="pro_f_chords">Letra con acordes como hoja de acordes</string>
+    <string name="lic_guitar_title">Sonido de guitarra y bajo</string>
+    <string name="lic_guitar">Meta-open-sound de Meta, CC0 1.0. Seleccionado, acortado e igualado en volumen para la aplicación.</string>
 </resources>

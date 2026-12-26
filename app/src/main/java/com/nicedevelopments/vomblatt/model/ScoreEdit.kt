@@ -76,18 +76,8 @@ object ScoreEdit {
         }
     }
 
-    /**
-     * Was im Takt je System nicht aufgeht: (System, Ticks) – positiv = fehlt, negativ = zu viel. Maßgeblich ist die
-     * längste bzw. kürzeste Stimme des Systems; ganztaktige Pausen gehen immer auf.
-     */
-    fun balance(m: Measure): List<Pair<Int, Int>> = (0..1).mapNotNull { staff ->
-        val voices = m.chords.filter { it.staff == staff }.groupBy { it.voice }.values
-            .filterNot { v -> v.size == 1 && v[0].wholeMeasureRest }
-        if (voices.isEmpty()) return@mapNotNull null
-        val diffs = voices.map { v -> m.length - v.maxOf { it.end } }
-        val d = diffs.firstOrNull { it < 0 } ?: diffs.firstOrNull { it > 0 } ?: return@mapNotNull null
-        staff to d
-    }
+    /** Was im Takt je Hand nicht aufgeht: (System, Ticks) – siehe [Measure.imbalance]. */
+    fun balance(m: Measure): List<Pair<Int, Int>> = (0..1).map { it to m.imbalance(it) }.filter { it.second != 0 }
 
     /** Einzelnen Ton entfernen; war es der letzte, wird der Akkord zur Pause. */
     fun deleteNote(score: Score, chordId: Long, noteIndex: Int): Score {

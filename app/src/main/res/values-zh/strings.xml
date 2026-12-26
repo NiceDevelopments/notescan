@@ -208,4 +208,20 @@
     <string name="pro_f_transpose">移到其他调</string>
     <string name="suspicious_hint">这一小节的音符时值不吻合。按住音符即可修改。</string>
     <string name="settings_lines_note">适用于拍摄的乐谱。</string>
+    <string name="chords">和弦</string>
+    <string name="export_chords_desc">歌词及其上方的和弦，与乐谱上印刷的一致。没有歌词的部分以小节显示。内容由照片识别，分享前请先核对。</string>
+    <string name="export_chords_none">此乐曲中未找到和弦标记或歌词。</string>
+    <string name="sound">音色</string>
+    <string name="sound_piano">钢琴</string>
+    <string name="sound_steel">民谣吉他</string>
+    <string name="sound_bass">电贝斯</string>
+    <string name="sound_bass_desc">贝斯只演奏单一声部：每次只弹最低音。</string>
+    <string name="accompaniment">伴奏</string>
+    <string name="accompaniment_off">关</string>
+    <string name="accompaniment_desc">吉他和贝斯按谱面上印刷的和弦伴奏。</string>
+    <string name="accompaniment_none">在此谱面上未找到和弦标记。</string>
+    <string name="pro_f_sound">吉他和贝斯音色，根据和弦伴奏</string>
+    <string name="pro_f_chords">带和弦的歌词谱</string>
+    <string name="lic_guitar_title">吉他和贝斯音色</string>
+    <string name="lic_guitar">Meta-open-sound，Meta 出品，CC0 1.0。已为本应用挑选、裁剪并统一音量。</string>
 </resources>

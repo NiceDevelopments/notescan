@@ -54,6 +54,211 @@ object TitleReader {
         } finally { client.close() }
     }
 
+    /**
+     * Liedtext gründlich nachlesen: jede Textzeile einzeln, gerade gerückt und vergrößert – auf der ganzen Seite fehlen in eng
+     * gesetzten Strophen einzelne Silben. Trennstriche übergeht die Texterkennung fast immer, sie werden im Bild gesucht und
+     * als eigenes Stück „-“ geliefert. Ergebnis zusätzlich zu [lines], in denselben Koordinaten.
+     */
+    fun lyrics(bmp: android.graphics.Bitmap, scale: Float, systems: List<com.nicedevelopments.vomblatt.model.SystemGeom>, lines: List<com.nicedevelopments.vomblatt.model.OcrText>): List<com.nicedevelopments.vomblatt.model.OcrText> {
+        val found = com.nicedevelopments.vomblatt.model.PhotoLyrics.lines(lines, systems)
+        if (found.isEmpty()) return emptyList()
+        val out = ArrayList<com.nicedevelopments.vomblatt.model.OcrText>()
+        val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+            for ((si, rows) in found) rows.forEachIndexed { k, row ->
+                val g = systems[si]
+                val tall = row.words.map { it.b - it.t }.sorted().let { it[it.size / 2] }
+                val near = listOfNotNull(rows.getOrNull(k - 1), rows.getOrNull(k + 1)).minOfOrNull { kotlin.math.abs(it.y - row.y) } ?: Float.MAX_VALUE
+                val half = minOf(0.8f * tall, 0.62f * near)
+                val x0 = (g.left - 3 * g.ls).coerceAtLeast(0f); val x1 = minOf(g.right + 2 * g.ls, bmp.width * scale)
+                if (x1 - x0 < 4 * g.ls || half < 2) return@forEachIndexed
+                val zoom = minOf(44f / (2 * half / scale), 4000f / ((x1 - x0) / scale)).coerceAtLeast(1f) / scale
+                val pad = 24f
+                val strip = straight(bmp, scale, g, row.y, half, x0, x1, zoom, pad)
+                // Taktstriche laufen im Klaviersatz durch die Textzeile – sonst liest die Texterkennung „|Alles“ als „lalles“
+                if (g.top1 - g.bot0 > 0.5f * g.ls) for (x in wipeBars(strip, pad.toInt(), (pad + 2 * half * zoom).toInt(), (0.25f * tall * zoom).toInt())) {
+                    val at = x0 + x / zoom; val y = row.y + g.shiftAt(at)
+                    out.add(com.nicedevelopments.vomblatt.model.OcrText(com.nicedevelopments.vomblatt.model.PhotoLyrics.BAR, at - 1, y - half, at + 1, y + half))
+                }
+                val read = Tasks.await(client.process(InputImage.fromBitmap(strip, 0))).textBlocks.flatMap { it.lines }.flatMap { l -> l.elements }.mapNotNull { e ->
+                    val b = e.boundingBox ?: return@mapNotNull null
+                    val l = x0 + b.left / zoom; val r = x0 + b.right / zoom
+                    val y = row.y + g.shiftAt((l + r) / 2) - half
+                    com.nicedevelopments.vomblatt.model.OcrText(e.text, l, y + (b.top - pad) / zoom, r, y + (b.bottom - pad) / zoom)
+                }
+                out.addAll(read)
+                // Trennstriche in den Lücken zwischen den Wörtern beider Lesungen
+                val all = ArrayList<com.nicedevelopments.vomblatt.model.OcrText>()
+                for (w in (row.words + read).sortedByDescending { it.r - it.l }) if (all.none { minOf(it.r, w.r) - maxOf(it.l, w.l) > 0.3f * (w.r - w.l) }) all.add(w)
+                all.sortBy { it.l }
+                val h = tall * zoom
+                for ((a, b) in all.zipWithNext()) dash(strip, ((a.r - x0) * zoom).toInt(), ((b.l - x0) * zoom).toInt(), pad + half * zoom, h)?.let { (l, r) ->
+                    val y = row.y + g.shiftAt(x0 + l / zoom)
+                    out.add(com.nicedevelopments.vomblatt.model.OcrText("-", x0 + l / zoom, y - 1, x0 + r / zoom, y + 1))
+                }
+                strip.recycle()
+            }
+        } finally { client.close() }
+        android.util.Log.d("VomBlatt", "Liedtext: ${found.sumOf { it.second.size }} Zeilen, ${out.count { it.text != "-" && it.text != com.nicedevelopments.vomblatt.model.PhotoLyrics.BAR }} Wörter nachgelesen, ${out.count { it.text == "-" }} Trennstriche, ${out.count { it.text == com.nicedevelopments.vomblatt.model.PhotoLyrics.BAR }} Taktstriche im Text")
+        return out
+    }
+
+    /**
+     * Durchgehende dünne Senkrechte (Taktstriche) zwischen den Zeilen [top] und [bottom] aus dem Streifen nehmen, höchstens [wide]
+     * breit. Kein Buchstabe reicht über die ganze Höhe des Streifens. Die Lücke bekommt je Zeile den Grauwert der Nachbarn, damit
+     * Buchstaben, durch die der Strich läuft, ganz bleiben. Ergebnis: ihre Lage.
+     */
+    private fun wipeBars(strip: android.graphics.Bitmap, top: Int, bottom: Int, wide: Int): List<Float> {
+        val w = strip.width; val n = bottom - top
+        if (n < 8 || bottom > strip.height || w < 20) return emptyList()
+        val px = IntArray(w * n); strip.getPixels(px, 0, w, 0, top, w, n)
+        val grey = IntArray(px.size) { val p = px[it]; ((p shr 16 and 255) + (p shr 8 and 255) + (p and 255)) / 3 }
+        val sorted = grey.sortedArray()
+        val paper = sorted[sorted.size * 3 / 4]; val ink = sorted[sorted.size / 500]
+        if (paper - ink < 35) return emptyList()
+        val limit = paper - (paper - ink) * 0.3f
+        // leicht schräge Striche: je Zeile zählt auch der Nachbarpunkt
+        val solid = BooleanArray(w) { x ->
+            x in 2 until w - 2 && (0 until n).count { y -> grey[y * w + x] < limit || grey[y * w + x - 1] < limit || grey[y * w + x + 1] < limit } >= 0.96f * n
+        }
+        val found = ArrayList<Float>()
+        var x = 0
+        while (x < w) {
+            if (!solid[x]) { x++; continue }
+            val s = x
+            while (x < w && solid[x]) x++
+            if (x - s > wide.coerceAtLeast(5)) continue
+            val l = (s - 2).coerceAtLeast(0); val r = (x + 1).coerceAtMost(w - 1)
+            for (y in 0 until n) {
+                val a = px[y * w + l]; val b = px[y * w + r]
+                for (k in l + 1 until r) {
+                    val f = (k - l).toFloat() / (r - l)
+                    fun mix(sh: Int) = ((a shr sh and 255) * (1 - f) + (b shr sh and 255) * f).toInt() shl sh
+                    px[y * w + k] = (255 shl 24) or mix(16) or mix(8) or mix(0)
+                }
+            }
+            found.add((s + x) / 2f)
+        }
+        if (found.isNotEmpty()) strip.setPixels(px, 0, w, 0, top, w, n)
+        return found
+    }
+
+    /** Eine Zeile der Seite waagrecht ausgerichtet (die Seite ist schräg oder gewölbt) und vergrößert, mit weißem Rand [pad]. */
+    private fun straight(bmp: android.graphics.Bitmap, scale: Float, g: com.nicedevelopments.vomblatt.model.SystemGeom, mid: Float, half: Float, x0: Float, x1: Float, zoom: Float, pad: Float): android.graphics.Bitmap {
+        val strip = android.graphics.Bitmap.createBitmap(((x1 - x0) * zoom).toInt() + 1, (2 * half * zoom + 2 * pad).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(strip)
+        c.drawColor(android.graphics.Color.WHITE)
+        val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        var x = x0
+        while (x < x1) {
+            val e = minOf(x + 2 * g.ls, x1)
+            val y = mid + g.shiftAt((x + e) / 2)
+            c.save()
+            c.clipRect((x - x0) * zoom, pad, (e - x0) * zoom, pad + 2 * half * zoom)
+            c.translate(-x0 * zoom, pad - (y - half) * zoom); c.scale(zoom * scale, zoom * scale)
+            c.drawBitmap(bmp, 0f, 0f, paint)
+            c.restore()
+            x = e
+        }
+        return strip
+    }
+
+    /**
+     * Akkordzeilen nachlesen: Einzelne Buchstaben mit viel Platz ringsum übersieht die Texterkennung gern. Hat die Seite
+     * Akkordsymbole, werden die Zeichen auf ihrer Höhe ausgeschnitten, eng nebeneinander gesetzt und noch einmal gelesen.
+     * Ergebnis: nur Akkorde an Stellen, an denen in [lines] noch keiner steht.
+     */
+    fun chords(bmp: android.graphics.Bitmap, scale: Float, systems: List<com.nicedevelopments.vomblatt.model.SystemGeom>, lines: List<com.nicedevelopments.vomblatt.model.OcrText>): List<com.nicedevelopments.vomblatt.model.OcrText> {
+        val words = lines.filter { !it.checked }.flatMap { it.words.ifEmpty { listOf(it) } }
+        fun chord(t: String) = com.nicedevelopments.vomblatt.model.PhotoMarks.chordOf(t)
+        val sung = com.nicedevelopments.vomblatt.model.PhotoLyrics.lines(lines, systems).flatMap { (_, rows) -> rows.flatMap { it.words } }
+        // Höhe der Akkordzeile über dem System in Linienabständen; ohne eigenen Akkord gilt die der übrigen Systeme
+        val own = systems.map { g ->
+            words.filter { w -> chord(w.text) != null && sung.none { it === w } && w.cx in g.left - 2 * g.ls..g.right + 2 * g.ls }
+                .map { w -> (g.top0 + g.shiftAt(w.cx) - w.cy) / g.ls to (w.b - w.t) }.filter { it.first in 1f..6.5f }
+        }
+        val every = own.flatten()
+        if (every.size < 2) return emptyList()
+        fun middle(l: List<Float>) = l.sorted()[l.size / 2]
+        val usual = middle(every.map { it.first }); val tall = middle(every.map { it.second })
+        val out = ArrayList<com.nicedevelopments.vomblatt.model.OcrText>()
+        val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+            systems.forEachIndexed { i, g ->
+                val mid = g.top0 - (if (own[i].isEmpty()) usual else middle(own[i].map { it.first })) * g.ls
+                val x0 = (g.left - g.ls).coerceAtLeast(0f); val x1 = minOf(g.right + g.ls, bmp.width * scale)
+                val half = 0.95f * tall
+                if (x1 - x0 < 4 * g.ls || half < 2) return@forEachIndexed
+                val zoom = minOf(40f / (tall / scale), 4000f / ((x1 - x0) / scale)).coerceAtLeast(1f) / scale
+                val strip = straight(bmp, scale, g, mid, half, x0, x1, zoom, 0f)
+                val w = strip.width; val n = strip.height; val h = tall * zoom
+                val px = IntArray(w * n); strip.getPixels(px, 0, w, 0, 0, w, n)
+                val grey = IntArray(px.size) { val p = px[it]; ((p shr 16 and 255) + (p shr 8 and 255) + (p and 255)) / 3 }
+                val sorted = grey.sortedArray()
+                val paper = sorted[sorted.size * 3 / 4]; val limit = paper - (paper - sorted[sorted.size / 500]) * 0.45f
+                // zusammenhängende Zeichen: Spalten mit Tinte, Lücken bis zur halben Schrifthöhe gehören dazu
+                val ink = BooleanArray(w) { x -> (0 until n).any { grey[it * w + x] < limit } }
+                val spans = ArrayList<IntArray>()
+                for (x in 0 until w) if (ink[x]) { if (spans.isNotEmpty() && x - spans.last()[1] <= 0.5f * h) spans.last()[1] = x else spans.add(intArrayOf(x, x)) }
+                val fresh = spans.filter { (a, b) ->
+                    val high = (0 until n).count { y -> (a..b).any { grey[y * w + it] < limit } }
+                    val l = x0 + a / zoom; val r = x0 + b / zoom
+                    high in (0.5f * h).toInt()..(1.5f * h).toInt() && b - a in (0.25f * h).toInt()..(6 * h).toInt() &&
+                        words.none { t -> chord(t.text) != null && t.l < r && t.r > l && kotlin.math.abs(t.cy - g.shiftAt(t.cx) - mid) < g.ls }
+                }
+                if (paper - limit > 15 && fresh.isNotEmpty()) {
+                    // einzelne Zeichen auswerten: „C F C“ liest die Texterkennung gern als ein Wort;
+                    // schon gelesene Akkorde kommen als Nachbarn mit in die Reihe – dann erkennt die Texterkennung Schrift
+                    val gap = (0.9f * h).toInt(); val rim = 20
+                    val row = android.graphics.Bitmap.createBitmap(spans.sumOf { it[1] - it[0] + 1 + gap } + 2 * rim, n + 2 * rim, android.graphics.Bitmap.Config.ARGB_8888)
+                    val c = android.graphics.Canvas(row); c.drawColor(android.graphics.Color.rgb(paper, paper, paper))
+                    var at = rim
+                    val place = spans.map { (a, b) -> c.drawBitmap(strip, android.graphics.Rect(a, 0, b + 1, n), android.graphics.Rect(at, rim, at + b - a + 1, rim + n), null); at.also { at += b - a + 1 + gap } }
+                    val read = Tasks.await(client.process(InputImage.fromBitmap(row, 0))).textBlocks.flatMap { it.lines }.flatMap { it.elements }.flatMap { it.symbols }
+                    for (s in fresh) {
+                        val p = place[spans.indexOf(s)]
+                        val text = read.filter { e -> e.boundingBox?.exactCenterX()?.let { it >= p && it <= p + s[1] - s[0] } == true }.sortedBy { it.boundingBox!!.left }.joinToString("") { it.text }
+                        val name = chord(text) ?: continue
+                        val l = x0 + s[0] / zoom; val r = x0 + s[1] / zoom; val y = mid + g.shiftAt((l + r) / 2)
+                        out.add(com.nicedevelopments.vomblatt.model.OcrText(name, l, y - tall / 2, r, y + tall / 2))
+                    }
+                    row.recycle()
+                }
+                strip.recycle()
+            }
+        } finally { client.close() }
+        android.util.Log.d("VomBlatt", "Akkorde: ${every.size} gelesen, nachgelesen ${out.map { "${it.text}@${it.cx.toInt()},${it.cy.toInt()}" }}")
+        return out
+    }
+
+    /** Trennstrich zwischen zwei Wörtern: kurzer, flacher, frei stehender Strich auf halber Schrifthöhe ([mid] ± , [h] = Zeilenhöhe). */
+    private fun dash(bmp: android.graphics.Bitmap, from: Int, to: Int, mid: Float, h: Float): Pair<Int, Int>? {
+        val l = from.coerceIn(0, bmp.width - 1); val r = to.coerceIn(0, bmp.width)
+        val t = (mid - 0.6f * h).toInt().coerceIn(0, bmp.height - 1); val b = (mid + 0.6f * h).toInt().coerceIn(t + 1, bmp.height)
+        val w = r - l; val n = b - t
+        if (w < 0.25f * h) return null
+        val px = IntArray(w * n); bmp.getPixels(px, 0, w, l, t, w, n)
+        val grey = IntArray(px.size) { val p = px[it]; ((p shr 16 and 255) + (p shr 8 and 255) + (p and 255)) / 3 }
+        val sorted = grey.sortedArray()
+        val paper = sorted[sorted.size * 3 / 4]
+        val ink = sorted[0]
+        if (paper - ink < 35) return null
+        val limit = paper - (paper - ink) * 0.45f
+        var x = 0
+        while (x < w) {
+            fun rows(cx: Int) = (0 until n).filter { grey[it * w + cx] < limit }
+            if (rows(x).isEmpty()) { x++; continue }
+            val s = x
+            var top = n; var bottom = 0
+            while (x < w) { val q = rows(x); if (q.isEmpty()) break; top = minOf(top, q.first()); bottom = maxOf(bottom, q.last()); x++ }
+            val wide = x - s; val high = bottom - top + 1
+            val at = t + (top + bottom) / 2f - mid
+            // Rand des Ausschnitts berührt: Teil eines Buchstabens
+            if (wide in (0.16f * h).toInt()..(1.1f * h).toInt() && high <= 0.3f * h && wide >= 1.3f * high && at in -0.25f * h..0.35f * h && s > 0 && x < w) return l + s to l + x
+        }
+        return null
+    }
+
     /** Nur zur Fehlersuche: hier wird die zusammengesetzte Ziffernreihe abgelegt. */
     var debugDir: java.io.File? = null
 

@@ -243,4 +243,20 @@
     <string name="pro_f_transpose">نقل المقطوعة إلى طبقات أخرى</string>
     <string name="suspicious_hint">قيم النوتات في هذه المازورة غير متوافقة. اضغط مطولًا على نوتة لتصحيحها.</string>
     <string name="settings_lines_note">ينطبق على النوتات المصوّرة.</string>
+    <string name="chords">التآلفات</string>
+    <string name="export_chords_desc">كلمات الأغنية وفوقها رموز التآلفات كما هي مطبوعة على الورقة. المقاطع التي بلا كلمات تظهر كموازير. قُرئت من الصورة، فيُرجى مراجعتها قبل المشاركة.</string>
+    <string name="export_chords_none">لم يُعثر في هذه المقطوعة على رموز تآلفات ولا على كلمات.</string>
+    <string name="sound">الصوت</string>
+    <string name="sound_piano">بيانو</string>
+    <string name="sound_steel">غيتار بأوتار معدنية</string>
+    <string name="sound_bass">باص كهربائي</string>
+    <string name="sound_bass_desc">يعزف الباص خطًا واحدًا: أخفض نغمة فقط.</string>
+    <string name="accompaniment">المصاحبة</string>
+    <string name="accompaniment_off">إيقاف</string>
+    <string name="accompaniment_desc">يعزف الغيتار والباص التآلفات المطبوعة على الصفحة.</string>
+    <string name="accompaniment_none">لم يُعثر على رموز تآلفات في هذه الصفحة.</string>
+    <string name="pro_f_sound">أصوات الغيتار والباص ومصاحبة من التآلفات</string>
+    <string name="pro_f_chords">كلمات الأغنية مع التآلفات في ورقة واحدة</string>
+    <string name="lic_guitar_title">صوت الغيتار والباص</string>
+    <string name="lic_guitar">Meta-open-sound من Meta، رخصة CC0 1.0. تم اختيارها وتقصيرها وموازنة مستواها للتطبيق.</string>
 </resources>

@@ -1,0 +1,5 @@
+Novedades de NoteScan Pro:
+• Exporta la letra con los acordes encima: en PDF, texto o ChordPro.
+• Reproduce las piezas con guitarra acústica o bajo eléctrico.
+• Acompañamiento: la guitarra y el bajo tocan los acordes impresos en la hoja.
+Para todos: menos puntos rojos injustificados en los compases de los cancioneros.

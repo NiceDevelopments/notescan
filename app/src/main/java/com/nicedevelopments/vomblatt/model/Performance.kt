@@ -10,6 +10,8 @@ data class PlayNote(
     val velocity: Int,
     val staff: Int,
     val chordId: Long,
+    /** Etwas später anschlagen (Millisekunden) – die Saiten eines Gitarrenschlags. */
+    val delayMs: Int = 0,
 )
 
 /**

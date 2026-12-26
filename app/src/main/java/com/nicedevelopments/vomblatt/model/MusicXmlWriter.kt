@@ -41,6 +41,13 @@ object MusicXmlWriter {
         val slurTo = score.slurs.withIndex().groupBy { it.value.to }
         val pins = score.hairpins.withIndex().toList()
         val ott = HashMap<Int, Int>()
+        // Liedtext gehört zur obersten Stimme; je Taktstelle nur einmal schreiben
+        val sungStaff = if (first) staves.first() else -1
+        val lyrics = score.lyrics.groupBy { it.measure to it.tick }.toMutableMap()
+        val joined = score.lyrics.groupBy { it.verse }.values.flatMap { v ->
+            v.sortedWith(compareBy({ it.measure }, { it.tick })).zipWithNext().filter { it.first.hyphen }.map { it.second }
+        }.toSet()
+        val syllabic = { l: Lyric -> if (l in joined) (if (l.hyphen) "middle" else "end") else if (l.hyphen) "begin" else "single" }
         score.measures.forEachIndexed { mi, m ->
             val prev = score.measures.getOrNull(mi - 1)
             val number = score.numbers[mi]
@@ -109,7 +116,8 @@ object MusicXmlWriter {
                             if (c.ottava != 0) o.line("""<direction><direction-type><octave-shift type="${if (c.ottava > 0) "down" else "up"}" size="${kotlin.math.abs(c.ottava) * 7 + 1}" number="$num"/></direction-type>${staffTag(staff)}</direction>""")
                             ott[staff] = c.ottava
                         }
-                        chord(o, c, m, v, staffTag(staff), slurFrom[c.id]?.map { it.index } ?: emptyList(), slurTo[c.id]?.map { it.index } ?: emptyList())
+                        chord(o, c, m, v, staffTag(staff), slurFrom[c.id]?.map { it.index } ?: emptyList(), slurTo[c.id]?.map { it.index } ?: emptyList(),
+                            if (staff == sungStaff && !c.isRest) lyrics.remove(mi to c.start) ?: emptyList() else emptyList(), syllabic)
                         cursor = c.start + c.duration
                     }
                 }
@@ -142,7 +150,11 @@ object MusicXmlWriter {
 
     private fun pitch(p: Pitch) = "<pitch><step>${"CDEFGAB"[p.step]}</step>${if (p.alter != 0) "<alter>${p.alter}</alter>" else ""}<octave>${p.octave}</octave></pitch>"
 
-    private fun chord(o: Out, c: Chord, m: Measure, voice: Int, staff: String, starts: List<Int>, stops: List<Int>) {
+    private fun chord(o: Out, c: Chord, m: Measure, voice: Int, staff: String, starts: List<Int>, stops: List<Int>, lyrics: List<Lyric>, syllabic: (Lyric) -> String) {
+        // Liedtext an der ersten Note des Akkords
+        val sung = lyrics.sortedBy { it.verse }.joinToString("") { l ->
+            """<lyric number="${l.verse}"><syllabic>${syllabic(l)}</syllabic><text>${esc(l.text)}</text></lyric>"""
+        }
         for (g in c.graces) o.line("""<note><grace slash="yes"/>${pitch(g)}<voice>$voice</voice><type>eighth</type>$staff</note>""")
         val mod = if (c.tuplet == 0) "" else {
             // Verhältnis aus notiertem und wirklichem Wert: Triole 3:2, Quintole 5:4 …
@@ -184,7 +196,7 @@ object MusicXmlWriter {
             o.line("<note>" + (if (i > 0) "<chord/>" else "") + pitch(n.pitch) + "<duration>${c.duration}</duration>" +
                 (if (n.tieStop) """<tie type="stop"/>""" else "") + (if (n.tieStart) """<tie type="start"/>""" else "") +
                 "<voice>$voice</voice><type>${typeName(c.type)}</type>$dots$mod$staff" + (if (i == 0) beam else "") +
-                (if (not.isNotEmpty()) "<notations>$not</notations>" else "") + "</note>")
+                (if (not.isNotEmpty()) "<notations>$not</notations>" else "") + (if (i == 0) sung else "") + "</note>")
         }
     }
 

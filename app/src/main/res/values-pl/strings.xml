@@ -229,4 +229,20 @@
     <string name="pro_f_transpose">Transpozycja do innych tonacji</string>
     <string name="suspicious_hint">Wartości nut w tym takcie się nie zgadzają. Przytrzymaj nutę, aby ją poprawić.</string>
     <string name="settings_lines_note">Dotyczy sfotografowanych nut.</string>
+    <string name="chords">Akordy</string>
+    <string name="export_chords_desc">Tekst piosenki z akordami nad nim, tak jak wydrukowano w nutach. Fragmenty bez tekstu są pokazane jako takty. Odczytano ze zdjęcia – sprawdź przed udostępnieniem.</string>
+    <string name="export_chords_none">W tym utworze nie znaleziono symboli akordów ani tekstu.</string>
+    <string name="sound">Brzmienie</string>
+    <string name="sound_piano">Fortepian</string>
+    <string name="sound_steel">Gitara akustyczna</string>
+    <string name="sound_bass">Gitara basowa</string>
+    <string name="sound_bass_desc">Bas gra jedną linię: zawsze tylko najniższy dźwięk.</string>
+    <string name="accompaniment">Akompaniament</string>
+    <string name="accompaniment_off">Wył.</string>
+    <string name="accompaniment_desc">Gitara i bas grają akordy wydrukowane na kartce.</string>
+    <string name="accompaniment_none">Na tej kartce nie znaleziono symboli akordów.</string>
+    <string name="pro_f_sound">Brzmienia gitary i basu, akompaniament z akordów</string>
+    <string name="pro_f_chords">Tekst piosenki z akordami</string>
+    <string name="lic_guitar_title">Brzmienie gitary i basu</string>
+    <string name="lic_guitar">Meta-open-sound firmy Meta, CC0 1.0. Wybrane, skrócone i wyrównane głośnością na potrzeby aplikacji.</string>
 </resources>

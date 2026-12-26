@@ -121,6 +121,8 @@ object MusicXml {
             dynamics = order.firstOrNull { it.dynamics.isNotEmpty() }?.dynamics ?: emptyList(),
             hairpins = order.firstOrNull { it.hairpins.isNotEmpty() }?.hairpins ?: emptyList(),
             slurs = all.flatMap { it.slurs },
+            // der Text steht bei der Gesangsstimme, nicht beim Klavier; im Chorsatz oft bei jeder Stimme
+            lyrics = order.maxBy { it.lyrics.size }.lyrics,
             words = order.flatMap { it.words }.distinctBy { Triple(it.measure, it.tick, it.kind) }.map { if (it.staff > 1) it.copy(staff = 0) else it },
             chordSymbols = order.flatMap { it.chordSymbols }.distinctBy { it.measure to it.tick },
         )
@@ -147,6 +149,7 @@ object MusicXml {
         val words = mutableListOf<WordMark>()
         val chordSymbols = mutableListOf<ChordSymbol>()
         val hairpins = mutableListOf<Hairpin>()
+        val lyrics = mutableListOf<Lyric>()
         val openWedges = HashMap<String, Triple<Int, Int, Boolean>>()
         for (mEl in part.children("measure")) {
             val page = mEl.getAttribute(PAGE)
@@ -294,6 +297,13 @@ object MusicXml {
                         if (!isChord) { lastStart = cursor; cursor += dur }
                         val staff = staffAt(n.child("staff")?.text()) ?: continue
 
+                        for (ly in n.children("lyric")) {
+                            // mehrere <text> (Elision „la‿alma“) gehören zu einer Silbe
+                            val text = ly.children("text").joinToString(" ") { it.text().trim() }.trim()
+                            val verse = Regex("\\d+").find(ly.getAttribute("number"))?.value?.toIntOrNull() ?: 1
+                            if (text.isNotEmpty()) lyrics.add(Lyric(measures.size, start.coerceAtLeast(0), verse, text, ly.children("syllabic").lastOrNull()?.text()?.trim() in setOf("begin", "middle")))
+                        }
+
                         val restEl = n.child("rest")
                         val dots = n.children("dot").size
                         val timeMod = n.child("time-modification")
@@ -401,7 +411,7 @@ object MusicXml {
         if (tempo !in 20..300) words.firstOrNull { it.kind == WordKind.TEMPO }?.let { w -> WordKind.tempoOf(w.text)?.let { tempo = it } }
         return Score(
             title.trim(), if (tempo in 20..300) tempo else 100, measures, pedals, dynamics, slurs,
-            words = words, chordSymbols = chordSymbols, hairpins = hairpins,
+            words = words, chordSymbols = chordSymbols, hairpins = hairpins, lyrics = lyrics.distinctBy { Triple(it.measure, it.tick, it.verse) },
         )
     }
 

@@ -215,4 +215,20 @@
     <string name="pro_f_transpose">Transponer til andre tonearter</string>
     <string name="suspicious_hint">Noteverdiene i denne takten går ikke opp. Hold på en note for å rette den.</string>
     <string name="settings_lines_note">Gjelder fotograferte noter.</string>
+    <string name="chords">Akkorder</string>
+    <string name="export_chords_desc">Sangteksten med akkordene over, slik de står på notearket. Partier uten tekst vises som takter. Lest fra bildet – kontroller før du deler.</string>
+    <string name="export_chords_none">Det ble ikke funnet akkordsymboler eller sangtekst i dette stykket.</string>
+    <string name="sound">Klang</string>
+    <string name="sound_piano">Piano</string>
+    <string name="sound_steel">Stålstrenggitar</string>
+    <string name="sound_bass">Elbass</string>
+    <string name="sound_bass_desc">Bassen spiller én enkelt linje: bare den dypeste tonen.</string>
+    <string name="accompaniment">Akkompagnement</string>
+    <string name="accompaniment_off">Av</string>
+    <string name="accompaniment_desc">Gitar og bass spiller med på akkordene som står på arket.</string>
+    <string name="accompaniment_none">Fant ingen akkordsymboler på dette arket.</string>
+    <string name="pro_f_sound">Gitar- og basslyd, akkompagnement fra akkordene</string>
+    <string name="pro_f_chords">Sangtekst med akkorder som akkordark</string>
+    <string name="lic_guitar_title">Gitar- og basslyd</string>
+    <string name="lic_guitar">Meta-open-sound fra Meta, CC0 1.0. Utvalgt, forkortet og justert i volum for appen.</string>
 </resources>
