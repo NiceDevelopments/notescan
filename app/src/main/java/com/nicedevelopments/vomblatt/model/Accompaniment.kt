@@ -1,9 +1,8 @@
 package com.nicedevelopments.vomblatt.model
 
 /**
- * Begleitung aus den gedruckten Akkordsymbolen: Die Gitarre schlägt die Akkorde auf den Zählzeiten, der Bass spielt den Grundton
- * (bzw. den Basston hinter dem Schrägstrich) und auf der zweiten Takthälfte die Quinte. Vor dem ersten Akkordsymbol schweigt sie;
- * ein Akkord gilt bis zum nächsten.
+ * Begleitung aus den gedruckten Akkordsymbolen – ohne solche aus den Akkorden, die [ChordFinder] in den Noten findet: ein
+ * Akkordinstrument mit einem Muster passend zur Taktart, dazu ein ruhiger Bass. Vor dem ersten Akkordsymbol schweigt sie; ein Akkord gilt bis zum nächsten.
  */
 object Accompaniment {
     /** Akkord als Tonklassen: Grundton, Basston, Töne über dem Grundton (Halbtöne) – [must] davon dürfen nicht fehlen. */
@@ -87,17 +86,76 @@ object Accompaniment {
 
     private val grips = java.util.concurrent.ConcurrentHashMap<Any, IntArray>()
 
-    fun possible(score: Score): Boolean = score.chordSymbols.any { parse(it.text) != null }
+    fun printed(score: Score): Boolean = score.chordSymbols.any { parse(it.text) != null }
 
-    fun build(score: Score, perf: Performance): List<PlayNote> {
+    /** Zerlegte Akkorde, Gitarrenschlag, Akkorde auf den Zählzeiten (Tasten) oder liegende Akkorde (Orgel, Streicher …). */
+    private enum class Style { BROKEN, STRUM, BEATS, PAD }
+
+    /** Was auf einem Achtel geschieht: Bass- und Melodietöne einzeln oder der ganze Akkord. */
+    private enum class Hit { BASS, ALT, LOW, MID, TOP, PINCH, BRUSH, DOWN, UP }
+
+    /**
+     * Muster eines Takts: Achtel (notierte Ticks) → was gespielt wird, [quick]: bei schnellem Tempo in Vierteln statt Achteln.
+     * [beats] Zählzeiten; bei zusammengesetzten Takten (6/8 …) hat jede drei Achtel.
+     */
+    private fun pattern(beats: Int, compound: Boolean, style: Style, quick: Boolean): Map<Int, Hit> {
+        val out = sortedMapOf<Int, Hit>()
+        val e = TPQ / 2
+        val strum = style == Style.STRUM
+        when (style) {
+            Style.PAD -> return mapOf(0 to Hit.DOWN)
+            Style.BEATS -> { for (b in 0 until beats) if (!quick || b % 2 == 0 || beats == 3) out[b * (if (compound) 3 * e else TPQ)] = Hit.DOWN; return out }
+            else -> {}
+        }
+        if (compound) for (b in 0 until beats) {
+            val t = b * 3 * e
+            if (strum) { out[t] = Hit.DOWN; out[t + 2 * e] = Hit.UP }
+            // p i m | a m i, bei vier Zählzeiten zweimal
+            else if (b % 2 == 0 && (b == 0 || beats % 2 == 0)) { out[t] = if (b == 0) Hit.BASS else Hit.ALT; out[t + e] = Hit.LOW; out[t + 2 * e] = Hit.MID }
+            else { out[t] = Hit.TOP; out[t + e] = Hit.MID; out[t + 2 * e] = Hit.LOW }
+        } else if (beats == 3) when {
+            strum -> { for (b in 0..2) out[b * TPQ] = Hit.DOWN; if (!quick) { out[TPQ + e] = Hit.UP; out[2 * TPQ + e] = Hit.UP } }
+            quick -> { out[0] = Hit.BASS; out[TPQ] = Hit.BRUSH; out[2 * TPQ] = Hit.BRUSH }
+            else -> listOf(Hit.BASS, Hit.LOW, Hit.MID, Hit.TOP, Hit.MID, Hit.LOW).forEachIndexed { i, h -> out[i * e] = h }
+        } else for (b in 0 until beats) {
+            val t = b * TPQ
+            if (strum) {
+                // ab · ab-auf · (–)auf · ab-auf: der dritte Schlag bleibt aus, der Aufschlag danach trägt weiter
+                if (quick) out[t] = Hit.DOWN
+                else when {
+                    b % 4 == 0 -> out[t] = Hit.DOWN
+                    b % 4 == 2 && b + 1 < beats -> out[t + e] = Hit.UP
+                    else -> { out[t] = Hit.DOWN; out[t + e] = Hit.UP }
+                }
+            } else when {
+                quick -> out[t] = if (b % 4 == 0) Hit.BASS else if (b % 4 == 2) Hit.ALT else Hit.BRUSH
+                b % 4 == 0 -> { out[t] = Hit.PINCH; out[t + e] = Hit.LOW }
+                b % 4 == 1 -> { out[t] = Hit.MID; out[t + e] = Hit.LOW }
+                b % 4 == 2 -> { out[t] = Hit.ALT; out[t + e] = Hit.TOP }
+                else -> { out[t] = Hit.MID; out[t + e] = Hit.LOW }
+            }
+        }
+        return out
+    }
+
+    /**
+     * Begleitung zum Stück mit [inst] und einem Bass. Zerlegt ([full] = false): Achtel, Bassnote, dann die hohen Töne einzeln, alles klingt
+     * ineinander. Ganze Akkorde: die Gitarre schlägt ab und auf, Tasten schlagen auf den Zählzeiten an, Orgel und Streicher halten aus.
+     * Der Bass legt ruhige Grundtöne und Quinten darunter. Jeder Akkordwechsel setzt neu an.
+     */
+    fun build(score: Score, perf: Performance, inst: Instrument = Instrument.STEEL, full: Boolean = false): List<PlayNote> {
+        val guitar = inst == Instrument.STEEL || inst == Instrument.ELECTRIC
+        val style = when { !full -> Style.BROKEN; guitar -> Style.STRUM; inst.held -> Style.PAD; else -> Style.BEATS }
         val german = score.chordSymbols.any { it.text.startsWith("H") || "/H" in it.text }
-        val chords = score.chordSymbols.mapNotNull { c -> parse(c.text, german)?.let { Triple(c.measure, c.tick, it) } }
+        val chords = (if (printed(score)) score.chordSymbols else score.foundChords).mapNotNull { c -> parse(c.text, german)?.let { Triple(c.measure, c.tick, it) } }
             .sortedWith(compareBy({ it.first }, { it.second }))
         if (chords.isEmpty()) return emptyList()
         val levels = Performance.Companion.LevelMap(score)
+        val quick = score.tempo > 150
 
-        class Hit(val at: Int, val h: Harmony, val strum: Int, val bass: Int?, val level: Int)
-        val hits = ArrayList<Hit>()
+        class Stroke(val at: Int, val h: Harmony, val hit: Hit, val fresh: Boolean, val accent: Int, val bass: Int?, val level: Int, val end: Boolean)
+        val strokes = ArrayList<Stroke>()
+        var was: Harmony? = null
         perf.timeline.forEachIndexed { k, pm ->
             val m = score.measures[pm.measureIndex]
             val before = chords.lastOrNull { it.first < pm.measureIndex }?.third
@@ -105,53 +163,136 @@ object Accompaniment {
             fun at(n: Int) = here.lastOrNull { it.second <= n }?.third ?: before
             val compound = m.beatType == 8 && m.beats % 3 == 0
             val beat = if (compound) TPQ * 3 / 2 else TPQ
-            val steady = compound || m.beatType <= 4
+            val beats = (pm.fullLength + beat - 1) / beat
             val last = k == perf.timeline.size - 1
-            val ticks = sortedSetOf<Int>()
-            here.forEach { ticks.add(it.second) }
-            if (pm.lead == 0) ticks.add(0)
+            val changes = here.map { it.second }.toMutableSet()
+            if (pm.lead == 0) changes.add(0)
+            val grid = sortedMapOf<Int, Hit?>()
             // Schlusstakt: Akkord anschlagen und ausklingen lassen
-            if (steady && !last) for (p in 0 until pm.fullLength step beat / (if (compound) 3 else 1)) {
+            if (!last) for ((p, h) in pattern(beats, compound, style, quick && !compound)) {
                 val n = p - pm.lead
-                if (n in 0 until pm.notatedLength && (!compound || p % beat != beat / 3)) ticks.add(n)
+                // dicht nach einem Akkordwechsel nicht noch einmal ansetzen
+                if (n in 0 until pm.notatedLength && changes.none { n - it in 1 until TPQ / 2 }) grid[n] = h
             }
-            for (n in ticks) {
+            for (n in changes) grid[n] = null
+            for ((n, planned) in grid) {
                 val h = at(n) ?: continue
                 val p = n + pm.lead
-                val change = n == 0 || here.any { it.second == n }
+                val change = n in changes
+                val fresh = change && (h !== was || n == 0)
+                val hit = if (change) (if (full || last) Hit.DOWN else if (planned != null) planned else Hit.PINCH) else planned!!
                 // Bass: Taktanfang, Akkordwechsel und die zweite Takthälfte (bei drei Vierteln nur die Eins)
-                val half = if (compound) p > 0 && p % beat == 0 else pm.fullLength == 4 * TPQ && p == 2 * TPQ
+                val half = if (compound) p > 0 && p % beat == 0 && beats % 2 == 0 && p / beat % (if (beats == 2) 1 else 2) == 0 else beats >= 4 && p == 2 * TPQ
                 val bass = when {
                     change -> h.bass
-                    half -> if (h.bass == h.root && 7 in h.tones && (p / (if (compound) beat else 2 * TPQ)) % 2 == 1) (h.root + 7) % 12 else h.bass
+                    half -> if (h.bass == h.root && 7 in h.tones) (h.root + 7) % 12 else h.bass
                     else -> null
                 }
-                val strum = if (change) 0 else if (compound && p % beat != 0) 2 else 1
-                hits.add(Hit(pm.tick + pm.toPlayed(n), h, strum, bass, levels.at(score.abs(pm.measureIndex, n))))
+                strokes.add(Stroke(pm.tick + pm.toPlayed(n), h, hit, fresh, if (p % beat != 0) 2 else if (p == 0) 0 else 1, bass, levels.at(score.abs(pm.measureIndex, n)), last))
+                was = h
             }
-        }
-        val out = ArrayList<PlayNote>()
-        var lastBass = -1
-        hits.forEachIndexed { i, hit ->
-            val next = hits.getOrNull(i + 1)?.at ?: perf.totalTicks
-            if (next <= hit.at) return@forEachIndexed
-            // Lauter Akkordwechsel, leichtere Schläge dazwischen, Aufschlag nur auf den hohen Saiten
-            val v = (hit.level - 18 - 7 * hit.strum).coerceIn(24, 92)
-            grip(hit.h)?.let { f ->
-                val strings = (0..5).filter { f[it] >= 0 && (hit.strum < 2 || it >= 3) }.let { if (hit.strum == 2) it.reversed() else it }
-                strings.forEachIndexed { k, s ->
-                    out.add(PlayNote(hit.at, next - hit.at, STRINGS[s] + f[s], v - (if (hit.strum == 2) k else 0), Sounds.BAND_GUITAR, -1, delayMs = k * (if (hit.strum == 0) 11 else 8)))
+            // das zweite Taktviertel kann im Schlagmuster leer sein: der Bass spielt dort trotzdem
+            if (full && !last && !compound && beats >= 4) {
+                val n = 2 * TPQ - pm.lead
+                if (n in 0 until pm.notatedLength && n !in grid) at(n)?.let { h ->
+                    strokes.add(Stroke(pm.tick + pm.toPlayed(n), h, Hit.ALT, false, 1, if (h.bass == h.root && 7 in h.tones) (h.root + 7) % 12 else h.bass, levels.at(score.abs(pm.measureIndex, n)), false))
                 }
             }
-            if (hit.bass != null) {
-                val to = hits.drop(i + 1).firstOrNull { it.bass != null }?.at ?: perf.totalTicks
-                // Grundton in tiefer Lage (E1 bis Es2); die Quinte liegt auf dem näheren Platz
-                val low = 28 + Math.floorMod(hit.bass - 28, 12)
-                val midi = if (lastBass >= 0 && hit.bass != hit.h.bass && low + 12 - lastBass < lastBass - low) low + 12 else low
+        }
+        strokes.sortBy { it.at }
+
+        val out = ArrayList<PlayNote>()
+        // jede Saite bzw. Stimme klingt, bis sie wieder angeschlagen wird oder der Akkord wechselt
+        val ringing = arrayOfNulls<PlayNote>(8)
+        fun damp(slot: Int, at: Int) { ringing[slot]?.let { if (at > it.tick) out.add(it.copy(length = at - it.tick)) }; ringing[slot] = null }
+        var lastBass = -1
+        var chord: Harmony? = null
+        var hand: Hand? = null
+        strokes.forEachIndexed { i, st ->
+            val next = strokes.getOrNull(i + 1)?.at ?: perf.totalTicks
+            if (next <= st.at) return@forEachIndexed
+            if (st.h !== chord) {
+                for (s in ringing.indices) damp(s, st.at)
+                chord = st.h
+                hand = if (guitar) grip(st.h)?.let(::strings) else keys(st.h, hand, inst)
+            }
+            val f = hand
+            if (f != null && !(full && st.hit == Hit.ALT)) {
+                val hit = st.hit
+                val slots = when (hit) {
+                    Hit.BASS -> listOf(f.low)
+                    Hit.ALT -> listOf(f.alt)
+                    Hit.LOW -> f.high.take(1)
+                    Hit.MID -> listOf(f.high[1])
+                    Hit.TOP -> f.high.takeLast(1)
+                    Hit.PINCH -> listOf(f.low, f.high.last())
+                    Hit.BRUSH -> f.high
+                    // Schläge auf unbetonten Zählzeiten lassen die tiefste Saite aus, sonst brummt es
+                    Hit.DOWN -> if (st.fresh) f.all else if (guitar) f.all.drop(1) else f.high
+                    Hit.UP -> f.high.reversed()
+                }
+                val whole = hit == Hit.DOWN || hit == Hit.UP || hit == Hit.BRUSH
+                val base = st.level + when (hit) {
+                    Hit.BASS, Hit.PINCH -> 0
+                    Hit.ALT -> -6
+                    Hit.DOWN -> if (st.accent == 0) 0 else -6
+                    Hit.UP -> -16
+                    Hit.BRUSH -> -10
+                    else -> 0
+                }
+                // gehaltene Klänge (Orgel, Streicher …): zerlegte Töne lösen einander ab, sonst stünde bald der ganze Akkord
+                if (inst.held && !whole) for (s in f.high) damp(s, st.at)
+                slots.forEachIndexed { j, s ->
+                    damp(s, st.at)
+                    // Saiten nacheinander; Tasten und gehaltene Klänge zusammen, nur der Schlussakkord rollt leicht
+                    val delay = if (!whole || inst.held) 0 else j * (if (st.end) 28 else if (!guitar) 0 else if (hit == Hit.UP) 7 else 10)
+                    ringing[s] = PlayNote(st.at, perf.totalTicks - st.at, f.midi[s], (base - (if (hit == Hit.UP) 2 * j else 0)).coerceIn(26, 108), Sounds.BAND_CHORDS, -1, delayMs = delay)
+                }
+            }
+            if (st.bass != null) {
+                val to = strokes.drop(i + 1).firstOrNull { it.bass != null }?.at ?: perf.totalTicks
+                // So tief wie ein Bass, aber noch auf dem Handy zu hören; der kürzere Weg gewinnt
+                val here = generateSequence(28 + Math.floorMod(st.bass - 28, 12)) { it + 12 }.takeWhile { it <= 52 }.toList()
+                val midi = here.minBy { kotlin.math.abs(it - 41) + (if (lastBass < 0) 0 else kotlin.math.abs(it - lastBass) / 2) }
                 lastBass = midi
-                out.add(PlayNote(hit.at, (to - hit.at - 1).coerceAtLeast(2), midi, (hit.level - 6).coerceIn(30, 104), Sounds.BAND_BASS, -1))
+                // etwas vor dem nächsten Ton loslassen: Luft statt Dauerbrummen
+                val len = (to - st.at) - ((to - st.at) / 8).coerceIn(1, TPQ / 4)
+                out.add(PlayNote(st.at, len.coerceAtLeast(2), midi, (st.level - (if (st.fresh) 2 else 10)).coerceIn(30, 104), Sounds.BAND_BASS, -1))
             }
         }
-        return out
+        for (s in ringing.indices) damp(s, perf.totalTicks)
+        return out.sortedBy { it.tick }
+    }
+
+    /** Was unter den Fingern liegt: Tonhöhe je Saite bzw. Stimme, dazu welche davon Bass, Wechselbass und die drei hohen sind. */
+    private class Hand(val midi: IntArray, val all: List<Int>, val low: Int, val alt: Int, val high: List<Int>)
+
+    private fun strings(f: IntArray): Hand {
+        val all = (0..5).filter { f[it] >= 0 }
+        return Hand(IntArray(6) { STRINGS[it] + f[it] }, all, all[0], all[1], all.takeLast(3))
+    }
+
+    /** Griff für Tasten, Harfe, Streicher …: Grundton unten, darüber der Akkord eng gesetzt und so nah wie möglich am vorigen ([before]). */
+    private fun keys(h: Harmony, before: Hand?, inst: Instrument): Hand {
+        val upper = (if (h.must.size > 3) h.must - 0 else h.tones).toList().sorted().take(4).let { if (it.size < 3) it + it.first() else it }
+        // Vibraphon & Co. fangen erst weiter oben an
+        val up = if (inst.low > 48) 12 else 0
+        val old = before?.high?.map { before.midi[it] }
+        val center = 63.0 + up
+        val best = upper.indices.flatMap { turn ->
+            val order = upper.drop(turn) + upper.take(turn)
+            (0..1).map { oct ->
+                var m = 54 + up + 12 * oct + Math.floorMod(h.root + order[0] - 54, 12)
+                order.mapIndexed { i, t -> if (i > 0) m += Math.floorMod(h.root + t - m, 12).let { if (it == 0) 12 else it }; m }
+            }
+        }.minBy { v ->
+            val move = if (old == null) 0.0 else kotlin.math.abs(v.average() - old.average()) + v.count { it !in old } * 0.5
+            move + kotlin.math.abs(v.average() - center) * 0.6
+        }
+        val low = 41 + up + Math.floorMod(h.root - 41, 12)
+        val fifth = h.tones.firstOrNull { it in 6..8 } ?: 12
+        val midi = (listOf(low, low + fifth) + best).map { Sounds.fit(it, inst) }.toIntArray()
+        val high = (2 until midi.size).toList()
+        return Hand(midi, listOf(0) + high, 0, 1, high.takeLast(3))
     }
 }

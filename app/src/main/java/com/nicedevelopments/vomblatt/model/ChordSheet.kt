@@ -27,7 +27,25 @@ class ChordSheet(val title: String, val fifths: Int, val minor: Boolean, val tem
     /** Ein gesetztes Zeichenstück einer Textzeile; [x] in der Einheit der Breitenmessung. */
     class Spot(val x: Float, val text: String, val chord: Boolean)
 
+    /**
+     * Taktzeilen als Text: Jede Spalte ist im ganzen Blatt so breit wie ihr längster Takt, die Taktstriche stehen untereinander
+     * (Gideon 27.12.: Zeilen mit gleich vielen Takten sollen gleich breit sein).
+     */
+    private fun grid(cell: (Bar) -> String): (List<Bar>) -> String {
+        val rows = lines.filterIsInstance<Line.Bars>().map { it.bars }
+        fun column(k: Int) = rows.mapNotNull { it.getOrNull(k) }
+        val width = List(rows.maxOfOrNull { it.size } ?: 0) { k -> column(k).maxOf { cell(it).length } }
+        val starts = width.indices.map { k -> column(k).any { it.repeatStart } }
+        val ends = width.indices.map { k -> column(k).any { it.repeatEnd } }
+        return { bars ->
+            bars.withIndex().joinToString("", postfix = "|") { (k, b) ->
+                (if (b.repeatStart) "|:" else if (starts[k]) "| " else "|") + " " + cell(b).padEnd(width[k]) + " " + (if (b.repeatEnd) ":" else if (ends[k]) " " else "")
+            }
+        }
+    }
+
     fun text(subtitle: String = ""): String = buildString {
+        val barText = grid { b -> b.hits.joinToString("  ") { it.chord }.ifEmpty { "%" } }
         appendLine(title)
         if (subtitle.isNotEmpty()) appendLine(subtitle)
         appendLine()
@@ -48,6 +66,8 @@ class ChordSheet(val title: String, val fifths: Int, val minor: Boolean, val tem
     }.trimEnd() + "\n"
 
     fun chordPro(): String = buildString {
+        // je Schlag ein Feld; zwei Akkorde auf einem Schlag teilen sich eines
+        val barText = grid { b -> (0 until b.beats).joinToString(" ") { k -> b.hits.filter { it.beat == k }.joinToString("~") { it.chord }.ifEmpty { "." } } }
         fun value(s: String) = s.replace('{', '(').replace('}', ')').replace('\n', ' ')
         appendLine("{title: ${value(title)}}")
         appendLine("{key: ${keyLetter(fifths, minor)}}")
@@ -62,12 +82,7 @@ class ChordSheet(val title: String, val fifths: Int, val minor: Boolean, val tem
             }.trimEnd())
             is Line.Bars -> {
                 appendLine("{start_of_grid}")
-                appendLine(l.bars.joinToString("", postfix = if (l.bars.last().repeatEnd) ":|" else "|") { b ->
-                    // je Schlag ein Feld; zwei Akkorde auf einem Schlag teilen sich eines
-                    (if (b.repeatStart) "|: " else "| ") + (0 until b.beats).joinToString(" ") { k ->
-                        b.hits.filter { it.beat == k }.joinToString("~") { it.chord }.ifEmpty { "." }
-                    } + " "
-                })
+                appendLine(barText(l.bars))
                 appendLine("{end_of_grid}")
             }
         }
@@ -77,10 +92,6 @@ class ChordSheet(val title: String, val fifths: Int, val minor: Boolean, val tem
         /** Takte je Zeile in Stellen ohne Text. */
         private const val BARS = 4
         private const val LONG_LINE = 46
-
-        fun barText(bars: List<Bar>): String = bars.joinToString("", postfix = if (bars.last().repeatEnd) ":|" else "|") { b ->
-            (if (b.repeatStart) "|: " else "| ") + (b.hits.joinToString("  ") { it.chord }.ifEmpty { "%" }) + " "
-        }
 
         fun keyLetter(fifths: Int, minor: Boolean): String {
             val major = arrayOf("Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "C#")
@@ -113,9 +124,9 @@ class ChordSheet(val title: String, val fifths: Int, val minor: Boolean, val tem
             return out
         }
 
-        fun hasContent(score: Score) = score.chordSymbols.isNotEmpty() || score.lyrics.isNotEmpty()
-
-        fun of(score: Score): ChordSheet {
+        /** [found]: Akkorde aus den Noten statt der gedruckten; ohne [lyrics] stehen nur die Takte mit ihren Akkorden da. */
+        fun of(sheet: Score, found: Boolean = false, lyrics: Boolean = true): ChordSheet {
+            val score = (if (found) sheet.copy(chordSymbols = sheet.foundChords) else sheet).let { if (lyrics) it else it.copy(lyrics = emptyList()) }
             val first = score.measures.firstOrNull()
             return ChordSheet(
                 score.title, first?.fifths ?: 0, score.minor, score.tempo, first?.beats ?: 4, first?.beatType ?: 4, Builder(score).lines(),
@@ -316,6 +327,8 @@ class ChordSheet(val title: String, val fifths: Int, val minor: Boolean, val tem
             for (i in from until to) {
                 val m = score.measures[i]
                 val s = score.measureStarts[i]
+                // Auftakt ohne Akkord: „%“ (wie der Takt davor) wäre dort falsch
+                if (i == 0 && m.length < m.full && chords.none { it.at < s + m.length }) continue
                 heads.filter { it.at in s until s + m.length }.forEach { flush(); gap(); out.add(Line.Head(it.text)) }
                 val beat = TPQ * 4 / m.beatType
                 row.add(Bar(chords.filter { it.at in s until s + m.length }.map { Hit((it.at - s) / beat, it.text) }, (m.length / beat).coerceAtLeast(1), m.repeatStart, m.repeatEnd))

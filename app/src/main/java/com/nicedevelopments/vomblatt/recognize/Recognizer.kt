@@ -49,6 +49,14 @@ class Overlay(val staffLines: List<List<FloatArray>>, val staffBoxes: List<andro
                 )
             }
 
+        /** Namen der Stimmen links neben den Systemen eines mehrstimmigen Satzes. */
+        fun names(systems: List<com.nicedevelopments.vomblatt.model.SystemGeom>): List<android.graphics.RectF> {
+            val single = systems.filter { it.top1 - it.bot0 <= 0.5f * it.ls }
+            return if (single.size < 2) emptyList() else systems.filter { it.left > 5 * it.ls }.sortedBy { it.top0 }.take(16).map { g ->
+                android.graphics.RectF(g.left - 22 * g.ls, g.top0 - g.ls, g.left - 0.6f * g.ls, g.bot1 + g.ls)
+            }
+        }
+
         fun parse(json: String): Overlay {
             val o = org.json.JSONObject(json)
             val st = o.getJSONArray("staffs")

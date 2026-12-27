@@ -70,6 +70,11 @@ object PhotoMarks {
             }
         }
         fun add(t: OcrText) { out.add(floatArrayOf(t.l, t.t, t.r, t.b)) }
+        // Akkordzeile unter einem einzelnen System (Satz ohne Klavier): erst ab zwei Symbolen auf einer Höhe
+        for (g in systems.filter { it.top1 - it.bot0 <= 0.5f * it.ls }) {
+            val row = texts.flatMap { it.words.ifEmpty { listOf(it) } }.filter { t -> t.cy - g.shiftAt(t.cx) - g.bot1 in 0f..8 * g.ls && t.b - t.t <= 2.5f * g.ls && chordOf(t.text.trim()) != null }
+            if (row.size >= 2 && row.maxOf { it.cy - g.shiftAt(it.cx) } - row.minOf { it.cy - g.shiftAt(it.cx) } < 1.5f * g.ls) row.forEach(::add)
+        }
         for (line in texts) {
             // „über einem System“: bis 7 Linienabstände über dessen oberster Notenlinie (örtliche Höhe)
             val over = systems.firstOrNull { g -> val d = g.top0 + g.shiftAt(line.cx) - line.cy; d > 0 && d < 7 * g.ls }
@@ -138,7 +143,9 @@ object PhotoMarks {
     fun place(score: Score, texts: List<OcrText>, pins: List<PhotoHairpin>, systems: List<SystemGeom>, hasSheetTempo: Boolean = false): Score {
         if (systems.isEmpty()) return score
         val anchors = score.measures.flatMapIndexed { mi, m ->
-            m.chords.filter { c -> c.notes.any { it.imgX != null } }.groupBy { it.start }.map { (start, cs) ->
+            // je Notenzeile für sich (beide Klavierhände gemeinsam): die mittlere Höhe mehrerer Stimmen läge in einer falschen Zeile
+            m.chords.filter { c -> c.notes.any { it.imgX != null } }.groupBy { it.start to (if (it.staff > 1) it.staff else 0) }.map { (at, cs) ->
+                val start = at.first
                 val ns = cs.flatMap { it.notes }.filter { it.imgX != null && it.imgY != null }
                 Anchor(mi, start, ns.minOf { it.imgX!! }, ns.map { it.imgY!! }.average().toFloat())
             }
@@ -152,6 +159,10 @@ object PhotoMarks {
         val words = mutableListOf<WordMark>()
         val chords = mutableListOf<ChordSymbol>()
 
+        // Sätze ohne Klavier setzen die Akkorde gern unter das unterste System
+        val rowSize = score.ensemble?.lines?.count { it.staff != 1 } ?: 0
+        val lowest = if (rowSize > 0 && systems.size % rowSize == 0) systems.indices.sortedBy { systems[it].top0 }.filterIndexed { i, _ -> i % rowSize == rowSize - 1 }.toSet() else emptySet()
+
         // Zone eines Texts: 0 = über dem System, 1 = zwischen den Systemen, 2 = unter dem Bass-System
         fun locate(t: OcrText): Pair<Int, Int>? {
             var best: Pair<Int, Int>? = null
@@ -164,7 +175,7 @@ object PhotoMarks {
                     y > s.bot1 -> 2 to (y - s.bot1)
                     else -> -1 to Float.MAX_VALUE // im System selbst: keine Anweisung
                 }
-                val limit = if (zone == 0) s.ls * (if (i == 0) 5.5f else 7f) else s.ls * 5f
+                val limit = if (zone == 0) s.ls * (if (i == 0) 5.5f else 7f) else if (zone == 2 && i in lowest) s.ls * 8f else s.ls * 5f
                 if (zone >= 0 && d <= limit && d < bestD) { bestD = d; best = i to zone }
             }
             return best
@@ -217,11 +228,11 @@ object PhotoMarks {
                 if (txt.isEmpty() || txt.all { it.isDigit() || it in ".,()" }) continue // Fingersätze, Zahlen
                 val kind = WordKind.of(txt)
                 if (kind != null && kind != WordKind.TEMPO) { addWord(w, kind, si, zone); continue }
-                if (zone != 0) continue
+                if (zone != 0 && !(zone == 2 && si in lowest)) continue
                 val firstX = bySystem[si]?.minOfOrNull { it.x } ?: continue
                 // Formteil-Buchstabe, oft mit der Taktzahl davor zusammengelesen („9B“, „[A]“)
                 val letter = REHEARSAL.matchEntire(txt)?.groupValues?.get(1)
-                if (letter != null && w.r < firstX - s.ls * 0.3f) {
+                if (zone == 0 && letter != null && w.r < firstX - s.ls * 0.3f) {
                     val a = nearest(si, firstX) ?: continue
                     words.add(WordMark(a.measure, 0, 0, letter, WordKind.REHEARSAL))
                     continue
@@ -235,7 +246,7 @@ object PhotoMarks {
                     chord = chord[0] + "b" + chord.substring(1)
                 }
                 // Akkordsymbole stehen dicht über dem System
-                if (s.top0 + s.shiftAt(w.cx) - w.b > s.ls * 6f) continue
+                if (zone == 0 && s.top0 + s.shiftAt(w.cx) - w.b > s.ls * 6f) continue
                 val a = nearest(si, if (centred) w.cx else w.l + s.ls * 0.5f) ?: continue
                 chords.add(ChordSymbol(a.measure, a.tick, chord))
             }
@@ -256,7 +267,8 @@ object PhotoMarks {
             Hairpin(start.measure, start.tick, endA.measure, next, p.cresc)
         }
 
-        val fingered = fingerings(score, texts, systems)
+        // bei transponierenden Stimmen stehen die Köpfe woanders, als die klingende Tonhöhe sagt
+        val fingered = if (score.written !== score) score else fingerings(score, texts, systems)
 
         val dedupWords = words.distinctBy { Triple(it.measure, it.kind, it.text.lowercase()) }
         val dedupChords = chords.distinctBy { it.measure to it.tick }
@@ -266,7 +278,7 @@ object PhotoMarks {
             chordSymbols = dedupChords.sortedWith(compareBy({ it.measure }, { it.tick })),
             hairpins = hairpins.distinct(),
             lyrics = PhotoLyrics.place(score, texts, systems),
-        ).let { sc -> if (tempoWord != null && !hasSheetTempo) WordKind.tempoOf(tempoWord.text)?.let { sc.copy(tempo = it) } ?: sc else sc }
+        ).let { PartNames.place(it, texts, systems) }.let { sc -> if (tempoWord != null && !hasSheetTempo) WordKind.tempoOf(tempoWord.text)?.let { sc.copy(tempo = it) } ?: sc else sc }
     }
 
     /**
@@ -292,7 +304,7 @@ object PhotoMarks {
 
     /** Höhe des Notenkopfs im Foto nach der Tonhöhe (dort zeichnet ihn die App). */
     private fun headY(n: Note, g: SystemGeom, m: Measure, c: Chord): Float {
-        val bottomLine = if (m.clefAt(c.staff, c.start) == Clef.TREBLE) 30 else 18
+        val bottomLine = m.clefAt(c.staff, c.start).bottom
         val pos = n.pitch.diatonic - 7 * c.ottava - bottomLine
         return (if (c.staff == 0) g.top0 else g.top1) + g.shiftAt(n.imgX ?: 0f) + (8 - pos) * g.ls / 2
     }

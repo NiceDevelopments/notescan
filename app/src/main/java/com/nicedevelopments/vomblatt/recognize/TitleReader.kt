@@ -55,6 +55,40 @@ object TitleReader {
     }
 
     /**
+     * Namen der Stimmen links neben den Systemen ([bands], in Fotokoordinaten) einzeln und in mehreren Vergrößerungen lesen; es gilt die
+     * Lesung, die einer üblichen Schreibweise am nächsten kommt. Ersetzt, was in [lines] an derselben Stelle steht.
+     */
+    fun names(bmp: android.graphics.Bitmap, scale: Float, bands: List<android.graphics.RectF>, lines: List<com.nicedevelopments.vomblatt.model.OcrText>): List<com.nicedevelopments.vomblatt.model.OcrText> {
+        if (bands.isEmpty()) return lines
+        val out = lines.toMutableList()
+        val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+            for (b in bands) {
+                val l = (b.left / scale).toInt().coerceIn(0, bmp.width - 1); val r = (b.right / scale).toInt().coerceIn(l + 1, bmp.width)
+                val t = (b.top / scale).toInt().coerceIn(0, bmp.height - 1); val bt = (b.bottom / scale).toInt().coerceIn(t + 1, bmp.height)
+                if (r - l < 32 || bt - t < 32) continue
+                val crop = android.graphics.Bitmap.createBitmap(bmp, l, t, r - l, bt - t)
+                val old = out.filter { it.cx < b.right + (b.bottom - b.top) && it.l < b.right && it.r > b.left && it.cy in b.top..b.bottom && it.text.count(Char::isLetter) >= 2 }
+                fun doubt(x: List<com.nicedevelopments.vomblatt.model.OcrText>) = com.nicedevelopments.vomblatt.model.PartNames.doubt(x.sortedBy { it.cy }.joinToString(" ") { it.text.trim() })
+                var best: List<com.nicedevelopments.vomblatt.model.OcrText>? = null
+                var least = if (old.any { it.r > b.right + (b.bottom - b.top) * 0.15f }) 0.5f else doubt(old).coerceAtMost(0.5f)
+                var empty = 0
+                for (zoom in floatArrayOf(1f, 1.5f, 2.2f, 3f)) {
+                    if (least == 0f) break
+                    val big = android.graphics.Bitmap.createScaledBitmap(crop, ((r - l) * zoom).toInt(), ((bt - t) * zoom).toInt(), true)
+                    val found = toOcr(Tasks.await(client.process(InputImage.fromBitmap(big, 0))).textBlocks.flatMap { it.lines }, 1f / zoom)
+                        .map { it.shift(l.toFloat(), t.toFloat(), scale) }.filter { it.text.count(Char::isLetter) >= 2 }
+                    if (found.isEmpty()) { if (++empty == 2) break else continue }
+                    val d = doubt(found)
+                    if (d < least) { least = d; best = found }
+                }
+                best?.let { out.removeAll(old.filter { o -> o.r < b.right + 4 * (b.bottom - b.top) }.toSet()); out.addAll(it) }
+            }
+        } finally { client.close() }
+        return out
+    }
+
+    /**
      * Liedtext gründlich nachlesen: jede Textzeile einzeln, gerade gerückt und vergrößert – auf der ganzen Seite fehlen in eng
      * gesetzten Strophen einzelne Silben. Trennstriche übergeht die Texterkennung fast immer, sie werden im Bild gesucht und
      * als eigenes Stück „-“ geliefert. Ergebnis zusätzlich zu [lines], in denselben Koordinaten.

@@ -45,6 +45,8 @@ class PianoEngine(context: Context) {
     /** Klingende Tonhöhe je Ton von [perf] mit den Klängen [sounds]. */
     private var voicing = IntArray(0)
     private var band: List<PlayNote> = emptyList()
+    /** Lautstärke der Begleitung: Akkorde, Bass ([Sounds.bandMix]). */
+    private var bandMix = 0.35f to 0.6f
     private var nextBand = 0
     private var nextPedal = 0
     private var pedalDown = false
@@ -63,9 +65,9 @@ class PianoEngine(context: Context) {
     @Volatile var playLeft = true
     /** Weitere Stimmen über dem Klavier (Gesang …). */
     @Volatile var playVoice = true
+    /** Stumme Stimmen eines mehrstimmigen Satzes (Systeme). */
+    @Volatile var muted: Set<Int> = emptySet()
     @Volatile var metronome = false
-    /** Lautstärke der Begleitung (Gitarre, Bass): gut 4 dB unter dem Klavier, gemessen an „Stille Nacht“. */
-    private val bandGain = floatArrayOf(0.2f, 0.45f)
     /** Vor dem Start einen Takt vorzählen. */
     @Volatile var withCountIn = false
     @Volatile var loop: IntRange? = null
@@ -77,6 +79,18 @@ class PianoEngine(context: Context) {
     /** Aktuelle Hörposition in Ticks (um die Ausgabelatenz zurückgerechnet). */
     @Volatile var positionTick: Double = 0.0
         private set
+
+    /** Zeitpunkt der letzten Positionsmeldung und Ticks je Nanosekunde – der Audio-Thread meldet nur schubweise. */
+    private class Heard(val tick: Double, val nano: Long, val rate: Double, val limit: Double)
+    @Volatile private var heard = Heard(0.0, 0L, 0.0, 0.0)
+
+    /** Hörposition genau zum Bild [nano]: seit der letzten Meldung im selben Tempo weitergerechnet, nie über das Erzeugte hinaus. */
+    fun heardAt(nano: Long): Double {
+        val h = heard
+        val p = positionTick
+        if (!playingFlag || h.rate <= 0.0 || h.tick != p) return p
+        return (p + (nano - h.nano).coerceIn(0L, 150_000_000L) * h.rate).coerceAtMost(maxOf(p, h.limit))
+    }
 
     /** Nur Testfassung: liegt files/tap im App-Speicher, landet alles Gespielte in files/tap.f32 (44,1 kHz, Stereo, Float). */
     private val tap = if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG && java.io.File(context.filesDir, "tap").exists())
@@ -132,12 +146,12 @@ class PianoEngine(context: Context) {
     }
 
     /** Klänge und Begleitung für das Stück [p]; gilt ab dem nächsten Ton, die Wiedergabe läuft weiter. */
-    fun setSounds(s: Sounds, p: Performance, accompaniment: List<PlayNote>) {
+    fun setSounds(s: Sounds, p: Performance, accompaniment: List<PlayNote>, mix: Pair<Float, Float>) {
         val v = s.voicing(p.notes)
         post {
             if (perf !== p) return@post
-            for (o in voices) if (o.active && (o.staff >= Sounds.BAND_GUITAR || o.staff >= 0 && s.of(o.staff) != sounds.of(o.staff))) o.release(0.08)
-            sounds = s; voicing = v; band = accompaniment
+            for (o in voices) if (o.active && (o.staff >= Sounds.BAND_CHORDS || o.staff >= 0 && s.of(o.staff) != sounds.of(o.staff))) o.release(0.08)
+            sounds = s; voicing = v; band = accompaniment; bandMix = mix
             nextBand = firstFrom(band, tick)
         }
     }
@@ -241,6 +255,7 @@ class PianoEngine(context: Context) {
             if (histFrame[i] <= presented) {
                 if (!histPlaying[i]) { positionTick = histTick[i]; return }
                 positionTick = (histTick[i] + (presented - histFrame[i]) * histTpf[i]).coerceAtMost(tick)
+                heard = Heard(positionTick, System.nanoTime(), histTpf[i] * sr / 1e9, tick)
                 return
             }
         }
@@ -273,7 +288,7 @@ class PianoEngine(context: Context) {
             // Vorzähler: Klicks, die Musik steht noch; das Stück beginnt genau auf den Block nach dem letzten Schlag
             countPos += chunk * tpf
             if (countPos >= countNext) {
-                if (countNext < countIn) startClick(if (countNext % countBar == 0) clickHi else clickLo, if (countNext % countBar == 0) 0.55f else 0.42f)
+                if (countNext < countIn) startClick(if (countNext % countBar == 0) clickHi else clickLo, if (countNext % countBar == 0) 0.75f else 0.58f)
                 countNext += countBeat
             }
             if (countPos >= countIn) countIn = 0
@@ -292,27 +307,28 @@ class PianoEngine(context: Context) {
             while (nextIdx < notes.size && notes[nextIdx].tick < end) {
                 val i = nextIdx++
                 val n = notes[i]
-                if ((n.staff == 0 && !playRight) || (n.staff == 1 && !playLeft) || (n.staff >= 2 && !playVoice)) continue
+                if ((n.staff == 0 && !playRight) || (n.staff == 1 && !playLeft) || (n.staff >= 2 && !playVoice) || n.staff in muted) continue
                 val midi = voicing[i]
                 if (midi != Sounds.SILENT) startNote(sounds.of(n.staff), midi, n.velocity, (n.tick + n.length).toDouble(), n.staff, 0)
             }
             while (nextBand < band.size && band[nextBand].tick < end) {
                 val n = band[nextBand++]
-                startNote(sounds.of(n.staff), n.midi, n.velocity, (n.tick + n.length).toDouble(), n.staff, 0,
-                    bandGain[n.staff - Sounds.BAND_GUITAR], n.delayMs * sr / 1000)
+                val inst = sounds.of(n.staff)
+                startNote(inst, n.midi, n.velocity, (n.tick + n.length).toDouble(), n.staff, 0,
+                    if (n.staff == Sounds.BAND_BASS) bandMix.second else bandMix.first, n.delayMs * sr / 1000)
             }
             if (metronome) {
                 while (nextBeat < end) {
                     val pm = p.playedAt(nextBeat.toInt())
                     val beatTicks = pm?.beatTicks ?: TPQ
                     val first = pm != null && pm.lead == 0 && nextBeat.toInt() == pm.tick
-                    startClick(if (first) clickHi else clickLo, if (first) 0.55f else 0.38f)
+                    startClick(if (first) clickHi else clickLo, if (first) 0.75f else 0.52f)
                     nextBeat = nextBeatAfter(p, nextBeat + 0.5)
                 }
             } else nextBeat = nextBeatAfter(p, end)
             for (v in voices) if (v.active && !v.releasing && !v.endTick.isNaN() && v.endTick < end) {
                 // Taste losgelassen: mit getretenem Pedal klingt der Ton weiter, bis das Pedal hochgeht
-                if (pedalDown && v.staff in 0 until Sounds.BAND_GUITAR && v.inst != Instrument.BASS) { v.sustained = true; v.endTick = Double.NaN }
+                if (pedalDown && v.staff in 0 until Sounds.BAND_CHORDS && v.inst.pedal) { v.sustained = true; v.endTick = Double.NaN }
                 else v.release(damperTau(v.inst, v.midi))
             }
             tick = end
@@ -321,6 +337,8 @@ class PianoEngine(context: Context) {
                 stopAll(fast = false)
                 seekInternal(lp.first.toDouble())
             } else if (tick >= p.totalTicks) {
+                // gehaltene Klänge hören mit dem Stück auf, der Rest klingt aus
+                for (v in voices) if (v.active && v.inst.held && v.staff >= 0 && !v.releasing) v.release(v.inst.damp)
                 playingFlag = false; _playing.value = false
                 tick = p.totalTicks.toDouble()
             }
@@ -369,8 +387,7 @@ class PianoEngine(context: Context) {
     }
 
     private fun damperTau(inst: Instrument, midi: Int): Double = when {
-        inst == Instrument.BASS -> 0.07
-        inst != Instrument.PIANO -> 0.13
+        inst != Instrument.PIANO -> inst.damp
         midi >= 89 -> 0.9      // oberste Saiten haben keinen Dämpfer
         midi >= 72 -> 0.11
         else -> 0.16
@@ -381,7 +398,7 @@ class PianoEngine(context: Context) {
         // Anschlagstufen überblenden: leise ↔ mittel ↔ kräftig
         val v = velocity.coerceIn(1, 127)
         val (la, lb, mix) = when {
-            inst == Instrument.BASS -> Triple(SampleBank.Layer.M, SampleBank.Layer.M, 0f)
+            inst.layers == 1 -> Triple(SampleBank.Layer.M, SampleBank.Layer.M, 0f)
             v <= 45 -> Triple(SampleBank.Layer.P, SampleBank.Layer.P, 0f)
             v <= 80 -> Triple(SampleBank.Layer.P, SampleBank.Layer.M, (v - 45) / 35f)
             v <= 112 -> Triple(SampleBank.Layer.M, SampleBank.Layer.F, (v - 80) / 32f)
@@ -391,14 +408,14 @@ class PianoEngine(context: Context) {
         val a = bank.get(inst, root, la) ?: run { bank.requestAsync(inst, root, la); return }
         val b = if (lb == la) null else (bank.get(inst, root, lb) ?: run { bank.requestAsync(inst, root, lb); null })
         // Gleicher Ton erneut angeschlagen: alte Stimme schnell abdämpfen
-        for (o in voices) if (o.active && o.midi == midi && o.inst == inst && !o.releasing && (o.staff >= Sounds.BAND_GUITAR) == (staff >= Sounds.BAND_GUITAR)) o.release(0.05)
+        for (o in voices) if (o.active && o.midi == midi && o.inst == inst && !o.releasing && (o.staff >= Sounds.BAND_CHORDS) == (staff >= Sounds.BAND_CHORDS)) o.release(0.05)
         val voice = voices.firstOrNull { !it.active } ?: voices.minByOrNull { it.env * (if (it.releasing) 0.1f else 1f) }!!
-        // eine einzige Anschlagstufe: Lautstärke allein aus der Anschlagstärke
-        val fine = if (inst == Instrument.BASS) 0.25 + 0.6 * v / 127.0 else (v / 127.0).pow(0.6) * 0.55 + 0.45
+        // Alle Aufnahmen sind auf einen Pegel gebracht; die Lautstärke kommt für jedes Instrument gleich aus der Anschlagstärke
+        val fine = 10.0.pow((v - 70) * Sounds.DYNAMIC_DB / 20)
         voice.start(
             a, b, if (b == null) 0f else mix,
             step = 2.0.pow((midi - root) / 12.0),
-            gain = (fine * 0.42).toFloat() * level,
+            gain = (fine * MASTER).toFloat() * level,
             midi = midi, endTick = endTick, staff = staff, autoRelease = releaseAfterFrames,
             releaseTau = damperTau(inst, midi), inst = inst, delay = delay,
         )
@@ -481,14 +498,17 @@ class PianoEngine(context: Context) {
             val sb = b
             val da = sa.data
             val db = sb?.data
-            val wa = (1f - mixB) * gain
-            val wb = mixB * gain
+            // zwei Aufnahmen desselben Tons laufen nicht im Gleichtakt: nach Leistung überblenden, sonst fehlt dazwischen Lautstärke
+            val wa = kotlin.math.sqrt(1f - mixB) * gain * sa.gain
+            val wb = kotlin.math.sqrt(mixB) * gain * (sb?.gain ?: 1f)
             val lastA = sa.frames - 1
             val lastB = (sb?.frames ?: Int.MAX_VALUE) - 1
             // beide Stufen eines Klangs haben gleich viele Kanäle; bei einem Kanal steht rechts dasselbe wie links
             val ch = sa.channels; val o = ch - 1
             val from = minOf(wait, frames); wait -= from
+            val loopEnd = sa.loopEnd; val loopLength = loopEnd - sa.loopStart
             for (f in from until frames) {
+                if (loopEnd > 0 && pos >= loopEnd) pos -= loopLength
                 val i = pos.toInt()
                 if (i >= lastA || (db != null && i >= lastB)) { active = false; return }
                 val fr = (pos - i).toFloat()
@@ -559,5 +579,10 @@ class PianoEngine(context: Context) {
                 return o
             }
         }
+    }
+
+    private companion object {
+        /** Gesamtpegel eines Tons; vor der weichen Begrenzung bleibt Platz für volle Akkorde. */
+        const val MASTER = 0.7
     }
 }

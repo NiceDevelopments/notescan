@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -81,7 +82,12 @@ fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Uni
     var kind by remember { mutableIntStateOf(0) }
     val chords = sel == NOTES.size
     val format = if (chords) CHORDS[kind] else NOTES[sel]
-    val sheet = remember(score, tempo) { if (ChordSheet.hasContent(score)) ChordSheet.of(score.copy(tempo = tempo)) else null }
+    // Akkorde: die gedruckten, wenn das Blatt welche hat, sonst (oder auf Wunsch) aus den Noten bestimmt
+    val printed = score.chordSymbols.isNotEmpty()
+    var found by remember { mutableStateOf(!printed) }
+    // Liedtext mit den Akkorden über der Silbe – oder nur die Takte mit ihren Akkorden
+    var lyrics by remember { mutableStateOf(true) }
+    val sheet by produceState<ChordSheet?>(null, score, tempo, found, lyrics) { value = withContext(Dispatchers.Default) { ChordSheet.of(score.copy(tempo = tempo), found, lyrics) } }
     val possible = !chords || sheet != null
     val first = score.measures.firstOrNull()
     val subtitle = keyLabel(first?.fifths ?: 0, score.minor) + (first?.let { " · ${it.beats}/${it.beatType}" } ?: "") + " · ♩ = $tempo"
@@ -120,16 +126,22 @@ fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Uni
                 Spacer(Modifier.height(14.dp))
                 Text(
                     stringResource(when (format) { Format.PDF -> R.string.export_pdf_desc; Format.XML -> R.string.export_musicxml_desc; Format.MIDI -> R.string.export_midi_desc
-                        else -> if (sheet == null) R.string.export_chords_none else R.string.export_chords_desc }),
+                        else -> if (found) R.string.export_chords_found_desc else R.string.export_chords_desc }),
                     style = Type.body, color = ink.ink2,
                 )
-                if (chords && sheet != null) {
+                val shown = sheet
+                if (chords && shown != null) {
                     Spacer(Modifier.height(14.dp))
+                    if (printed) {
+                        Segmented(listOf(stringResource(R.string.chords_printed), stringResource(R.string.chords_found)), if (found) 1 else 0, { if (!busy) found = it == 1 })
+                        Spacer(Modifier.height(10.dp))
+                    }
                     Segmented(CHORDS.map { it.label }, kind, { if (!busy) kind = it })
+                    if (score.lyrics.isNotEmpty()) SettingsSwitch(stringResource(R.string.with_lyrics), lyrics) { if (!busy) lyrics = it }
                     Spacer(Modifier.height(10.dp))
                     // Vorschau: Text und Akkorde sind vom Foto gelesen – der Nutzer sieht vor dem Weitergeben, was dasteht
                     Text(
-                        if (format == Format.CHORD_PRO) sheet.chordPro() else sheet.text(subtitle),
+                        if (format == Format.CHORD_PRO) shown.chordPro() else shown.text(subtitle),
                         style = Type.label.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                         color = ink.ink, softWrap = false,
                         modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)

@@ -2,86 +2,236 @@ package com.nicedevelopments.vomblatt.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nicedevelopments.vomblatt.R
-import com.nicedevelopments.vomblatt.model.Accompaniment
 import com.nicedevelopments.vomblatt.model.Instrument
 import com.nicedevelopments.vomblatt.model.Score
 import com.nicedevelopments.vomblatt.model.Sounds
+import com.nicedevelopments.vomblatt.model.Third
 import com.nicedevelopments.vomblatt.ui.theme.LocalInk
 import com.nicedevelopments.vomblatt.ui.theme.Type
 
 private val Instrument.label: Int get() = when (this) {
     Instrument.PIANO -> R.string.sound_piano
+    Instrument.EPIANO -> R.string.sound_epiano
+    Instrument.HARPSICHORD -> R.string.sound_harpsichord
+    Instrument.ORGAN -> R.string.sound_organ
     Instrument.STEEL -> R.string.sound_steel
+    Instrument.ELECTRIC -> R.string.sound_electric
+    Instrument.LEADGUITAR -> R.string.sound_leadguitar
+    Instrument.HARP -> R.string.sound_harp
     Instrument.BASS -> R.string.sound_bass
+    Instrument.DOUBLEBASS -> R.string.sound_doublebass
+    Instrument.VIOLIN -> R.string.sound_violin
+    Instrument.CELLO -> R.string.sound_cello
+    Instrument.STRINGS -> R.string.sound_strings
+    Instrument.FLUTE -> R.string.sound_flute
+    Instrument.RECORDER -> R.string.sound_recorder
+    Instrument.CLARINET -> R.string.sound_clarinet
+    Instrument.OBOE -> R.string.sound_oboe
+    Instrument.ALTOSAX -> R.string.sound_altosax
+    Instrument.TRUMPET -> R.string.sound_trumpet
+    Instrument.HORN -> R.string.sound_horn
+    Instrument.VIBRAPHONE -> R.string.sound_vibraphone
+    Instrument.MARIMBA -> R.string.sound_marimba
+    Instrument.GLOCKENSPIEL -> R.string.sound_glockenspiel
+    Instrument.ACCORDION -> R.string.sound_accordion
+    Instrument.HARMONICA -> R.string.sound_harmonica
+    Instrument.CHOIR -> R.string.sound_choir
 }
 
-/** Klang (Pro): Instrument je Hand und Gesang, dazu Gitarre und Bass aus den Akkordsymbolen. Wirkt sofort, auch beim Abspielen. */
+private val GROUPS = listOf(
+    R.string.sound_g_keys to listOf(Instrument.PIANO, Instrument.EPIANO, Instrument.HARPSICHORD, Instrument.ORGAN),
+    R.string.sound_g_strings to listOf(
+        Instrument.STEEL, Instrument.ELECTRIC, Instrument.LEADGUITAR, Instrument.BASS, Instrument.DOUBLEBASS, Instrument.HARP,
+        Instrument.VIOLIN, Instrument.CELLO, Instrument.STRINGS,
+    ),
+    R.string.sound_g_winds to listOf(
+        Instrument.FLUTE, Instrument.RECORDER, Instrument.CLARINET, Instrument.OBOE, Instrument.ALTOSAX, Instrument.TRUMPET, Instrument.HORN,
+    ),
+    R.string.sound_g_mallets to listOf(Instrument.VIBRAPHONE, Instrument.MARIMBA, Instrument.GLOCKENSPIEL),
+    R.string.sound_g_other to listOf(Instrument.ACCORDION, Instrument.HARMONICA, Instrument.CHOIR),
+)
+
+/** Name der Stimme neben den beiden Händen. */
+internal val Third.label: Int get() = when (this) {
+    Third.SONG -> R.string.voice
+    Third.MELODY -> R.string.melody
+    Third.PEDAL -> R.string.organ_pedal
+    Third.BASS -> R.string.bass_voice
+}
+
+/** Name einer Stimme im mehrstimmigen Satz: der gedruckte, sonst „Stimme 2“. */
+@Composable
+internal fun voiceName(e: com.nicedevelopments.vomblatt.model.Ensemble, staff: Int): String =
+    e.line(staff)?.name?.ifEmpty { null } ?: stringResource(R.string.voice_n, e.voices.indexOfFirst { it.staff == staff } + 1)
+
+private enum class Part { VOICE, ALL, RIGHT, LEFT, BAND, LINE }
+
+/**
+ * Instrument (Pro): eins für das ganze Stück; nur auf Wunsch je Hand ein eigenes (Gideon 27.12.2026). Gesang über dem Klavier hat immer
+ * sein eigenes. Dazu eine Begleitung aus den Akkorden: jedes Instrument, das Akkorde trägt. Wirkt sofort, auch beim Abspielen.
+ */
 @Composable
 fun SoundDialog(score: Score, sounds: Sounds, onChange: (Sounds) -> Unit, onClose: () -> Unit) {
     val ink = LocalInk.current
-    val staves = score.staves
-    val chords = remember(score) { Accompaniment.possible(score) }
-    @Composable fun choice(title: String?, options: List<Instrument?>, now: Instrument?, off: String = "", pick: (Instrument?) -> Unit) {
-        if (title != null) { Text(title, style = Type.label, color = ink.ink2); Spacer(Modifier.height(6.dp)) }
-        // umbrechende Knöpfe: alle Klänge auf einen Blick, auch in Sprachen mit langen Namen
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
-            for (o in options) {
-                val on = o == now
-                Text(
-                    if (o == null) off else stringResource(o.label), style = Type.label, color = if (on) ink.bg else ink.ink2,
-                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(if (on) ink.ink else ink.bg.copy(alpha = 0f)).border(1.dp, if (on) ink.ink else ink.line, RoundedCornerShape(18.dp))
-                        .selectable(on, role = Role.RadioButton) { pick(o) }.padding(horizontal = 13.dp, vertical = 9.dp),
-                )
-            }
-        }
+    val hands = 1 in score.staves
+    var split by remember { mutableStateOf(hands && sounds.left != sounds.right) }
+    var open by remember { mutableStateOf<Part?>(null) }
+    // mehrstimmiger Satz: jede Stimme für sich
+    val ens = score.ensemble
+    var line by remember { mutableStateOf(0) }
+    @Composable fun name(part: Part): String? = when (part) {
+        Part.VOICE -> stringResource((score.third ?: Third.MELODY).label)
+        // nur ein Notensystem: keine Hände zu unterscheiden, der Fenstertitel sagt schon alles
+        Part.ALL -> if (hands) stringResource(R.string.both_hands) else null
+        Part.RIGHT -> stringResource(R.string.right_hand)
+        Part.LEFT -> stringResource(R.string.left_hand)
+        Part.BAND -> stringResource(R.string.accompaniment)
+        Part.LINE -> ens?.let { voiceName(it, line) }
     }
+    fun now(part: Part) = when (part) { Part.VOICE -> sounds.voice; Part.LEFT -> sounds.left; Part.BAND -> sounds.band; Part.LINE -> sounds.of(line); else -> sounds.right }
+    fun pick(part: Part, i: Instrument?) = onChange(if (i == null) sounds.copy(band = null) else when (part) {
+        Part.VOICE -> sounds.copy(voice = i)
+        // Das Orgelpedal geht mit, solange es nicht eigens gewählt ist
+        Part.ALL -> sounds.copy(right = i, left = i, voice = if (score.third == Third.PEDAL && sounds.voice == sounds.right) i else sounds.voice)
+        Part.LINE -> sounds.copy(parts = sounds.parts + (line to i))
+        Part.RIGHT -> sounds.copy(right = i)
+        Part.LEFT -> sounds.copy(left = i)
+        // gehaltene Klänge begleiten zuerst mit liegenden Akkorden, alles andere zerlegt
+        Part.BAND -> sounds.copy(band = i, bandFull = if (sounds.band?.held == i.held) sounds.bandFull else i.held)
+    })
+    val part = open
     AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.sound), style = Type.item) },
+        onDismissRequest = { if (open != null) open = null else onClose() },
+        title = {
+            if (part == null) Text(stringResource(R.string.sound), style = Type.item)
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                IconAction(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), { open = null }, Modifier.offset(x = (-12).dp))
+                Text(name(part) ?: stringResource(R.string.sound), style = Type.item)
+            }
+        },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                val hands = listOf(Instrument.PIANO, Instrument.STEEL)
-                if (staves.any { it >= 2 }) {
-                    choice(stringResource(R.string.voice), hands, sounds.voice) { onChange(sounds.copy(voice = it!!)) }
+            // je Ansicht ein eigener Rollstand: die Liste beginnt oben
+            if (part != null) Column(Modifier.verticalScroll(remember(part) { androidx.compose.foundation.ScrollState(0) })) {
+                // Ein Bass spielt nur die tiefste Linie – für die rechte Hand oder beide zusammen bliebe von der Musik nichts übrig
+                val bass = part == Part.LEFT || part == Part.LINE || part == Part.VOICE && (score.third == Third.PEDAL || score.third == Third.BASS) || !hands && part == Part.ALL
+                if (part == Part.BAND) {
+                    // nur hier: Wer ohne Begleitung spielt, soll den Text nicht jedes Mal lesen (Gideon 27.12.2026)
+                    Text(stringResource(R.string.accompaniment_desc), style = Type.small, color = ink.ink2)
                     Spacer(Modifier.height(16.dp))
+                    Chips(listOf(null), sounds.band, stringResource(R.string.accompaniment_off)) { pick(part, null) }
+                    Spacer(Modifier.height(24.dp))
                 }
-                // nur ein Notensystem: keine Hände unterscheiden
-                choice(if (1 in staves) stringResource(R.string.right_hand) else null, hands, sounds.right) { onChange(sounds.copy(right = it!!)) }
-                if (1 in staves) {
-                    Spacer(Modifier.height(16.dp))
-                    choice(stringResource(R.string.left_hand), hands + Instrument.BASS, sounds.left) { onChange(sounds.copy(left = it!!)) }
-                    if (sounds.left == Instrument.BASS) { Spacer(Modifier.height(6.dp)); Text(stringResource(R.string.sound_bass_desc), style = Type.small, color = ink.ink2) }
+                for ((title, group) in GROUPS) {
+                    val all = group.filter { if (part == Part.BAND) it in Sounds.FOR_BAND else bass || !it.line }
+                    if (all.isEmpty()) continue
+                    Text(stringResource(title), style = Type.title.copy(fontSize = 21.sp, lineHeight = 25.sp, letterSpacing = 0.sp), color = ink.ink, modifier = Modifier.semantics { heading() })
+                    Spacer(Modifier.height(8.dp))
+                    Chips(all, now(part), "") { pick(part, it) }
+                    Spacer(Modifier.height(24.dp))
                 }
-                Spacer(Modifier.height(22.dp))
-                if (chords) {
-                    choice(stringResource(R.string.accompaniment), listOf(null, Instrument.STEEL), sounds.band, stringResource(R.string.accompaniment_off)) { onChange(sounds.copy(band = it)) }
-                    Spacer(Modifier.height(6.dp))
-                } else { Text(stringResource(R.string.accompaniment), style = Type.label, color = ink.ink2); Spacer(Modifier.height(6.dp)) }
-                Text(stringResource(if (chords) R.string.accompaniment_desc else R.string.accompaniment_none), style = Type.small, color = ink.ink2)
+                if (now(part)?.line == true) Text(stringResource(R.string.sound_bass_desc), style = Type.small, color = ink.ink2)
+            } else Column(Modifier.verticalScroll(rememberScrollState())) {
+                val parts = buildList {
+                    // wie auf dem Blatt: Stimmen über den Händen, Pedal und Bass darunter
+                    val under = score.third == Third.PEDAL || score.third == Third.BASS
+                    if (score.third != null && !under) add(Part.VOICE)
+                    if (ens != null && !hands) return@buildList
+                    if (split) { add(Part.RIGHT); add(Part.LEFT) } else add(Part.ALL)
+                    if (under) add(Part.VOICE)
+                }
+                for (v in ens?.voices.orEmpty()) Choice(voiceName(ens!!, v.staff), stringResource(sounds.of(v.staff).label)) { line = v.staff; open = Part.LINE }
+                for (p in parts) Choice(name(p), stringResource(now(p)!!.label)) { open = p }
+                if (hands) SettingsSwitch(stringResource(R.string.hands_separate), split) { on ->
+                    split = on
+                    if (!on && sounds.left != sounds.right) onChange(sounds.copy(left = sounds.right))
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.accompaniment), style = Type.item, color = ink.ink, modifier = Modifier.semantics { heading() })
+                Spacer(Modifier.height(8.dp))
+                Choice(null, sounds.band?.let { stringResource(it.label) } ?: stringResource(R.string.accompaniment_off)) { open = Part.BAND }
+                if (sounds.band != null) {
+                    val broken = stringResource(R.string.accompaniment_broken); val full = stringResource(R.string.accompaniment_full)
+                    Chips(listOf(false, true), sounds.bandFull, { if (it) full else broken }) { onChange(sounds.copy(bandFull = it)) }
+                }
             }
         },
         confirmButton = { TextButton(onClose) { Text(stringResource(R.string.done)) } },
     )
+}
+
+/** Zeile, die zur Auswahl führt: [title] klein darüber, darunter die jetzige Wahl. */
+@Composable
+private fun Choice(title: String?, value: String, onClick: () -> Unit) {
+    val ink = LocalInk.current
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, ink.line, RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            title?.let { Text(it, style = Type.small, color = ink.ink2) }
+            Text(value, style = Type.item, color = ink.ink)
+        }
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = ink.ink2)
+    }
+}
+
+/** Umbrechende Knöpfe, einer davon gewählt – auch in Sprachen mit langen Namen alles auf einen Blick. [off]: Text für null. */
+@Composable
+private fun Chips(options: List<Instrument?>, now: Instrument?, off: String, pick: (Instrument?) -> Unit) {
+    val names = options.associateWith { if (it == null) off else stringResource(it.label) }
+    Chips(options, now, { names.getValue(it) }, pick)
+}
+
+@Composable
+private fun <T> Chips(options: List<T>, now: T, name: (T) -> String, pick: (T) -> Unit) {
+    val ink = LocalInk.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
+        for (o in options) {
+            val on = o == now
+            Text(
+                name(o), style = Type.label, color = if (on) ink.bg else ink.ink2,
+                modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(if (on) ink.ink else ink.bg.copy(alpha = 0f)).border(1.dp, if (on) ink.ink else ink.line, RoundedCornerShape(18.dp))
+                    .selectable(on, role = Role.RadioButton) { pick(o) }.padding(horizontal = 13.dp, vertical = 9.dp),
+            )
+        }
+    }
 }

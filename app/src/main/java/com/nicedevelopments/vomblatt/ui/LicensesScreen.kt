@@ -25,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 private val CREDITS = listOf(
     R.string.lic_piano_title to R.string.lic_piano,
     R.string.lic_guitar_title to R.string.lic_guitar,
+    R.string.lic_electric_title to R.string.lic_electric,
+    R.string.lic_instruments_title to R.string.lic_instruments,
     R.string.lic_omr_title to R.string.lic_omr,
     R.string.lic_music_font_title to R.string.lic_music_font,
     R.string.lic_font_title to R.string.lic_font,

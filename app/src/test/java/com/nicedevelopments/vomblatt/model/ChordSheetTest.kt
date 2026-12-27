@@ -29,8 +29,26 @@ class ChordSheetTest {
     @Test fun ohne_text_stehen_takte() {
         val s = load("en", "x").copy(lyrics = emptyList())
         val t = ChordSheet.of(s).text()
-        assertTrue(t, "| C | % | G | C |\n| F | C | F | C |\n| G7 | C  Am | C  G7 | C |" in t)
-        assertTrue("| C . . . . . | . . . . . . | G . . . . . | C . . . . . |" in ChordSheet.of(s).chordPro())
+        assertTrue(t, "| C  | %     | G     | C |\n| F  | C     | F     | C |\n| G7 | C  Am | C  G7 | C |" in t)
+        // Schalter „Mit Liedtext“ aus: dasselbe Blatt
+        assertEquals(t, ChordSheet.of(load("en", "x"), lyrics = false).text())
+        assertTrue("| C . . . . .  | . . . . . .  | G . . . . .  | C . . . . . |" in ChordSheet.of(s).chordPro())
+    }
+
+    /** Zeilen mit gleich vielen Takten sind gleich breit, Taktstriche stehen untereinander – auch mit Wiederholungszeichen mitten in der Zeile. */
+    @Test fun taktstriche_untereinander() {
+        val base = load("en", "x").copy(lyrics = emptyList())
+        val s = base.copy(measures = base.measures.mapIndexed { i, m -> m.copy(repeatStart = i == 4, repeatEnd = i == 1 || i == 11) })
+        for (t in listOf(base, s).flatMap { listOf(ChordSheet.of(it).text(), ChordSheet.of(it).chordPro()) }) {
+            println(t)
+            val rows = t.lines().filter { it.startsWith("|") }
+            assertEquals(3, rows.size)
+            assertEquals(1, rows.map { r -> r.indices.filter { r[it] == '|' } }.toSet().size)
+        }
+        val rows = ChordSheet.of(s).text().lines().filter { it.startsWith("|") }
+        assertTrue(rows[0], Regex("%\\s+:\\|").containsMatchIn(rows[0]))
+        assertTrue(rows[1], rows[1].startsWith("|: F"))
+        assertTrue(rows[2], rows[2].endsWith(":|"))
     }
 
     /** Strophen in den ersten sechs Takten, danach eine gemeinsame Textzeile: Refrain einmal nach den Strophen. */
@@ -48,7 +66,7 @@ class ChordSheetTest {
         val s = load("en", "x").let { sc -> sc.copy(lyrics = sc.lyrics.filter { it.verse == 1 && it.measure >= 4 && it.measure !in 6..8 }) }
         val t = ChordSheet.of(s).text()
         println(t)
-        assertTrue("| C | % | G | C |\nF" in t)
+        assertTrue("| C | % | G  | C |\nF" in t)
         assertTrue("| F | C | G7 |" in t)
     }
 

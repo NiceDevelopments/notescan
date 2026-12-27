@@ -33,11 +33,14 @@ object MidiFile {
 
         val tracks = ArrayList<List<Ev>>()
         tracks.add(conductor(score, perf, tempo, starts))
-        val staves = perf.notes.map { it.staff }.distinct().sorted()
+        val staves = perf.notes.map { it.staff }.distinct().sortedBy { score.rows.indexOf(it) }
         for (staff in staves) {
-            val ch = staff.coerceIn(0, 8)
+            // Kanal 10 (9) gehört dem Schlagzeug
+            val ch = (if (score.ensemble == null) staff else staves.indexOf(staff)).let { if (it >= 9) it + 1 else it }.coerceIn(0, 15)
             val evs = ArrayList<Ev>()
-            val name = if (staves.size == 1) score.title else when (staff) { 0 -> "Right hand"; 1 -> "Left hand"; else -> "Voice" + if (staves.count { it >= 2 } > 1) " ${staff - 1}" else "" }
+            val e = score.ensemble
+            val name = if (staves.size == 1) score.title else if (e != null && (staff > 1 || 1 !in staves)) e.line(staff)?.name?.ifEmpty { null } ?: "Voice ${e.voices.indexOfFirst { it.staff == staff } + 1}"
+            else when (staff) { 0 -> "Right hand"; 1 -> "Left hand"; score.below?.staff -> if (score.below.pedal) "Pedals" else "Bass"; else -> "Voice" + if (staves.count { it >= 2 } > 1) " ${staff - 1}" else "" }
             evs.add(Ev(0, 0, meta(3, name.toByteArray())))
             evs.add(Ev(0, 0, byteArrayOf((0xC0 or ch).toByte(), 0))) // Flügel
             for (p in perf.pedals) {

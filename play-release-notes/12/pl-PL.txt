@@ -1,0 +1,7 @@
+• Nuty wielogłosowe: tria, kwartety, zespoły dęte i małe partytury są odczytywane ze wszystkimi głosami.
+• Linia odtwarzania porusza się równiej.
+
+Nowości w NoteScan Pro:
+• 26 instrumentów; każdy głos ma własne brzmienie i można go wyciszyć.
+• Akordy są proponowane na podstawie nut, gdy nie ma ich na kartce.
+• Akompaniament z wybranym instrumentem.

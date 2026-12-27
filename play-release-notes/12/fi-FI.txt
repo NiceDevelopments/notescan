@@ -1,0 +1,7 @@
+• Moniääniset nuotit: triot, kvartetot, puhallinyhtyeet ja pienet partituurit luetaan kaikkine äänineen.
+• Toistoviiva liikkuu tasaisemmin.
+
+Uutta NoteScan Prossa:
+• 26 soitinta; jokaisella äänellä on oma sointinsa, ja sen voi mykistää.
+• Soinnut ehdotetaan nuoteista, jos niitä ei ole painettu sivulle.
+• Säestys valitsemallasi soittimella.

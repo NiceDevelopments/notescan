@@ -9,13 +9,25 @@ import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Klänge im Kleinterz-Abstand: Flügel (Salamander Grand Piano V3, Alexander Holm, CC-BY 3.0), Gitarren und E-Bass
- * (Meta-open-sound, CC0). Drei Anschlagstufen, beim Bass nur eine. Dekodiert wird erst bei Bedarf und dann im Speicher gehalten.
+ * Klänge im Kleinterz-Abstand: Flügel (Salamander Grand Piano V3, Alexander Holm, CC-BY 3.0), Gitarre und E-Bass
+ * (Meta-open-sound, CC0), die übrigen aus MuseScore_General (MIT). Drei Anschlagstufen oder nur eine ([Instrument.layers]). Dekodiert wird erst bei Bedarf und dann im Speicher gehalten.
  */
 class SampleBank(private val context: Context) {
 
-    /** [data]: [channels] = 1 (Gitarren, Bass) oder 2 Werte je Frame. */
-    class Sample(val data: ShortArray, val frames: Int, val rootMidi: Int, val channels: Int = 2)
+    /** [data]: [channels] = 1 oder 2 Werte je Frame. Ist [loopEnd] > 0, geht es dort bei [loopStart] weiter, solange der Ton gehalten wird. */
+    class Sample(val data: ShortArray, val frames: Int, val rootMidi: Int, val channels: Int = 2, val loopStart: Int = 0, val loopEnd: Int = 0, val gain: Float = 1f)
+
+    /** Pegel je Aufnahme (tools/mix_levels.py): jeder Ton jedes Instruments klingt bei gleichem Anschlag gleich laut. */
+    private val levels: Map<String, Float> by lazy {
+        context.assets.open("levels.txt").bufferedReader().useLines { all -> all.filter { it.isNotBlank() }.associate { l -> l.split(' ').let { (k, g) -> k to g.toFloat() } } }
+    }
+
+    /** Schleifen der gehaltenen Klänge: „ordner/ton“ → Anfang, Ende in Frames. */
+    private val loops: Map<String, IntRange> by lazy {
+        context.assets.open("loops.txt").bufferedReader().useLines { all ->
+            all.filter { it.isNotBlank() }.associate { l -> l.split(' ').let { (k, a, b) -> k to a.toInt()..b.toInt() } }
+        }
+    }
 
     enum class Layer(val tag: String) { P("p"), M("m"), F("f") }
 
@@ -24,7 +36,7 @@ class SampleBank(private val context: Context) {
     private fun key(inst: Instrument, root: Int, layer: Layer) = "${inst.folder}/${root}_${layer.tag}"
 
     /** Anschlagstufen, die es für das Instrument gibt. */
-    fun layers(inst: Instrument): List<Layer> = if (inst == Instrument.BASS) listOf(Layer.M) else Layer.entries
+    fun layers(inst: Instrument): List<Layer> = if (inst.layers == 1) listOf(Layer.M) else Layer.entries
 
     fun get(inst: Instrument, root: Int, layer: Layer): Sample? = cache[key(inst, root, layer)]
 
@@ -54,14 +66,14 @@ class SampleBank(private val context: Context) {
         val key = key(inst, root, layer)
         cache[key]?.let { return it }
         val t0 = System.nanoTime()
-        val s = runCatching { decode("$key.ogg", root) }
+        val s = runCatching { decode("$key.ogg", root, loops["${inst.folder}/$root"], levels[key] ?: 1f) }
             .onFailure { android.util.Log.e("VomBlatt", "Sample $key", it) }.getOrNull() ?: return null
         android.util.Log.d("VomBlatt", "Sample $key ${s.frames} Frames in ${(System.nanoTime() - t0) / 1_000_000} ms")
         cache[key] = s
         return s
     }
 
-    private fun decode(asset: String, root: Int): Sample {
+    private fun decode(asset: String, root: Int, loop: IntRange?, gain: Float): Sample {
         val afd = context.assets.openFd(asset)
         val ex = MediaExtractor()
         ex.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
@@ -107,6 +119,9 @@ class SampleBank(private val context: Context) {
             }
         }
         codec.stop(); codec.release(); ex.release()
-        return Sample(out.copyOf(n), n / channels, root, channels)
+        val frames = n / channels
+        // Schleife nur, wenn der Decoder wirklich so viel geliefert hat (ein Frame mehr für die Zwischenwerte)
+        val ok = loop != null && loop.last + 1 < frames
+        return Sample(out.copyOf(n), frames, root, channels, if (ok) loop!!.first else 0, if (ok) loop!!.last else 0, gain)
     }
 }

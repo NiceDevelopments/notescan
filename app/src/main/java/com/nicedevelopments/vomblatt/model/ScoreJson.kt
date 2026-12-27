@@ -5,8 +5,8 @@ import org.json.JSONObject
 
 /** Speicherformat für bearbeitete Stücke. Bewusst schlicht und verlustfrei für das App-Modell. */
 object ScoreJson {
-    /** 2 = mit Dynamik, Bögen, Verzierungen, Triolen, Vorschlägen, Volta, 8va; 3 = Schlüsselwechsel im Takt; 4 = Auftakte; 5 = Liedtext. */
-    const val VERSION = 5
+    /** 2 = mit Dynamik, Bögen, Verzierungen, Triolen, Vorschlägen, Volta, 8va; 3 = Schlüsselwechsel im Takt; 4 = Auftakte; 5 = Liedtext; 6 = System unter dem Klavier; 7 = mehrstimmige Sätze. */
+    const val VERSION = 7
 
     fun version(text: String): Int = runCatching { JSONObject(text).optInt("v", 1) }.getOrDefault(1)
 
@@ -32,6 +32,12 @@ object ScoreJson {
         if (s.lyrics.isNotEmpty()) put("lyr", JSONArray().apply {
             for (l in s.lyrics) put(JSONArray().put(l.measure).put(l.tick).put(l.verse).put(l.text).put(l.hyphen))
         })
+        s.below?.let { put("below", JSONObject().put("st", it.staff).put("ped", it.pedal)) }
+        s.ensemble?.let { e ->
+            put("ens", JSONObject()
+                .put("lines", JSONArray().apply { for (l in e.lines) put(JSONArray().put(l.staff).put(l.name).put(l.shift?.chromatic ?: 0).put(l.shift?.diatonic ?: 0)) })
+                .put("groups", JSONArray().apply { for (g in e.groups) put(JSONArray().put(g.first).put(g.last).put(g.brace).put(g.bars).put(g.sign)) }))
+        }
         if (s.slurs.isNotEmpty()) put("slurs", JSONArray().apply {
             for (sl in s.slurs) put(JSONArray().put(sl.from).put(sl.to))
         })
@@ -152,6 +158,16 @@ object ScoreJson {
         val lyrics = if (ls == null) emptyList() else (0 until ls.length()).map { i ->
             ls.getJSONArray(i).let { Lyric(it.getInt(0), it.getInt(1), it.getInt(2), it.getString(3), it.getBoolean(4)) }
         }
-        return Score(o.getString("title"), o.getInt("tempo"), measures, pedals, dynamics, slurs, words, harm, pins, lyrics)
+        return Score(o.getString("title"), o.getInt("tempo"), measures, pedals, dynamics, slurs, words, harm, pins, lyrics,
+            o.optJSONObject("below")?.let { Below(it.getInt("st"), it.getBoolean("ped")) },
+            o.optJSONObject("ens")?.let { e ->
+                val lines = e.getJSONArray("lines"); val groups = e.getJSONArray("groups")
+                Ensemble(
+                    (0 until lines.length()).map { i -> lines.getJSONArray(i).let { l ->
+                        PartLine(l.getInt(0), l.getString(1), Shift(l.getInt(2), l.getInt(3)).takeIf { it.chromatic != 0 || it.diatonic != 0 })
+                    } },
+                    (0 until groups.length()).map { i -> groups.getJSONArray(i).let { PartGroup(it.getInt(0), it.getInt(1), it.getBoolean(2), it.getBoolean(3), it.getBoolean(4)) } },
+                )
+            })
     }
 }

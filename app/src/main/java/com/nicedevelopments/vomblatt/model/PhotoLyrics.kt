@@ -46,7 +46,7 @@ object PhotoLyrics {
         val out = ArrayList<Lyric>()
         for ((si, rows) in lines(texts, systems)) {
             val here = anchors.filter { it.system == si }
-            val notes = (here.filter { it.staff != 1 }.ifEmpty { here }).distinctBy { it.measure to it.tick }.sortedWith(compareBy({ it.measure }, { it.tick }))
+            val notes = (here.filter { it.staff != 1 && it.staff != score.below?.staff }.ifEmpty { here }).distinctBy { it.measure to it.tick }.sortedWith(compareBy({ it.measure }, { it.tick }))
             if (notes.isEmpty()) continue
             val ls = systems[si].ls
             rows.forEachIndexed { v, row ->
@@ -104,6 +104,8 @@ object PhotoLyrics {
             // Satzzeichenreste, Lautstärke („mf“), Fingersätze
             if (letters.isEmpty() || letters.all { it.text.trim() in DYNAMICS }) continue
             if (isGrand(g) && letters.size < 3) continue
+            // Akkordzeile unter dem letzten System (Satz ohne Klavier)
+            if (next == null && letters.size >= 2 && letters.all { PhotoMarks.chordOf(it.text.trim()) != null }) continue
             // die Akkordzeile des nächsten Systems, die Zeile mit den Rechten
             if (letters.count { PhotoMarks.chordOf(it.text) != null } * 10 >= letters.size * 6 && next != null && row.y > to - 6 * ls) continue
             if (CREDIT.containsMatchIn(row.words.joinToString(" ") { it.text })) break

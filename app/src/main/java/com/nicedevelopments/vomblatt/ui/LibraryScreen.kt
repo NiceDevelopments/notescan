@@ -375,7 +375,7 @@ private fun SettingsDialog(
 }
 
 @Composable
-private fun SettingsSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SettingsSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val ink = LocalInk.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),

@@ -12,7 +12,7 @@ object MusicXmlWriter {
 
     fun write(score: Score, tempo: Int = score.tempo): String {
         val o = Out()
-        val voices = score.staves.filter { it >= 2 }
+        val voices = score.staves.filter { it >= 2 && it != score.below?.staff }
         val piano = score.staves.filter { it < 2 }
         o.line("""<?xml version="1.0" encoding="UTF-8" standalone="no"?>""")
         o.line("""<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">""")
@@ -20,11 +20,31 @@ object MusicXmlWriter {
         o.line("<work><work-title>${esc(score.title)}</work-title></work>")
         o.line("<identification><encoding><software>NoteScan</software></encoding></identification>")
         o.line("<part-list>")
+        score.ensemble?.let { e ->
+            // Parts von oben nach unten; die beiden Klavierzeilen sind einer
+            val parts = score.rows.filter { it != 1 }.map { if (it == 0 && 1 in score.rows) listOf(0, 1) else listOf(it) }
+            fun partOf(line: Int) = e.lines.getOrNull(line)?.let { l -> parts.indexOfFirst { l.staff in it } } ?: -1
+            val groups = e.groups.map { Triple(partOf(it.first), partOf(it.last), it) }.filter { it.first >= 0 && it.second > it.first }
+            parts.forEachIndexed { i, sts ->
+                groups.forEachIndexed { k, (from, _, g) -> if (from == i) o.line("<part-group type=\"start\" number=\"${k + 1}\">" +
+                    (if (g.sign) "<group-symbol>${if (g.brace) "brace" else "bracket"}</group-symbol>" else "") + "<group-barline>${if (g.bars) "yes" else "no"}</group-barline></part-group>") }
+                val name = e.line(sts[0])?.name?.ifEmpty { null } ?: if (sts.size > 1) "Piano" else "Voice ${i + 1}"
+                o.line("<score-part id=\"P${i + 1}\"><part-name>${esc(name)}</part-name></score-part>")
+                groups.forEachIndexed { k, (_, to, _) -> if (to == i) o.line("<part-group type=\"stop\" number=\"${k + 1}\"/>") }
+            }
+            o.line("</part-list>")
+            val main = parts.indexOfFirst { 0 in it }
+            parts.forEachIndexed { i, sts -> part(o, score, "P${i + 1}", sts, tempo, first = i == 0, directions = i == main) }
+            o.line("</score-partwise>")
+            return o.sb.toString()
+        }
         voices.forEachIndexed { i, _ -> o.line("""<score-part id="P${i + 1}"><part-name>Voice${if (voices.size > 1) " ${i + 1}" else ""}</part-name></score-part>""") }
-        o.line("""<score-part id="P${voices.size + 1}"><part-name>Piano</part-name></score-part>""")
+        o.line("""<score-part id="P${voices.size + 1}"><part-name>${if (score.below?.pedal == true) "Organ" else "Piano"}</part-name></score-part>""")
+        score.below?.let { o.line("""<score-part id="P${voices.size + 2}"><part-name>${if (it.pedal) "Pedals" else "Bass"}</part-name></score-part>""") }
         o.line("</part-list>")
         voices.forEachIndexed { i, st -> part(o, score, "P${i + 1}", listOf(st), tempo, first = i == 0, directions = false) }
         part(o, score, "P${voices.size + 1}", piano, tempo, first = voices.isEmpty(), directions = true)
+        score.below?.let { part(o, score, "P${voices.size + 2}", listOf(it.staff), tempo, first = false, directions = false) }
         o.line("</score-partwise>")
         return o.sb.toString()
     }
@@ -35,6 +55,7 @@ object MusicXmlWriter {
     private fun part(o: Out, score: Score, id: String, staves: List<Int>, tempo: Int, first: Boolean, directions: Boolean) {
         o.line("""<part id="$id">""")
         val two = staves.size > 1
+        val shift = score.ensemble?.line(staves[0])?.shift
         fun local(staff: Int) = staves.indexOf(staff) + 1
         fun staffTag(staff: Int) = if (two) "<staff>${local(staff)}</staff>" else ""
         val slurFrom = score.slurs.withIndex().groupBy { it.value.from }
@@ -48,7 +69,7 @@ object MusicXmlWriter {
             v.sortedWith(compareBy({ it.measure }, { it.tick })).zipWithNext().filter { it.first.hyphen }.map { it.second }
         }.toSet()
         val syllabic = { l: Lyric -> if (l in joined) (if (l.hyphen) "middle" else "end") else if (l.hyphen) "begin" else "single" }
-        score.measures.forEachIndexed { mi, m ->
+        score.written.measures.forEachIndexed { mi, m ->
             val prev = score.measures.getOrNull(mi - 1)
             val number = score.numbers[mi]
             val implicit = if (m.actual > 0) """ implicit="yes"""" else ""
@@ -61,10 +82,11 @@ object MusicXmlWriter {
             val clefs = staves.filter { prev == null || prevClef(prev, it) != m.clefs[it] }
             if (prev == null || prev.fifths != m.fifths || prev.beats != m.beats || prev.beatType != m.beatType || clefs.isNotEmpty()) {
                 o.line("<attributes>" + (if (prev == null) "<divisions>$TPQ</divisions>" else "") +
-                    (if (prev == null || prev.fifths != m.fifths) "<key><fifths>${m.fifths}</fifths></key>" else "") +
+                    (if (prev == null || prev.fifths != m.fifths) "<key><fifths>${score.key(staves[0], m)}</fifths></key>" else "") +
                     (if (prev == null || prev.beats != m.beats || prev.beatType != m.beatType) "<time><beats>${m.beats}</beats><beat-type>${m.beatType}</beat-type></time>" else "") +
                     (if (prev == null && two) "<staves>${staves.size}</staves>" else "") +
-                    clefs.joinToString("") { clef(m.clefs[it], if (two) local(it) else 0) } + "</attributes>")
+                    clefs.joinToString("") { clef(m.clefs[it], if (two) local(it) else 0) } +
+                    (if (prev == null && shift != null) transpose(shift) else "") + "</attributes>")
             }
             val marks = ArrayList<At>()
             fun dir(tick: Int, inner: String, placement: String = "above", staff: Int = 0, sound: String = "") =
@@ -139,7 +161,14 @@ object MusicXmlWriter {
     private fun prevClef(m: Measure, staff: Int): Clef = m.clefAt(staff, Int.MAX_VALUE)
 
     private fun clef(c: Clef, number: Int) =
-        "<clef${if (number > 0) " number=\"$number\"" else ""}><sign>${if (c == Clef.TREBLE) "G" else "F"}</sign><line>${if (c == Clef.TREBLE) 2 else 4}</line></clef>"
+        "<clef${if (number > 0) " number=\"$number\"" else ""}><sign>${c.sign}</sign><line>${c.line}</line>${if (c == Clef.TREBLE_8) "<clef-octave-change>-1</clef-octave-change>" else ""}</clef>"
+
+    /** Ganze Oktaven stehen im MusicXML für sich (Tenorsaxophon: −2 Halbtöne und eine Oktave). */
+    private fun transpose(s: Shift): String {
+        val octaves = s.chromatic / 12
+        return "<transpose><diatonic>${s.diatonic - 7 * octaves}</diatonic><chromatic>${s.chromatic - 12 * octaves}</chromatic>" +
+            (if (octaves != 0) "<octave-change>$octaves</octave-change>" else "") + "</transpose>"
+    }
 
     private val KNOWN = setOf("p", "pp", "ppp", "pppp", "f", "ff", "fff", "ffff", "mp", "mf", "sf", "sfp", "fp", "rf", "rfz", "sfz", "sffz", "fz")
 

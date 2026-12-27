@@ -56,6 +56,8 @@ internal fun File.put(text: String) {
 data class PlayState(
     val tempo: Int?, val right: Boolean = true, val left: Boolean = true, val voice: Boolean = true,
     val sounds: com.nicedevelopments.vomblatt.model.Sounds = com.nicedevelopments.vomblatt.model.Sounds(),
+    /** Stumme Stimmen eines mehrstimmigen Satzes. */
+    val muted: Set<Int> = emptySet(),
 )
 
 /** Ablage im App-Speicher: je Stück ein Ordner mit Foto, Original-MusicXML und bearbeiteter Fassung. */
@@ -97,7 +99,9 @@ class Library(context: Context) {
         val piano = com.nicedevelopments.vomblatt.model.Instrument.PIANO
         PlayState(
             if (o.has("tempo")) o.getInt("tempo") else null, o.optBoolean("right", true), o.optBoolean("left", true), o.optBoolean("voice", true),
-            com.nicedevelopments.vomblatt.model.Sounds(sound("rightSound") ?: piano, sound("leftSound") ?: piano, sound("voiceSound") ?: piano, sound("band")),
+            com.nicedevelopments.vomblatt.model.Sounds(sound("rightSound") ?: piano, sound("leftSound") ?: piano, sound("voiceSound") ?: piano, sound("band"), o.optBoolean("bandFull"),
+                o.optJSONObject("parts")?.let { p -> p.keys().asSequence().mapNotNull { k -> com.nicedevelopments.vomblatt.model.Instrument.entries.firstOrNull { it.folder == p.optString(k) }?.let { i -> k.toInt() to i } }.toMap() } ?: emptyMap()),
+            o.optJSONArray("muted")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
         )
     }.getOrDefault(PlayState(null))
 
@@ -106,7 +110,9 @@ class Library(context: Context) {
             if (info.dir.exists()) runCatching {
                 File(info.dir, "play.json").put(JSONObject().apply { st.tempo?.let { put("tempo", it) }; put("right", st.right); put("left", st.left); put("voice", st.voice)
                     val s = st.sounds
-                    put("rightSound", s.right.folder); put("leftSound", s.left.folder); put("voiceSound", s.voice.folder); s.band?.let { put("band", it.folder) }
+                    put("rightSound", s.right.folder); put("leftSound", s.left.folder); put("voiceSound", s.voice.folder); s.band?.let { put("band", it.folder) }; put("bandFull", s.bandFull)
+                    if (s.parts.isNotEmpty()) put("parts", JSONObject().apply { for ((k, i) in s.parts) put("$k", i.folder) })
+                    if (st.muted.isNotEmpty()) put("muted", org.json.JSONArray(st.muted.toList()))
                 }.toString())
             }
         }
@@ -175,6 +181,10 @@ class Library(context: Context) {
             }.getOrElse { saved }.let { com.nicedevelopments.vomblatt.model.Upbeat.mark(it) }.let { sc ->
                 if (sc.lyrics.isNotEmpty() || !source.exists()) sc
                 else runCatching { sc.copy(lyrics = source.inputStream().use { MusicXml.parse(it, info.title) }.lyrics) }.getOrDefault(sc)
+            }.let { sc ->
+                // vor 6: Das Orgelpedal stand als Stimme über dem Klavier
+                if (sc.below != null || sc.ensemble != null || ScoreJson.version(text) >= 6 || !source.exists() || sc.staves.none { it >= 2 }) sc
+                else runCatching { sc.copy(below = source.inputStream().use { MusicXml.parse(it, info.title) }.below) }.getOrDefault(sc)
             }
             File(info.dir, "score.json").put(ScoreJson.write(upgraded))
             return upgraded

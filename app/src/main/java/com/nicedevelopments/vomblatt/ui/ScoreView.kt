@@ -98,6 +98,13 @@ private fun engrave(
             if (abs(cx - x) > worst) { worst = abs(cx - x); where = "Takt ${mi + 1} Tick $t – Spalten " + slots.joinToString { (tt, xx) -> "$tt:%.0f".format(xx) } }
         }
         android.util.Log.d("VomBlatt", "Zeitbalken-Prüfung: größte Abweichung %.1f px (%.2f Linienabstände) bei %s".format(worst, worst / sp, where))
+        // Läuft er gleichmäßig? Kleinstes und größtes Tempo je Zeile gegenüber ihrem Mittel, größter Wechsel von Tick zu Tick
+        for ((sys, boxes) in layout.measures.groupBy { it.system }) {
+            val xs = boxes.sortedBy { it.index }.flatMap { mb -> (0 until score.measures[mb.index].length).mapNotNull { cursorX(layout, mb.index, it.toFloat()) } }
+            val v = xs.zipWithNext { a, b -> b - a }
+            if (v.size > 2) android.util.Log.d("VomBlatt", "Zeitbalken-Tempo Zeile ${sys + 1}: %.2f–%.2f des Mittels, größter Wechsel %.2f".format(
+                v.min() / v.average(), v.max() / v.average(), v.zipWithNext { a, b -> abs(a - b) }.max() / v.average()))
+        }
         // Wie weit mussten Noten vom gleichmäßigen Zeitabstand abweichen (Vorzeichen, Schlüssel)?
         var shift = 0f; var shiftWhere = ""; var shifted = 0
         for ((mi, slots) in layout.slotX) {
@@ -115,8 +122,8 @@ private fun engrave(
     return layout
 }
 
-/** Zeitbalken; [top]/[bottom] = oberste Linie des obersten und des unteren Systems, wenn er zwischen zwei Zeilen gleitet. */
-data class Cursor(val measure: Int, val x: Float, val top: Float = Float.NaN, val bottom: Float = Float.NaN)
+/** Zeitbalken: notierter Takt und Lage im Notenbild. */
+data class Cursor(val measure: Int, val x: Float)
 
 /** Wo im Notenbild gedrückt gehalten wurde: auf einer Note oder an einer leeren Stelle eines Systems. */
 sealed interface Hold {
@@ -293,7 +300,7 @@ fun ScoreCanvas(
             fillPaint.color = ink.accentSoft.toArgb()
             for (mb in layout.measures) if (mb.index in loop) {
                 val s = layout.systems[mb.system]
-                c.drawRect(mb.rect.left, s.staffTops.min() - sp * 1.2f, mb.rect.right, s.staffTops[1] + sp * 5.2f, fillPaint)
+                c.drawRect(mb.rect.left, s.staffTops.min() - sp * 1.2f, mb.rect.right, s.staffTops.max() + sp * 5.2f, fillPaint)
             }
         }
         // Cursor
@@ -302,8 +309,8 @@ fun ScoreCanvas(
                 val s = layout.systems[mb.system]
                 // Zeitbalken: eine feine Linie mit leichtem Schein, über das ganze Klaviersystem
                 val x = cursor.x + sp * 0.6f
-                val t = if (cursor.top.isNaN()) s.staffTops.min() else cursor.top
-                val b = if (cursor.bottom.isNaN()) s.staffTops[1] else cursor.bottom
+                val t = s.staffTops.min()
+                val b = s.staffTops.max()
                 fillPaint.color = ink.accent.copy(alpha = 0.14f).toArgb()
                 c.drawRect(x - sp * 0.45f, t - sp * 1.5f, x + sp * 0.45f, b + sp * 5.5f, fillPaint)
                 fillPaint.color = ink.accent.toArgb()
@@ -414,33 +421,8 @@ fun tickAtX(layout: Layout, measure: Int, x: Float): Int {
     return best
 }
 
-/** x-Position des Cursors aus Takt und Tick (zwischen den Notenspalten interpoliert). */
+/** x-Position des Zeitbalkens aus Takt und Tick, auf der durchgehenden Bahn der Zeile ([ScorePath]). */
 fun cursorX(layout: Layout, measure: Int, tick: Float): Float? {
-    // Innerhalb eines Takts mit gleichbleibender Geschwindigkeit: von der ersten Notenspalte bis zur ersten Note des
-    // nächsten Takts derselben Zeile (sonst bis zum Taktende). Kein Abbremsen und Beschleunigen an den Notenspalten.
-    val slots = layout.slotX[measure] ?: return null
-    if (slots.size < 2) return slots.firstOrNull()?.second
-    val sys = layout.measures.firstOrNull { it.index == measure }?.system
-    val nextFirst = layout.measures.firstOrNull { it.index == measure + 1 }
-        ?.takeIf { it.system == sys }?.let { layout.slotX[measure + 1]?.firstOrNull()?.second }
-    val length = slots.last().first.coerceAtLeast(1)
-    val x0 = slots.first().second
-    val t0 = slots.first().first.coerceAtMost(length - 1)
-    // letzter Takt der Zeile: im Takt der Noten weiterlaufen (aus erster und letzter Notenspalte), nicht aufs Taktende
-    val real = slots.dropLast(1)
-    // Im Original-Layout stehen die Notenanfänge eines Takts im Zeitabstand: Geschwindigkeit aus den Notenspalten
-    // selbst (dann steht der Balken exakt über jeder Note); sonst bis zur ersten Note des nächsten Takts
-    val ownRate = real.size >= 2 && real.last().first > real.first().first && (layout.photoFrame != null || nextFirst == null)
-    val x1 = if (ownRate) x0 + (real.last().second - real.first().second) / (real.last().first - real.first().first) * (length - t0)
-    else nextFirst ?: slots.last().second
-    // Im Original-Layout exakt über jeder Note: Musste eine Note einem Vorzeichen oder Schlüssel ausweichen, läuft der
-    // Balken zwischen den Notenspalten (dort kurz schneller/langsamer), sonst gleichmäßig
-    if (ownRate && layout.photoFrame != null && tick >= real.first().first && tick <= real.last().first) {
-        var i = 0
-        while (i < real.size - 2 && real[i + 1].first <= tick) i++
-        val (ta, xa) = real[i]; val (tb, xb) = real[i + 1]
-        return xa + (xb - xa) * ((tick - ta) / (tb - ta).coerceAtLeast(1)).coerceIn(0f, 1f)
-    }
-    val f = ((tick - t0).toFloat() / (length - t0)).coerceIn(0f, 1f)
-    return x0 + (x1 - x0) * f
+    val path = layout.path as? ScorePath ?: ScorePath(layout).also { layout.path = it }
+    return path.x(measure, tick)
 }

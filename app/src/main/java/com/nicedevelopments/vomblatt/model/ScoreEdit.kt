@@ -27,7 +27,11 @@ object ScoreEdit {
 
     fun setAlter(score: Score, chordId: Long, noteIndex: Int, alter: Int): Score =
         score.replaceChord(chordId) { c ->
-            c.copy(notes = c.notes.mapIndexed { i, n -> if (i == noteIndex) n.copy(pitch = n.pitch.copy(alter = alter)) else n })
+            // Vorzeichen, wie es im Notenbild steht – bei transponierenden Stimmen erst auf den notierten Ton umrechnen
+            val shift = score.ensemble?.line(c.staff)?.shift
+            val key = score.measures[score.measureOf(chordId)].fifths
+            fun set(p: Pitch) = if (shift == null) p.copy(alter = alter) else shift.sounding(shift.written(p, key).copy(alter = alter), key)
+            c.copy(notes = c.notes.mapIndexed { i, n -> if (i == noteIndex) n.copy(pitch = set(n.pitch)) else n })
         }
 
     /**
@@ -97,7 +101,7 @@ object ScoreEdit {
         val m = score.measures[mi]
         return score.replaceChord(chordId) { c ->
             val base = c.notes.maxByOrNull { it.pitch.diatonic }?.pitch?.shiftDiatonic(2)
-                ?: if (m.clefAt(c.staff, c.start) == Clef.TREBLE) Pitch(6, 4, 0) else Pitch(1, 3, 0)
+                ?: (m.clefAt(c.staff, c.start).bottom + 4).let { score.sounding(it, c.staff, m) }
             val p = base.copy(alter = keyAlter(m.fifths, base.step))
             c.copy(notes = (c.notes + Note(p)).sortedBy { it.pitch.diatonic })
         }
@@ -206,7 +210,7 @@ object ScoreEdit {
     fun insertAt(score: Score, measure: Int, staff: Int, tick: Int, diatonic: Int, want: Int = TPQ): Pair<Score, Pair<Long, Int>?> {
         val m = score.measures.getOrNull(measure) ?: return score to null
         var t = tick.coerceIn(0, m.length - 1)
-        val pitch = Pitch(Math.floorMod(diatonic, 7), Math.floorDiv(diatonic, 7), 0).let { it.copy(alter = keyAlter(m.fifths, it.step)) }
+        val pitch = score.sounding(diatonic, staff, m)
         val inStaff = m.chords.filter { it.staff == staff }
         fun withNote(c: Chord, p: Pitch): Chord {
             val sounding = Pitch(p.step, p.octave + c.ottava, p.alter) // Tonhöhen sind klingend gespeichert

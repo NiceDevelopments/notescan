@@ -6,7 +6,8 @@ package com.nicedevelopments.vomblatt.model
  *  - **Schlusston im Bass:** Ein Stück endet fast immer auf seinem Grundton (stärkster Hinweis).
  *  - **Leitton:** Moll erhöht die 7. Stufe (in a-Moll gis). Dieser Ton steht nicht in den Vorzeichen; taucht er
  *    regelmäßig auf, spricht das deutlich für Moll. In der parallelen Dur-Tonart wäre es eine erhöhte 5. Stufe – selten.
- *  - **Anfangston im Bass:** schwächer (Auftakte beginnen oft woanders).
+ *  - **Anfangston im Bass:** schwächer (Auftakte beginnen oft woanders). Endet das Stück offen – Popsongs kreisen (Em C G D) und
+ *    blenden aus, ein Foto zeigt oft nur eine Seite –, zählt er so viel wie sonst der Schluss.
  * Im Zweifel Dur (wie bisher).
  */
 object KeyMode {
@@ -27,6 +28,7 @@ object KeyMode {
         val majorPc = pc(majorTonic(fifths))
         val leadingPc = Math.floorMod(minorPc - 1, 12)
         var points = 0
+        var open = true
 
         fun lowestPc(m: Measure, last: Boolean): Int? {
             val sounding = m.chords.filter { it.notes.isNotEmpty() }
@@ -34,18 +36,22 @@ object KeyMode {
             val at = if (last) sounding.maxOf { it.start } else sounding.minOf { it.start }
             // tiefster Ton am letzten bzw. ersten Notenanfang; beim Schluss reicht auch ein noch klingender Basston
             val cand = if (last) sounding.filter { it.start <= at && it.start + it.duration >= at } else sounding.filter { it.start == at }
+            // Schluss, bei dem nur noch die Melodie klingt (zerlegte Begleitung): der tiefste Basston des Takts zählt, nicht der Melodieton
+            if (last && cand.none { it.staff in score.bassStaves }) sounding.filter { it.staff in score.bassStaves }.flatMap { it.notes }
+                .minByOrNull { it.pitch.midi }?.let { return Math.floorMod(it.pitch.midi, 12) }
             return cand.flatMap { it.notes }.minByOrNull { it.pitch.midi }?.let { Math.floorMod(it.pitch.midi, 12) }
         }
         // Schluss: letzter Takt der Anfangstonart mit Noten (bei Tonartwechsel endet das Stück woanders – dann zählt er nicht)
         if (region.size == score.measures.size) {
             score.measures.lastOrNull { m -> m.chords.any { it.notes.isNotEmpty() } }?.let { lowestPc(it, true) }?.let {
                 if (it == minorPc) points += 3 else if (it == majorPc) points -= 3
+                open = it != minorPc && it != majorPc
             }
         }
         region.firstOrNull { m -> m.chords.any { it.notes.isNotEmpty() } }?.let { m ->
             // erster Takt mit Bass (Auftakt ohne linke Hand überspringen)
-            val withBass = region.take(3).firstOrNull { mm -> mm.chords.any { it.staff == 1 && it.notes.isNotEmpty() } } ?: m
-            lowestPc(withBass, false)?.let { if (it == minorPc) points += 1 else if (it == majorPc) points -= 1 }
+            val withBass = region.take(3).firstOrNull { mm -> mm.chords.any { it.staff in score.bassStaves && it.notes.isNotEmpty() } } ?: m
+            lowestPc(withBass, false)?.let { (if (open) 3 else 1).let { w -> if (it == minorPc) points += w else if (it == majorPc) points -= w } }
         }
         val all = region.flatMap { m -> m.chords.flatMap { it.notes } }
         if (all.isNotEmpty()) {

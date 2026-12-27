@@ -54,9 +54,9 @@ class AccompanimentTest {
         assertEquals(band.sortedBy { it.tick }, band)
         val bass = band.filter { it.staff == Sounds.BAND_BASS }
         // Grundton auf der Eins, Quinte auf der zweiten Takthälfte
-        assertEquals(listOf(36, 31), bass.filter { it.tick < 36 * 2 }.map { it.midi }.take(2).map { it })
-        assertTrue(bass.all { it.midi in 28..51 })
-        assertTrue(band.filter { it.staff == Sounds.BAND_GUITAR }.all { it.midi in 40..76 })
+        assertEquals(listOf(36, 43), bass.filter { it.tick < 36 * 2 }.map { it.midi }.take(2).map { it })
+        assertTrue(bass.all { it.midi in 28..52 })
+        assertTrue(band.filter { it.staff == Sounds.BAND_CHORDS }.all { it.midi in 40..76 })
         assertTrue(band.all { it.tick + it.length <= p.totalTicks })
         // zum Akkordwechsel klingt genau der neue Akkord
         for (c in s.chordSymbols) {
@@ -65,8 +65,33 @@ class AccompanimentTest {
             assertTrue("${c.text} T. ${c.measure + 1}", now.isNotEmpty() && now.all { Math.floorMod(it.midi - h.root, 12) in h.tones })
             assertTrue(band.none { it.tick < at && it.tick + it.length > at })
         }
-        // ohne Akkordsymbole keine Begleitung
-        assertTrue(Accompaniment.build(s.copy(chordSymbols = emptyList()), p).isEmpty())
+        // ohne Akkordsymbole nimmt die Begleitung die Akkorde aus den Noten, ohne Noten schweigt sie
+        assertTrue(Accompaniment.build(s.copy(chordSymbols = emptyList()), p).isNotEmpty())
+        val empty = s.copy(chordSymbols = emptyList(), measures = s.measures.map { it.copy(chords = emptyList()) })
+        assertTrue(Accompaniment.build(empty, Performance.build(empty)).isEmpty())
+    }
+
+    @Test fun begleitung_ist_ein_muster_fuer_jedes_akkordinstrument() {
+        val s = song(); val p = Performance.build(s)
+        for (inst in Sounds.FOR_BAND) for (full in listOf(false, true)) {
+            val band = Accompaniment.build(s, p, inst, full); val name = "$inst ganz=$full"
+            val chords = band.filter { it.staff == Sounds.BAND_CHORDS }
+            for (pm in p.timeline.dropLast(1)) {
+                val at = chords.filter { it.tick >= pm.tick && it.tick < pm.tick + pm.length }.map { it.tick }.distinct()
+                assertTrue("$name Takt ${pm.measureIndex + 1}: $at", at.size >= if (full && inst.held) 1 else if (full && inst != Instrument.STEEL && inst != Instrument.ELECTRIC) 2 else 4)
+            }
+            // die Begleitung reißt nie ab, spielt nie mehr als sechs Töne zugleich und nichts außerhalb des Umfangs
+            for (t in 0 until p.totalTicks step 6) assertTrue(name, chords.count { it.tick <= t && it.tick + it.length > t } in 1..6)
+            assertTrue(name, band.all { it.length > 0 } && chords.all { it.midi in inst.low..inst.high })
+            if (!full) assertTrue("$name zerlegt: höchstens zwei Töne zugleich", chords.filter { it.tick < p.timeline.last().tick }.groupBy { it.tick }.values.all { it.size <= 2 })
+            for (c in s.chordSymbols) {
+                val at = p.tickAt(c.measure, c.tick); val h = Accompaniment.parse(c.text)!!
+                assertTrue("$name ${c.text}", chords.filter { it.tick <= at && it.tick + it.length > at }.all { Math.floorMod(it.midi - h.root, 12) in h.tones })
+            }
+            java.io.File(System.getProperty("java.io.tmpdir"), "band").run {
+                if (exists()) java.io.File(this, "${inst.folder}_${if (full) "ganz" else "zerlegt"}.txt").writeText((p.notes + band).joinToString("\n") { "${it.tick} ${it.length} ${it.midi} ${it.velocity} ${it.staff} ${it.delayMs}" })
+            }
+        }
     }
 
     @Test fun begleitung_folgt_wiederholungen() {
@@ -96,7 +121,61 @@ class AccompanimentTest {
 
     @Test fun alle_klaenge_liegen_bei() {
         val dir = java.io.File("src/main/assets")
-        for (i in Instrument.entries) for (m in i.low..i.high) for (l in if (i == Instrument.BASS) listOf("m") else listOf("p", "m", "f"))
+        for (i in Instrument.entries) for (m in i.low..i.high) for (l in if (i.layers == 1) listOf("m") else listOf("p", "m", "f"))
             assertTrue("${i.folder} $m", java.io.File(dir, "${i.folder}/${i.rootFor(m)}_$l.ogg").exists())
+        // gehaltene Klänge – und nur sie – haben für jeden Ton eine Schleife von mindestens einer halben Sekunde
+        val loops = java.io.File(dir, "loops.txt").readLines().filter { it.isNotBlank() }.map { it.split(' ') }.associate { it[0] to (it[1].toInt() to it[2].toInt()) }
+        assertEquals(Instrument.entries.filter { it.held }.flatMap { i -> (i.roots step 3).map { "${i.folder}/$it" } }.toSet(), loops.keys)
+        // jede Aufnahme hat einen Pegel – sonst klänge sie lauter oder leiser als alle anderen
+        val levels = java.io.File(dir, "levels.txt").readLines().filter { it.isNotBlank() }.map { it.split(' ') }.associate { it[0] to it[1].toFloat() }
+        for (i in Instrument.entries) for (r in i.roots step 3) for (l in if (i.layers == 1) listOf("m") else listOf("p", "m", "f")) assertTrue("${i.folder}/${r}_$l", levels["${i.folder}/${r}_$l"]!! in 0.1f..8f)
+        for ((k, l) in loops) assertTrue(k, l.first > 0 && l.second - l.first > 22050)
+        for (i in Instrument.entries) {
+            // jeder Ton höchstens einen Halbton neben einer Aufnahme (Randtöne der Gitarre und tiefe des Tenorsaxophons ausgenommen), Umfang mindestens eine Oktave
+            if (i !in setOf(Instrument.STEEL, Instrument.ELECTRIC, Instrument.LEADGUITAR, Instrument.BASS)) for (m in (if (i == Instrument.ALTOSAX) 49 else i.low)..i.high) assertTrue("${i.folder} $m", kotlin.math.abs(i.rootFor(m) - m) <= 1)
+            assertTrue(i.high - i.low >= 12)
+        }
+    }
+
+    @Test fun zu_tiefe_stimme_wandert_als_ganzes() {
+        fun line(vararg midi: Int) = midi.mapIndexed { k, m -> PlayNote(k * 12, 11, m, 70, 0, k.toLong()) }
+        // Melodie um das eingestrichene C: auf dem Glockenspiel eine Oktave höher, die Tonschritte bleiben
+        assertEquals(listOf(72, 76, 79, 84, 81), Sounds(right = Instrument.GLOCKENSPIEL).voicing(line(60, 64, 67, 72, 69)).toList())
+        // ein einzelner zu tiefer Ton verlegt nicht das ganze Stück
+        val long = IntArray(40) { 60 + it % 12 }.also { it[7] = 50 }
+        assertEquals(long.map { if (it == 50) 62 else it }, Sounds(right = Instrument.VIOLIN).voicing(line(*long)).toList())
+    }
+
+    @Test fun begleitung_richtet_sich_nach_der_melodie() {
+        val snd = Sounds(band = Instrument.STEEL)
+        fun melody(voices: Int, velocity: Int) = (0 until 32).flatMap { k -> (0 until voices).map { PlayNote(k * 24, 23, 60 + 4 * it, velocity, 0, k.toLong()) } }
+        val band = (0 until 32).flatMap { k -> listOf(PlayNote(k * 24, 24, 55, 70, Sounds.BAND_CHORDS, -1), PlayNote(k * 24, 22, 40, 70, Sounds.BAND_BASS, -1)) }
+        val (chords, bass) = snd.bandMix(melody(2, 70), band, 90)
+        assertTrue("$chords $bass", chords in 0.1f..0.9f && bass > chords)
+        // dünne oder leise Melodie: Begleitung im selben Maß leiser; doppelt so viele Töne sind 3 dB
+        assertEquals(chords / 1.4142f, snd.bandMix(melody(1, 70), band, 90).first, 0.005f)
+        assertEquals(bass * Math.pow(10.0, -20 * Sounds.DYNAMIC_DB / 20).toFloat(), snd.bandMix(melody(2, 50), band, 90).second, 0.005f)
+        // ohne Melodie (alles außerhalb des Umfangs) kein Absturz
+        assertTrue(snd.bandMix(emptyList(), band, 90).first.isFinite())
+    }
+
+    /** Nur auf Wunsch (Ordner „mix“ im Zwischenspeicher): alles Klingende als Text, zum Abmischen mit tools/mix_levels.py. */
+    @Test fun zum_abmischen() {
+        val dir = java.io.File(System.getProperty("java.io.tmpdir"), "mix").takeIf { it.exists() } ?: return
+        // eigene Stücke (score.json) in mix/stuecke zählen mit
+        val pieces = listOf("lyrics/en", "cue/elise", "cue/cue", "koepfe/klavier_amazing_grace").mapNotNull { n -> javaClass.getResourceAsStream("/$n.musicxml")?.let { n.substringAfter('/') to MusicXml.parse(it) } } +
+            java.io.File(dir, "stuecke").listFiles().orEmpty().map { it.nameWithoutExtension to ScoreJson.read(it.readText()) }
+        for ((name, s) in pieces) {
+            val p = Performance.build(s)
+            fun text(n: List<PlayNote>, m: (Int) -> Int) = n.indices.filter { m(it) >= 0 }.joinToString("\n") { "${n[it].tick} ${n[it].length} ${m(it)} ${n[it].velocity} ${n[it].staff} ${n[it].delayMs}" }
+            for (inst in Instrument.entries) {
+                val v = Sounds(inst, inst, inst).voicing(p.notes)
+                java.io.File(dir, "$name.${inst.folder}.main.txt").writeText(text(p.notes) { v[it] })
+                if (inst in Sounds.FOR_BAND) for (full in listOf(false, true)) {
+                    val b = Accompaniment.build(s, p, inst, full)
+                    java.io.File(dir, "$name.${inst.folder}.${if (full) "full" else "broken"}.txt").writeText(text(b) { b[it].midi })
+                }
+            }
+        }
     }
 }

@@ -51,6 +51,15 @@ class PlayedMeasure(
     /** Gespielte Position im Takt → notierte Position (für Cursor und Anzeige). */
     fun toNotated(p: Int): Int = map(p, pPts, nPts)
 
+    /** Wie [toNotated], stufenlos: in gedehnten Stellen (rit., Fermate) wandert der Zeitbalken sonst in Tick-Schritten. */
+    fun toNotated(p: Double): Double {
+        for (i in 1 until pPts.size) if (p <= pPts[i] || i == pPts.size - 1) {
+            val span = pPts[i] - pPts[i - 1]
+            if (span > 0) return nPts[i - 1] + (p - pPts[i - 1]) * (nPts[i] - nPts[i - 1]) / span
+        }
+        return p
+    }
+
     /** Wie [toNotated], aber genau die notierte Stelle, die auf [p] gespielt wird (Rundung ausgeglichen; für den MIDI-Export). */
     fun notatedAt(p: Int): Int {
         val n0 = toNotated(p)
@@ -77,6 +86,13 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
     fun locate(tick: Int): Pair<Int, Int>? {
         val pm = playedAt(tick) ?: return null
         return pm.measureIndex to pm.toNotated((tick - pm.tick).coerceIn(0, pm.length)).coerceIn(0, pm.notatedLength)
+    }
+
+    /** Bruchteil, um den die stufenlose notierte Stelle hinter der ganzzahligen aus [locate] liegt. */
+    fun beyond(pos: Double): Float {
+        val pm = playedAt(pos.toInt()) ?: return 0f
+        val whole = pm.toNotated((pos.toInt() - pm.tick).coerceIn(0, pm.length)).coerceIn(0, pm.notatedLength)
+        return (pm.toNotated((pos - pm.tick).coerceIn(0.0, pm.length.toDouble())) - whole).toFloat()
     }
 
     fun playedAt(tick: Int): PlayedMeasure? = timeline.getOrNull(playedIndexAt(tick))
@@ -369,6 +385,8 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
             val heldTies = HashMap<Pair<Int, Int>, HeldTie>()
             val tempo = TempoMap(score)
             val levels = LevelMap(score)
+            // Bass unter dem Klavier; stehen Stimmen darüber, zählt er zur linken Hand (ein Knopf für alles Übrige)
+            val low = score.below?.staff
             val punches = score.dynamics.filter { it.punch > 0 }
             // una corda: Bereiche (notiert, absolut), in denen leiser gespielt wird
             val corda = mutableListOf<IntRange>()
@@ -409,7 +427,7 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 fun at(n: Int) = t + pm.toPlayed(n)
                 fun add(start: Int, end: Int, midi: Int, vel: Int, c: Chord): Int {
                     val s = at(start).coerceAtLeast(0)
-                    notes.add(PlayNote(s, (at(end) - s).coerceAtLeast(2), midi, vel.coerceIn(16, 127), c.staff, c.id))
+                    notes.add(PlayNote(s, (at(end) - s).coerceAtLeast(2), midi, vel.coerceIn(16, 127), if (c.staff == low && score.third != Third.PEDAL && score.third != Third.BASS) 1 else c.staff, c.id))
                     return notes.size - 1
                 }
                 for (c in m.chords.sortedBy { it.start }) {
@@ -425,7 +443,7 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                         .let { ps -> ps.filter { it.staff == c.staff }.ifEmpty { ps } }.maxOfOrNull { it.punch } ?: 0
                     if (corda.any { absPos in it }) base -= 12
                     // Begleitung (linke Hand) etwas zurücknehmen, Melodie tragen lassen.
-                    if (c.staff == 1) base -= 7
+                    if (c.staff == 1 || c.staff == low) base -= 7
                     val factor = when {
                         Orn.STACCATISSIMO in c.orn -> 0.3
                         c.staccato -> 0.45

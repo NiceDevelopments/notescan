@@ -387,12 +387,160 @@ def _patch_time_signatures() -> None:
     voc._vomblatt_times = True
 
 
+def _page_gray():
+    """Graubild der Segmentierung – gleiche Koordinaten wie Notenlinien und Taktstriche."""
+    import numpy as np
+
+    pred = _last_predictions.get("p")
+    if pred is None:
+        return None
+    gray = np.asarray(pred.preprocessed)
+    return gray.mean(axis=2) if gray.ndim == 3 else gray
+
+
+def _runs_through(gray, x, y0, y1, slope, ls, broad=0.9) -> bool:
+    """
+    Läuft bei x ein dünner, gerader Strich von y0 (unterste Linie des oberen Systems) bis y1 (oberste des unteren)?
+    [slope]: Neigung der Notenlinien – der Strich steht senkrecht darauf. [broad]: So breit darf Dunkles daneben sein (Klammer).
+    """
+    import numpy as np
+
+    a, b = int(round(y0 + 0.4 * ls)), int(round(y1 - 0.4 * ls))
+    if b - a < 1.0 * ls:
+        return False
+    side = max(2, int(round(1.1 * ls)))
+    reach = max(1, int(round(0.45 * ls)))
+    rows = []
+    for y in range(max(0, a), min(gray.shape[0], b)):
+        c = int(round(x - slope * (y - y0)))
+        if c - reach - side < 0 or c + reach + side >= gray.shape[1]:
+            return False
+        rows.append(gray[y, c - reach - side:c + reach + side + 1])
+    if not rows:
+        return False
+    m = np.array(rows, float)
+    paper = np.percentile(m, 85)
+    ink = max(22.0, 0.3 * (paper - m.min()))
+    # derselbe schmale Streifen ist fast über die ganze Lücke deutlich dunkler als das Papier links und rechts davon;
+    # die Kante eines Schattens (Falz, Seitenrand) ist es nur gegenüber einer Seite
+    best = 0.0
+    for c in range(side, side + 2 * reach + 1):
+        line = m[:, c - 1:c + 2].min(axis=1)
+        free = np.minimum(m[:, max(0, c - side):c - 1].max(axis=1), m[:, c + 2:c + side + 1].max(axis=1))
+        best = max(best, float((free - line > ink).mean()))
+    wide = (m < paper - ink).mean(axis=0)
+    return best >= 0.9 and float((wide > 0.8).sum()) <= max(3.0, broad * ls)
+
+
+def _gap_at(upper, lower, x):
+    """Unterste Linie oben, oberste Linie unten, Neigung und Linienabstand an der Stelle x; [upper]/[lower]: Punkte (x, 5 Linien)."""
+    import numpy as np
+
+    xs, ys = upper[0], upper[1]
+    y0 = float(np.interp(x, xs, ys[:, 4]))
+    y1 = float(np.interp(x, lower[0], lower[1][:, 0]))
+    k = float(np.polyfit(xs, ys[:, 4], 1)[0]) if len(xs) > 1 else 0.0
+    return y0, y1, k, float(np.median(np.diff(ys, axis=1)))
+
+
+def _lines_of(staff, first=0):
+    import numpy as np
+
+    return np.array([float(p.x) for p in staff.grid]), np.array([[float(v) for v in p.y[first:first + 5]] for p in staff.grid])
+
+
+def _same_start(gray, upper, lower) -> bool:
+    """
+    Verbindet links am Zeilenanfang ein Strich die beiden Systeme? So sind Systeme gedruckt, die zusammen klingen.
+    Die Notenlinien beider Systeme beginnen genau an diesem Strich – an Falz oder Seitenrand nicht.
+    """
+    import numpy as np
+
+    a, b = _lines_of(upper), _lines_of(lower)
+    left = max(float(a[0].min()), float(b[0].min()))
+    y0, y1, k, ls = _gap_at(a, b, left)
+    if y1 - y0 < ls:
+        return False
+
+    def touches(g, x):
+        hit = 0
+        for li in range(5):
+            y = float(np.interp(x + ls, g[0], g[1][:, li])) - k * 0.5 * ls
+            x0, x1 = int(round(x + 0.2 * ls)), int(round(x + 1.0 * ls)) + 1
+            box = gray[max(0, int(y - 0.35 * ls)):int(y + 0.35 * ls) + 2, max(0, x0):x1]
+            gap = gray[max(0, int(y + 0.35 * ls)):int(y + 0.65 * ls) + 1, max(0, x0):x1]
+            if box.size and gap.size:
+                hit += float((box.min(axis=0) < np.median(gap) - 25).mean()) > 0.75
+        return hit >= 4
+
+    for d in np.arange(-2.0, 1.01, 0.25):
+        x = left + d * ls
+        if _runs_through(gray, x, y0, y1, k, ls, 1.8) and touches(a, x) and touches(b, x - k * (y1 - y0)):
+            return True
+    return False
+
+
+def _bars_between(gray, a, b) -> tuple:
+    """(durchgehende, alle) Taktstriche zwischen zwei Nachbarsystemen; der Strich am Zeilenanfang verbindet immer alles und zählt nicht."""
+    import numpy as np
+
+    left, right = max(a[0].min(), b[0].min()), min(a[0].max(), b[0].max())
+    _, _, _, ls = _gap_at(a, b, (left + right) / 2)
+    xs = []
+    for bx, by in sorted((float(q.center[0]), float(q.center[1])) for q in _last_predictions.get("bars", [])):
+        if not left + 5 * ls < bx <= right + 2 * ls:
+            continue
+        near = any(np.interp(bx, g[0], g[1][:, 0]) - 2 * ls <= by <= np.interp(bx, g[0], g[1][:, 4]) + 2 * ls for g in (a, b))
+        if near and (not xs or bx - xs[-1] > 1.5 * ls):
+            xs.append(bx)
+    through = 0
+    for bx in xs:
+        y0, y1, k, l2 = _gap_at(a, b, bx)
+        through += any(_runs_through(gray, bx + d * ls, y0, y1, k, l2) for d in (0.0, -0.5, 0.5))
+    return through, len(xs)
+
+
+def _bar_joins(multi_staffs) -> list:
+    """
+    Welche Nachbarsysteme verbinden die Taktstriche (Klavier, Streicher- oder Bläsergruppe)? Bei Gesang und Solostimmen steht
+    dazwischen Luft. Je Stimme (Reihenfolge wie im MusicXML): {"inner": innerhalb eines Klaviersystems, "next": zur nächsten Stimme};
+    True, False oder None, wenn es sich nicht messen lässt.
+    """
+    gray = _page_gray()
+    n = max((len(ms.staffs) for ms in multi_staffs), default=0)
+    votes = [{"inner": [0, 0], "next": [0, 0]} for _ in range(n)]
+    if gray is None:
+        return []
+    for ms in multi_staffs:
+        if len(ms.staffs) != n:
+            continue
+        rows = []
+        for vi, st in enumerate(ms.staffs):
+            lines = len(st.grid[0].y)
+            rows.append((vi, _lines_of(st)))
+            if lines >= 10:
+                rows.append((vi, _lines_of(st, 5)))
+        for (va, a), (vb, b) in zip(rows, rows[1:]):
+            v = votes[va]["inner" if va == vb else "next"]
+            through, count = _bars_between(gray, a, b)
+            v[0] += through
+            v[1] += count
+    if _debug():
+        print("Taktstriche durch die Lücken:", votes, file=sys.stderr)
+    # homr hält lange Hälse gern für Taktstriche – die gehen nie durch; ein knappes Drittel genügt deshalb
+    def says(v):
+        return None if v[1] == 0 else v[0] >= max(1, 0.3 * v[1])
+    return [{k: says(v) for k, v in e.items()} for e in votes]
+
+
 def _patch_piano_grouping(rel) -> None:
     """
     Klaviersatz: homrs Beziehungsmodell hält bei dichten Seiten manchmal die Bass-Zeile eines
     Systems und die Violin-Zeile des nächsten für „dasselbe System“. Ist die Seite erkennbar
     Klaviersatz (mindestens ein sicheres Klaviersystem), entscheidet bei solchen Paaren der
     Abstand: so eng wie in den sicheren Klaviersystemen → Klaviersystem, deutlich weiter → getrennt.
+    Gemessen wird zwischen den Notenlinien selbst, in Linienabständen: Die Rahmen schräg fotografierter
+    Zeilen überlappen je nach Neigung verschieden weit („Memories“: 1,2/2,8/4,4 statt überall 5,5).
     """
     import numpy as np
 
@@ -404,22 +552,64 @@ def _patch_piano_grouping(rel) -> None:
         probs = np.array(probabilities, dtype=np.float32).copy()
         if len(pairs) == 0:
             return orig(staffs, pairs, probs)
+        # Partitur: Das Modell ist bei großen Lücken unsicher; ein Strich am Zeilenanfang samt durchgehender Taktstriche entscheidet
+        try:
+            gray = _page_gray()
+            for k, (i, j) in enumerate(pairs):
+                if gray is not None and 0.5 <= probs[k][rel.SEPARATE] < 0.95 and _same_start(gray, staffs[i], staffs[j]) \
+                        and _bars_between(gray, _lines_of(staffs[i]), _lines_of(staffs[j]))[0] > 0:
+                    to = rel.GRAND_STAFF if probs[k][rel.GRAND_STAFF] > probs[k][rel.SAME_SYSTEM] else rel.SAME_SYSTEM
+                    print(f"Zeilenanfang: Paar {i}/{j} ist verbunden ({probs[k].round(2)}) ->", rel.CLASSES[to], file=sys.stderr)
+                    probs[k] = [0.0, float(to == rel.SAME_SYSTEM), float(to == rel.GRAND_STAFF)]
+        except Exception as e:
+            print("Zeilenanfang:", e, file=sys.stderr)
 
         def gap(i, j):
-            return float(staffs[j].min_y - staffs[i].max_y)
+            up, low = staffs[i], staffs[j]
+            unit = (up.average_unit_size + low.average_unit_size) / 2
+            x = np.linspace(max(up.min_x, low.min_x), min(up.max_x, low.max_x), 9)
+            return float(np.median(rel._line_at(low, 0, x) - rel._line_at(up, -1, x))) / unit
 
         sure = [gap(i, j) for (i, j), p in zip(pairs, probs) if p[rel.GRAND_STAFF] > 0.8]
         if sure:
             grand_gap = float(np.median(sure))
+            # Jede Zeile gehört höchstens zu einem Klaviersystem: Die erkannten gelten, dann die engsten Paare.
+            # Sonst zieht eine Gesangszeile dicht über dem Klavier die rechte Hand an sich und der Bass fällt heraus.
+            taken = {s for pair, p in zip(pairs, probs) if int(p.argmax()) == rel.GRAND_STAFF for s in pair}
+            unclear = [(gap(i, j), k) for k, ((i, j), p) in enumerate(zip(pairs, probs))
+                       if int(p.argmax()) == rel.SAME_SYSTEM]
+            # Systeme, die links ein Strich verbindet, bilden eine Partiturzeile; darin steht höchstens ein Klavier
+            linked, row_of = set(), list(range(len(staffs)))
+            try:
+                gray = _page_gray()
+                linked = {k for _, k in unclear if gray is not None and _same_start(gray, staffs[pairs[k][0]], staffs[pairs[k][1]])}
+            except Exception as e:
+                print("Zeilenanfang:", e, file=sys.stderr)
+
+            def row(i):
+                while row_of[i] != i:
+                    i = row_of[i]
+                return i
+
             for k, ((i, j), p) in enumerate(zip(pairs, probs)):
-                if int(p.argmax()) != rel.SAME_SYSTEM:
-                    continue
-                g = gap(i, j)
-                if g <= grand_gap * 1.35:
+                if k in linked or int(p.argmax()) == rel.GRAND_STAFF:
+                    row_of[row(j)] = row(i)
+            pianos = {row(i) for (i, _), p in zip(pairs, probs) if int(p.argmax()) == rel.GRAND_STAFF}
+            for g, k in sorted(unclear):
+                i, j = pairs[k]
+                if k in linked:
+                    if row(i) in pianos or g > grand_gap * 1.35:
+                        probs[k] = [0.0, 1.0, 0.0]
+                    else:
+                        probs[k] = [0.0, 0.0, 1.0]
+                        taken.update((i, j))
+                        pianos.add(row(i))
+                elif g <= grand_gap * 1.35 and i not in taken and j not in taken:
                     probs[k] = [0.0, 0.0, 1.0]
+                    taken.update((i, j))
                 else:
                     probs[k] = [1.0, 0.0, 0.0]
-                print(f"Klaviersatz: Paar {i}/{j} Abstand {g:.0f} (Klaviersystem {grand_gap:.0f}) ->",
+                print(f"Klaviersatz: Paar {i}/{j} Abstand {g:.1f} (Klaviersystem {grand_gap:.1f}){' verbunden' if k in linked else ''} ->",
                       rel.CLASSES[int(probs[k].argmax())], file=sys.stderr)
         return orig(staffs, pairs, probs)
 
@@ -1269,6 +1459,17 @@ def _detect_hairpins(multi_staffs, to_input_image) -> list:
                     # Spalten mit zwei getrennten Strichen (Gabel innen hohl)
                     hollow = np.array([has[c] and (np.diff(sub[:, c].astype(np.int8)) == 1).sum() + int(sub[0, c]) >= 2 for c in range(cw)])
 
+                    def bent(edge, ok):
+                        """So weit liegen die Randpunkte (90 %) höchstens neben ihrer Ausgleichsgeraden."""
+                        x = np.where(ok)[0]
+                        y = edge[ok]
+                        for _ in range(2):  # Ausreißer (Taktstrichrest, Loch) zählen beim zweiten Mal nicht mit
+                            k, c = np.polyfit(x, y, 1)
+                            off = np.abs(edge[ok] - (k * np.where(ok)[0] + c))
+                            keep = off <= np.percentile(off, 90)
+                            x, y = np.where(ok)[0][keep], edge[ok][keep]
+                        return float(np.percentile(off, 90))
+
                     def piece(a, b):
                         """Abschnitt [a, b) als Gabel prüfen; gibt (art, öffnung) oder None."""
                         seg = open_[a:b]
@@ -1283,6 +1484,12 @@ def _detect_hairpins(multi_staffs, to_input_image) -> list:
                         if abs(mid - (left + right) / 2) > 0.3 * ls:  # Öffnung wächst gleichmäßig
                             return None
                         if hollow[a:b].mean() < 0.4:  # zwei Schenkel, keine gefüllte Fläche
+                            return None
+                        # beide Schenkel sind gerade Striche; der Umriss eines Worts (Liedtext) springt von Buchstabe zu Buchstabe
+                        rough = max(bent(top[a:b], has[a:b]), bent(bot[a:b], has[a:b]))
+                        if _debug():
+                            print(f"  Gabel-Schenkel: Abweichung von der Geraden {rough / ls:.2f} ls", file=sys.stderr)
+                        if rough > 0.3 * ls:
                             return None
                         return ("cresc" if left < right else "dim"), wide
 
@@ -2809,6 +3016,19 @@ def _recognize(image_path: str, models_dir: str, progress=None, inherited_time=N
             inherited = [(b.strip(), t.strip())]
         _mem("nach Notenlesen")
         xml = generate_xml(XmlGeneratorArguments(), result_staffs, title, inherited)
+        try:
+            # für den Leser (MusicXml.kt): Verbindung der Taktstriche, je Takt, damit sie das Zusammenlegen mehrerer Seiten übersteht
+            root_ = xml.getroot() if hasattr(xml, "getroot") else xml
+            joins = _bar_joins(multi_staffs)
+            parts_ = root_.findall("part")
+            if len(joins) == len(parts_):
+                for part_, join in zip(parts_, joins):
+                    for m_ in part_.findall("measure"):
+                        for key, val in join.items():
+                            if val is not None:
+                                m_.set(f"notescan-{key}", "yes" if val else "no")
+        except Exception as e:
+            print("Taktstrich-Verbindung:", e, file=sys.stderr)
         try:
             debug.clean_debug_files_from_previous_runs()
         except Exception:

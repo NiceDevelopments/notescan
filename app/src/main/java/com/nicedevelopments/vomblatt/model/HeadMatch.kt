@@ -16,7 +16,8 @@ object HeadMatch {
 
     /** [score] mit homrs Schätzungen; [rest] = gleiches Stück mit der Lage für Noten, die hier leer ausgehen. */
     fun place(score: Score, heads: FloatArray, systems: List<SystemGeom>, rest: Score = score): Score {
-        if (heads.isEmpty() || systems.isEmpty()) return rest
+        // mehrere eigenständige Systeme je Zeile: Hier wird nur nach rechter und linker Hand unterschieden
+        if (heads.isEmpty() || systems.isEmpty() || score.ensemble != null) return rest
         val at = HashMap<Triple<Int, Int, Int>, Pair<Float, Float>>()
         val sysOf = score.measures.map { m -> systemOf(m, systems) }
         for ((si, g) in systems.withIndex()) {
@@ -73,7 +74,7 @@ object HeadMatch {
         val top = if (staff == 0) g.top0 else g.top1
         return m.chords.withIndex().filter { (_, c) -> c.staff == staff && c.notes.isNotEmpty() }.groupBy { it.value.start }.toSortedMap().values.mapNotNull { cs ->
             val places = cs.flatMap { (ci, c) ->
-                val bottomLine = if (m.clefAt(staff, c.start) == Clef.TREBLE) 30 else 18
+                val bottomLine = m.clefAt(staff, c.start).bottom
                 c.notes.mapIndexedNotNull { ni, n ->
                     val x = n.imgX ?: return@mapIndexedNotNull null
                     Place(mi, ci, ni, top + (8 - (n.pitch.diatonic - 7 * c.ottava - bottomLine)) * g.ls / 2, x)

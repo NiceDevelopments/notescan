@@ -120,6 +120,7 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
                 runCatching {
                     android.graphics.BitmapFactory.decodeFile(photo.absolutePath)?.let { b ->
                         lines = TitleReader.linesWithBands(b, 1f, Overlay.bands(systems))
+                        lines = TitleReader.names(b, 1f, Overlay.names(systems), lines)
                         lap("Text")
                         lines = lines + TitleReader.lyrics(b, 1f, systems, lines)
                         lines = lines + TitleReader.chords(b, 1f, systems, lines)

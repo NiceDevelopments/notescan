@@ -15,6 +15,8 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.MusicOff
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +49,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -166,10 +170,13 @@ fun PieceScreen(
     var pos by remember { mutableDoubleStateOf(0.0) }
     val shownPerf = remember { arrayOfNulls<Performance>(1) }
     // Klang je Hand und Begleitung (Pro), je Stück gemerkt
-    var sounds by remember(initial.id) { mutableStateOf(if (pro.isPro.value) play.sounds else com.nicedevelopments.vomblatt.model.Sounds()) }
+    var sounds by remember(initial.id) { mutableStateOf(
+        // mehrstimmiger Satz: anfangs das Instrument, das neben den Noten steht
+        if (pro.isPro.value) play.sounds.let { p -> score?.ensemble?.let { e -> com.nicedevelopments.vomblatt.model.PartNames.preset(e, p) } ?: p }
+        else com.nicedevelopments.vomblatt.model.Sounds()) }
     /** Töne laden und an die Wiedergabe geben: erst die der ersten Takte, dann ist das Stück spielbereit; der Rest lädt weiter. */
     suspend fun applySounds(perf: Performance, snd: com.nicedevelopments.vomblatt.model.Sounds) = withContext(Dispatchers.IO) {
-        val band = if (snd.band != null) com.nicedevelopments.vomblatt.model.Accompaniment.build(s, perf) else emptyList()
+        val band = snd.band?.let { com.nicedevelopments.vomblatt.model.Accompaniment.build(s, perf, it, snd.bandFull) }.orEmpty()
         val voicing = snd.voicing(perf.notes)
         val soon = perf.tickOfMeasure(minOf(4, s.measures.size - 1)) + 1
         val tones = perf.notes.indices.filter { voicing[it] >= 0 }.map { perf.notes[it].tick to (snd.of(perf.notes[it].staff) to voicing[it]) } +
@@ -177,7 +184,7 @@ fun PieceScreen(
         engine.bank.preload(tones.filter { it.first < soon }.map { it.second }.toSet())
         // inzwischen schon ein anderer Klang gewählt: dieser gilt nicht mehr
         kotlin.coroutines.coroutineContext.ensureActive()
-        engine.setSounds(snd, perf, band)
+        engine.setSounds(snd, perf, band, snd.bandMix(perf.notes.filterIndexed { i, _ -> voicing[i] >= 0 }, band, s.tempo))
         ready = true
         engine.bank.preload(tones.map { it.second }.toSet())
         kotlin.coroutines.coroutineContext.ensureActive()
@@ -208,9 +215,11 @@ fun PieceScreen(
     // angleichen. Der Audio-Thread meldet seine Position nur schubweise – direkt angezeigt ruckelt es.
     LaunchedEffect(playing) {
         var last = 0L
+        var least = 9.0; var most = 0.0; var worstGap = 0.0; var frames = 0 // nur Testfassung: läuft die Zeit gleichmäßig?
         while (true) {
             val now = withFrameNanos { it }
-            val target = engine.positionTick
+            val before = pos
+            val target = engine.heardAt(now)
             if (playing && last != 0L) {
                 val predicted = pos + (now - last) / 1e9 * engine.bpm * TPQ / 60.0
                 // Sprung (Spulen, Schleife) – zurück auch bei ganz kurzen Schleifen erkennen
@@ -219,6 +228,11 @@ fun PieceScreen(
                 // (beim Start ist der erste Ton erst nach der Ausgabeverzögerung zu hören)
                 else maxOf(pos, minOf(predicted + (target - predicted) * 0.02, target + TPQ / 12.0))
             } else pos = target
+            if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG && playing && last != 0L) {
+                val v = (pos - before) / ((now - last) / 1e9 * engine.bpm * TPQ / 60.0)
+                if (frames > 60) { least = minOf(least, v); most = maxOf(most, v); worstGap = maxOf(worstGap, (now - last) / 1e6) }
+                if (++frames % 600 == 0) { android.util.Log.d("VomBlatt", "Zeitlauf: Tempo %.2f–%.2f, größter Bildabstand %.0f ms".format(least, most, worstGap)); least = 9.0; most = 0.0; worstGap = 0.0 }
+            }
             last = now
             if (!playing) break
         }
@@ -229,19 +243,21 @@ fun PieceScreen(
     // Stumme Hände und eigenes Tempo gehören zu Pro und werden je Stück gemerkt
     val isPro = pro.isPro.value
     val hasLeft = 1 in s.staves
-    val hasVoice = s.staves.any { it >= 2 }
     var right by remember { mutableStateOf(play.right || !isPro) }
     var left by remember { mutableStateOf(play.left || !isPro) }
     var voice by remember { mutableStateOf(play.voice || !isPro) }
+    val ens = s.ensemble
+    var muted by remember { mutableStateOf(if (isPro) play.muted else emptySet()) }
     val firstSounds = remember { sounds }
     LaunchedEffect(sounds) { if (sounds != firstSounds || ready) applySounds(perf, sounds) }
-    LaunchedEffect(tempo, right, left, voice, sounds) {
-        val st = com.nicedevelopments.vomblatt.data.PlayState(tempo.takeIf { it != s.tempo }, right, left, voice, if (isPro) sounds else play.sounds)
+    LaunchedEffect(tempo, right, left, voice, sounds, muted) {
+        val st = com.nicedevelopments.vomblatt.data.PlayState(tempo.takeIf { it != s.tempo }, right, left, voice, if (isPro) sounds else play.sounds, muted)
         if (st == play) return@LaunchedEffect
         kotlinx.coroutines.delay(400)
         play = st; library.savePlayState(info, st)
     }
     var metro by remember { mutableStateOf(false) }
+    LaunchedEffect(muted) { engine.muted = muted }
     LaunchedEffect(right, left, voice, metro) { engine.playRight = right; engine.playLeft = left; engine.playVoice = voice; engine.metronome = metro }
     var loop by remember { mutableStateOf<IntRange?>(null) }
     var loopPick by remember { mutableStateOf<Int?>(null) } // -1: Anfang wählen, sonst gewählter Anfang
@@ -302,7 +318,7 @@ fun PieceScreen(
     // Wiederholung, Klammer, D.C., D.S., Coda, Schleife: weicher, sehr kurzer Übergang (nur beim Abspielen und wenn das
     // Handy Bewegungen nicht abgeschaltet hat)
     val jump = if (!playing || !android.animation.ValueAnimator.areAnimatorsEnabled()) null
-        else Jump.next(perf, s, pos, loop?.let { perf.tickOfMeasure(it.first)..perf.endOfMeasure(it.last) }, tempo * TPQ / 60000.0)
+        else Jump.next(perf, pos, loop?.let { perf.tickOfMeasure(it.first)..perf.endOfMeasure(it.last) }, tempo * TPQ / 60000.0)
     val suspicious = remember(s) { s.measures.indices.filter { s.measures[it].suspicious() }.toSet() }
 
     // Korrektur: Verlauf zum Rückgängigmachen; beim Ziehen mit gedrücktem Finger die Ausgangsfassung
@@ -373,8 +389,10 @@ fun PieceScreen(
 
 
     val editPanel: @Composable (Pair<Long, Int>) -> Unit = { sel ->
-            val chord = s.chordById(sel.first)?.second
+            // so, wie es im Notenbild steht (transponierende Stimmen)
+            val chord = s.written.chordById(sel.first)?.second
             if (chord != null) EditPanel(
+                score = s,
                 chord, sel.second,
                 onClose = { selected = null },
                 canUndo = history.isNotEmpty(), onUndo = { undo() },
@@ -473,9 +491,9 @@ fun PieceScreen(
         // Inhalt
         Row(Modifier.weight(1f).fillMaxWidth()) {
         Box(Modifier.weight(1f)) {
-            if (view == 0) ScoreArea(s, activeChords, selected?.first, located, loop, suspicious, frac = (pos - kotlin.math.floor(pos)).toFloat(),
+            if (view == 0) ScoreArea(s, activeChords, selected?.first, located, loop, suspicious, frac = perf.beyond(pos),
                 notes = notesLayer?.let { (b, g) -> Triple(b, info.notesScale, g) }, showNotes = showNotes,
-                photoSystems = photoSystems, playing = playing, pos = pos, jump = jump, selectedNote = selected?.second ?: -1,
+                photoSystems = photoSystems, playing = playing, pos = pos, jump = jump, perf = perf, selectedNote = selected?.second ?: -1,
                 // Gedrückt halten: auf einer Note auswählen, an leerer Stelle eine neue Note setzen;
                 // weiter nach oben/unten ziehen ändert die Tonhöhe (gespeichert beim Loslassen)
                 onHold = { h ->
@@ -492,7 +510,7 @@ fun PieceScreen(
                             val sel0 = selected ?: return@ScoreArea
                             val cur = score ?: return@ScoreArea
                             val m = cur.measures.getOrNull(h.measure) ?: return@ScoreArea
-                            val bottomLine = if (m.clefAt(h.staff, h.tick) == com.nicedevelopments.vomblatt.model.Clef.TREBLE) 30 else 18
+                            val bottomLine = m.clefAt(h.staff, h.tick).bottom
                             // Notenwert wie die gerade bearbeitete Note (dort lässt er sich vorher wählen)
                             val want = cur.chordById(sel0.first)?.second?.duration ?: insertTicks
                             val (ns, sel) = ScoreEdit.insertAt(cur, h.measure, h.staff, h.tick, h.pos + bottomLine, want)
@@ -538,7 +556,7 @@ fun PieceScreen(
                         }
                     }
                 })
-            else PhotoArea(info, s, activeChords, located, clean = showClean && info.clean.exists(), playing = playing, pos = pos, jump = jump)
+            else PhotoArea(info, s, activeChords, located, clean = showClean && info.clean.exists(), playing = playing, pos = pos, jump = jump, frac = perf.beyond(pos))
         }
             val side = selected
             if (sidePanel && side != null) Column(
@@ -566,11 +584,12 @@ fun PieceScreen(
                             if (loopPick == -1) stringResource(R.string.loop_pick_first) else stringResource(R.string.loop_pick_last),
                             style = Type.label, color = ink.accent,
                         )
+                        if (ens != null) VoiceChips(ens, muted, !isPro, right || left && hasLeft) { pro.require { muted = it } }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (hasLeft) HandToggle(left = true, locked = !isPro, on = left, color = ink.leftHand) { pro.require { if (right || !left) left = !left } }
                             IconAction(Icons.Outlined.SkipPrevious, stringResource(R.string.to_start), { toStart() }, size = 40.dp)
                             Timeline(pos, perf.totalTicks, Modifier.weight(1f)) { t -> jumpTo(t) }
-                            if (hasVoice) VoiceToggle(voice, locked = !isPro) { pro.require { voice = !voice } }
+                            s.third?.let { VoiceToggle(it, voice, locked = !isPro) { pro.require { voice = !voice } } }
                             TempoStepper(tempo, sheetTempo = s.tempo, allowed = { pro.require(it) }) { t -> if (t != tempo) pro.require { tempo = t } }
                             ToggleTile(Icons.Outlined.Repeat, stringResource(R.string.loop), loop != null || loopPick != null, { toggleLoop() }, locked = !isPro)
                             PlayButton(playing, ready) { if (playing) engine.pause() else engine.play() }
@@ -582,16 +601,17 @@ fun PieceScreen(
                     Column {
                         KeyboardStrip(
                             low = keys.first, high = keys.last,
-                            right = sounding.filter { it.staff == 0 }.map { it.midi }.toSet(),
+                            right = sounding.filter { if (ens == null) it.staff == 0 else it.staff != 1 && it.staff !in muted }.map { it.midi }.toSet(),
                             left = sounding.filter { it.staff == 1 }.map { it.midi }.toSet(),
                         )
                         Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconAction(Icons.Outlined.SkipPrevious, stringResource(R.string.to_start), { toStart() }, size = 40.dp)
                             Timeline(pos, perf.totalTicks, Modifier.weight(1f)) { t -> jumpTo(t) }
-                            if (hasVoice) VoiceToggle(voice, locked = !isPro) { pro.require { voice = !voice } }
+                            s.third?.let { VoiceToggle(it, voice, locked = !isPro) { pro.require { voice = !voice } } }
                             TempoStepper(tempo, sheetTempo = s.tempo, allowed = { pro.require(it) }) { t -> if (t != tempo) pro.require { tempo = t } }
                         }
+                        if (ens != null) VoiceChips(ens, muted, !isPro, right || left && hasLeft) { pro.require { muted = it } }
                         Spacer(Modifier.height(6.dp))
                         if (loopPick != null) {
                             Text(
@@ -705,10 +725,37 @@ private fun HandToggle(left: Boolean, on: Boolean, color: androidx.compose.ui.gr
     }
 }
 
-/** Gesang bzw. weitere Stimme über dem Klavier an/aus. */
+/** Stimme neben den beiden Händen (Gesang, Melodie, Orgelpedal, Bass) an/aus. */
 @Composable
-private fun VoiceToggle(on: Boolean, locked: Boolean, onClick: () -> Unit) {
-    ToggleTile(if (on) Icons.Outlined.Mic else Icons.Outlined.MicOff, stringResource(R.string.voice), on, onClick, locked = locked)
+private fun VoiceToggle(third: com.nicedevelopments.vomblatt.model.Third, on: Boolean, locked: Boolean, onClick: () -> Unit) {
+    val sung = third == com.nicedevelopments.vomblatt.model.Third.SONG
+    ToggleTile(if (sung) (if (on) Icons.Outlined.Mic else Icons.Outlined.MicOff) else if (on) Icons.Outlined.MusicNote else Icons.Outlined.MusicOff, stringResource(third.label), on, onClick, locked = locked)
+}
+
+/** Stimmen eines mehrstimmigen Satzes einzeln an/aus, von oben nach unten wie auf dem Blatt. [hands]: Daneben klingt noch das Klavier. */
+@Composable
+private fun VoiceChips(e: com.nicedevelopments.vomblatt.model.Ensemble, muted: Set<Int>, locked: Boolean, hands: Boolean, onChange: (Set<Int>) -> Unit) {
+    val ink = LocalInk.current
+    if (e.voices.size < 2 && e.lines.none { it.staff == 1 }) return
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (v in e.voices) {
+            val on = v.staff !in muted
+            // Eine Stimme bleibt immer an
+            val last = on && !(hands && e.lines.any { it.staff == 1 }) && e.voices.count { it.staff !in muted } <= 1
+            Row(
+                Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) ink.accentSoft else ink.bg.copy(alpha = 0f))
+                    .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { if (!last) onChange(if (on) muted + v.staff else muted - v.staff) }
+                    .heightIn(min = 44.dp).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(if (on) Icons.Outlined.MusicNote else Icons.Outlined.MusicOff, null, tint = if (on) ink.accent else ink.ink2, modifier = Modifier.size(18.dp))
+                    if (locked) LockMark()
+                }
+                Text(voiceName(e, v.staff), style = Type.label, color = if (on) ink.accent else ink.ink2, maxLines = 1)
+            }
+        }
+    }
 }
 
 /** Zahl der Takte, wie sie im Notenbild gezählt werden (ein Auftakt zählt nicht). */
@@ -838,6 +885,7 @@ private fun ScoreArea(
     playing: Boolean = false,
     pos: Double = 0.0,
     jump: Jump? = null,
+    perf: Performance? = null,
 ) {
     val font = rememberMusicFont()
     val density = LocalDensity.current.density
@@ -854,14 +902,15 @@ private fun ScoreArea(
         val keep = remember(marks) { keepTogether(marks) }
         val dynamicLines = remember { ctx.getSharedPreferences("app", android.content.Context.MODE_PRIVATE).getInt("lineMode", 0) == 1 }
         val layout = remember(s, w, constraints.maxHeight, keep, photoSystems) { engrave(s, w, density, font, uiFont, keep, photoSystems, dynamicLines, constraints.maxHeight.toFloat()) }
-        val cursor = located?.let { (mi, t) -> playCursor(layout, mi, t + frac, pos, jump) }
+        val cursor = located?.let { (mi, t) -> playCursor(layout, mi, t + frac, jump) }
         val sysIndex = cursor?.let { c -> layout.measures.firstOrNull { it.index == c.measure }?.system }
         // Mitscrollen beim Abspielen, gleichmäßig nach der Zeit (ReadingView); bei Sprüngen gleitet der Ausschnitt weich mit
         val vp = constraints.maxHeight
         val reading = remember(layout, s, vp, scroll.maxValue) { ReadingView(layout, s, vp.toFloat(), scroll.maxValue.toFloat()) }
+        val plan = remember(reading, perf) { perf?.let { ReadingPlan(reading, layout, it, vp.toFloat(), scroll.maxValue.toFloat()) } }
         // passt die ganze Schleife ins Bild, bleibt der Ausschnitt ruhig stehen
         val loopTop = remember(reading, loop) { loop?.let { reading.whole(it) } }
-        val viewTop = located?.takeIf { playing }?.let { (mi, t) -> loopTop?.takeIf { mi in loop!! } ?: reading.top(mi, t + frac, pos, jump) }
+        val viewTop = located?.takeIf { playing }?.let { (mi, t) -> loopTop?.takeIf { mi in loop!! } ?: if (loop == null) plan?.top(pos, jump) else reading.top(mi, t + frac, pos, jump) }
         // Hat man selbst gescrollt, hält sich die App zurück, bis der Finger weg und der Schwung ausgelaufen ist
         var held by remember { mutableStateOf(false) }
         LaunchedEffect(scroll) {
@@ -909,7 +958,7 @@ private fun ScoreArea(
 @Composable
 private fun PhotoArea(
     info: PieceInfo, s: Score, active: Set<Long>, located: Pair<Int, Int>?, clean: Boolean = false,
-    playing: Boolean = false, pos: Double = 0.0, jump: Jump? = null,
+    playing: Boolean = false, pos: Double = 0.0, jump: Jump? = null, frac: Float = 0f,
 ) {
     val ink = LocalInk.current
     val bmp by produceState<ImageBitmap?>(null, info.id, clean) {
@@ -941,13 +990,8 @@ private fun PhotoArea(
             )
         }
         val k = if (info.sourceW > 0) b.width.toFloat() / info.sourceW else 1f
-        val here = located?.let { (mi, t) -> path.at(mi, t + (pos - kotlin.math.floor(pos)).toFloat()) }
+        val here = located?.let { (mi, t) -> path.at(mi, t + frac) }
         val there = if (jump != null && located?.first == jump.from) path.at(jump.to, 0f) else null
-        // bei Sprüngen weich zum Ziel gleiten, wie im Notenbild
-        val u = if (there != null) jump!!.bar(pos) else 0f
-        val shown = if (here != null && there != null && u > 0f) PhotoCursor(
-            here.x + (there.x - here.x) * u, here.top + (there.top - here.top) * u, here.bottom + (there.bottom - here.bottom) * u,
-        ) else here
         // Beim Abspielen mitgehen: verlässt die laufende Zeile das Bild, rückt sie sanft nach oben
         val aim = if (there != null && jump!!.view(pos) > 0f) there else here
         // … aber nie gegen den Finger: erst nach dem Loslassen, und eine Berührung hält die Bewegung an
@@ -990,7 +1034,7 @@ private fun PhotoArea(
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
             )
             fun at(x: Float, y: Float) = Offset(o.x + x * k * scale, o.y + y * k * scale)
-            shown?.let { c ->
+            here?.let { c ->
                 drawLine(ink.accent.copy(alpha = 0.18f), at(c.x, c.top), at(c.x, c.bottom), 10.dp.toPx())
                 drawLine(ink.accent, at(c.x, c.top), at(c.x, c.bottom), 2.5.dp.toPx())
             }
@@ -1003,11 +1047,16 @@ private fun PhotoArea(
 }
 
 @Composable
-private fun staffLabel(staff: Int): String = stringResource(when (staff) { 0 -> R.string.right_hand_lower; 1 -> R.string.left_hand_lower; else -> R.string.voice })
+private fun staffLabel(staff: Int, score: Score): String = score.ensemble?.takeIf { e -> e.voices.any { it.staff == staff } }?.let { voiceName(it, staff) } ?: stringResource(when (staff) {
+    0 -> R.string.right_hand_lower
+    1 -> R.string.left_hand_lower
+    score.below?.staff -> if (score.below.pedal) R.string.organ_pedal else R.string.bass_voice
+    else -> if (score.lyrics.isNotEmpty()) R.string.voice else R.string.melody
+})
 
 @Composable
 private fun EditPanel(
-    chord: Chord, noteIndex: Int,
+    score: Score, chord: Chord, noteIndex: Int,
     onClose: () -> Unit, onStep: (Int) -> Unit, onAlter: (Int) -> Unit, onDuration: (NoteType, Int) -> Unit,
     onDelete: () -> Unit, onAdd: () -> Unit, onAccent: () -> Unit, onTie: () -> Unit,
     pedalHere: com.nicedevelopments.vomblatt.model.PedalType? = null, onPedal: (Boolean) -> Unit = {},
@@ -1038,7 +1087,7 @@ private fun EditPanel(
                 Text(
                     noteTypeLabel(chord.type, chord.dots > 0) +
                         (if (chord.notes.size > 1) " · " + pluralStringResource(R.plurals.chord_notes, chord.notes.size, chord.notes.size) else "") +
-                        " · " + staffLabel(chord.staff),
+                        " · " + staffLabel(chord.staff, score),
                     style = Type.label, color = ink.ink2,
                 )
             }
@@ -1078,7 +1127,7 @@ private fun EditPanel(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             IconAction(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.move_earlier), { onMove(-1) }, size = 44.dp, filled = true)
             IconAction(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.move_later), { onMove(1) }, size = 44.dp, filled = true)
-            if (note != null && chord.staff < 2) SecondaryButton(stringResource(R.string.other_hand), Icons.Outlined.SwapVert, onOtherHand, Modifier.weight(1f))
+            if (note != null && chord.staff < 2 && (score.ensemble == null || 1 in score.staves)) SecondaryButton(stringResource(R.string.other_hand), Icons.Outlined.SwapVert, onOtherHand, Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
         // Gegenstücke nebeneinander: Ton dazu / Ton weg
@@ -1105,7 +1154,7 @@ private fun EditPanel(
         }
         // Warum der rote Punkt? Was im Takt fehlt bzw. zu viel ist, je Hand
         for ((staff, ticks) in balance) {
-            val hand = staffLabel(staff)
+            val hand = staffLabel(staff, score)
             val amount = ScoreEdit.pieces(kotlin.math.abs(ticks)).map { (t, d) -> noteTypeLabel(t, d > 0) }.joinToString(" + ")
             Spacer(Modifier.height(6.dp))
             Text(

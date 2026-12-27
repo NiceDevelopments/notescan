@@ -1,0 +1,7 @@
+• Vícehlasé noty: tria, kvarteta, dechové soubory a malé partitury se čtou se všemi hlasy.
+• Čára přehrávání se pohybuje plynuleji.
+
+Novinky v NoteScan Pro:
+• 26 nástrojů; každý hlas má vlastní zvuk a lze ho ztlumit.
+• Když na listu akordy nejsou, aplikace je navrhne z not.
+• Doprovod s nástrojem podle výběru.

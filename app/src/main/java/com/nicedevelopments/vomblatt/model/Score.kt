@@ -3,7 +3,21 @@ package com.nicedevelopments.vomblatt.model
 /** Zeiteinheit im ganzen Modell: Ticks pro Viertelnote. Teilbar durch 2, 3, 4, 8 – reicht für Triolen. */
 const val TPQ = 24
 
-enum class Clef { TREBLE, BASS }
+/** Notenschlüssel; [bottom]: Stammtonnummer der untersten Notenlinie. TREBLE_8 = Violinschlüssel mit 8 darunter (Tenor im Chor). */
+enum class Clef(val bottom: Int, val sign: String, val line: Int) {
+    TREBLE(30, "G", 2), BASS(18, "F", 4), ALTO(24, "C", 3), TENOR(22, "C", 4), TREBLE_8(23, "G", 2);
+
+    /** Versatz der Vorzeichen gegenüber dem Violinschlüssel, in Stammtönen. */
+    val keyShift: Int get() = when (this) { TREBLE -> 0; BASS -> -14; ALTO, TENOR, TREBLE_8 -> -7 }
+
+    companion object {
+        fun of(sign: String?, line: Int?, octave: Int): Clef = when (sign?.trim()?.uppercase()) {
+            "F" -> BASS
+            "C" -> if (line == 4) TENOR else ALTO
+            else -> if (octave < 0) TREBLE_8 else TREBLE
+        }
+    }
+}
 
 enum class NoteType(val ticks: Int, val xml: String, val label: String) {
     WHOLE(96, "whole", "Ganze"),
@@ -262,6 +276,12 @@ data class Lyric(val measure: Int, val tick: Int, val verse: Int, val text: Stri
 /** Gabel: lauter (cresc.) oder leiser werden, von einer Stelle bis zu einer anderen. */
 data class Hairpin(val measure: Int, val tick: Int, val endMeasure: Int, val endTick: Int, val cresc: Boolean)
 
+/** [staff]: Nummer des Systems unter dem Klavier. [pedal]: Orgelpedal, sonst eine Bassstimme. */
+data class Below(val staff: Int, val pedal: Boolean)
+
+/** Was die Stimme neben den beiden Händen ist – so heißt ihr Knopf. */
+enum class Third { SONG, MELODY, PEDAL, BASS }
+
 data class Score(
     val title: String,
     val tempo: Int,
@@ -273,7 +293,43 @@ data class Score(
     val chordSymbols: List<ChordSymbol> = emptyList(),
     val hairpins: List<Hairpin> = emptyList(),
     val lyrics: List<Lyric> = emptyList(),
+    /** System unter dem Klavier (Orgelpedal, Bass); alle anderen weiteren Stimmen stehen darüber. */
+    val below: Below? = null,
+    /** Mehrstimmiger Satz mit eigenen Namen, Klammern und transponierenden Instrumenten – null: Klavier, höchstens mit einer weiteren Stimme. */
+    val ensemble: Ensemble? = null,
 ) {
+    /** Notenzeilen von oben nach unten, wie sie auf dem Blatt stehen. */
+    val rows: List<Int> by lazy {
+        ensemble?.lines?.map { it.staff }?.filter { it in staves }?.let { r -> r + (staves - r.toSet()) }
+            ?: (staves.filter { it >= 2 && it != below?.staff } + staves.filter { it < 2 } + listOfNotNull(below?.staff?.takeIf { it in staves }))
+    }
+
+    /** Systeme, deren tiefster Ton als Bass zählt (Akkorde, Tonart). */
+    val bassStaves: Set<Int> by lazy {
+        if (ensemble == null) setOfNotNull(1, below?.staff)
+        else if (1 in rows) rows.drop(rows.indexOf(1)).toSet() else setOfNotNull(rows.lastOrNull())
+    }
+
+    /** Notierte Vorzeichen im System [staff] (transponierende Instrumente haben eigene). */
+    fun key(staff: Int, m: Measure): Int = ensemble?.line(staff)?.shift?.key(m.fifths) ?: m.fifths
+
+    /** Klingender Ton zur notierten Stammtonnummer [diatonic] im System [staff], Vorzeichen nach der Tonart. */
+    fun sounding(diatonic: Int, staff: Int, m: Measure): Pitch {
+        val p = Pitch(Math.floorMod(diatonic, 7), Math.floorDiv(diatonic, 7), 0).let { it.copy(alter = keyAlter(key(staff, m), it.step)) }
+        return ensemble?.line(staff)?.shift?.sounding(p, m.fifths) ?: p
+    }
+
+    /** Dasselbe Stück mit notierten statt klingenden Tonhöhen – so steht es im Notenbild. */
+    val written: Score by lazy {
+        val shifts = ensemble?.lines?.mapNotNull { l -> l.shift?.let { l.staff to it } }?.toMap().orEmpty()
+        if (shifts.isEmpty()) this else copy(measures = measures.map { m ->
+            m.copy(chords = m.chords.map { c ->
+                val s = shifts[c.staff] ?: return@map c
+                c.copy(notes = c.notes.map { it.copy(pitch = s.written(it.pitch, m.fifths)) }, graces = c.graces.map { s.written(it, m.fifths) })
+            })
+        })
+    }
+
     /** Fortlaufende notierte Position (Ticks ab Stückbeginn, ohne Wiederholungen). */
     fun abs(measure: Int, tick: Int): Int = (measureStarts.getOrElse(measure.coerceIn(0, measures.size)) { 0 }) + tick
 
@@ -291,11 +347,21 @@ data class Score(
         a
     }
 
-    /** Vorhandene Systeme: 0 rechte Hand, 1 linke Hand (fehlt bei einstimmigen Noten), ab 2 weitere Stimmen, von oben nach unten. */
+    /** Vorhandene Systeme: 0 rechte Hand, 1 linke Hand (fehlt bei einstimmigen Noten), ab 2 weitere Stimmen: von oben nach unten über dem Klavier, nur [below] darunter. */
     val staves: List<Int> by lazy {
         val used = measures.flatMap { m -> m.chords.map { it.staff } }.toSet()
         val count = measures.maxOfOrNull { it.clefs.size } ?: 2
         (0 until count).filter { it != 1 || it in used }
+    }
+
+    /** Als was der dritte Knopf gilt (null: nur Klavier). Stehen Stimmen über einer Orgel, gehört deren Pedal zur linken Hand. */
+    val third: Third? by lazy {
+        when {
+            ensemble != null -> null
+            staves.any { it >= 2 && it != below?.staff } -> if (lyrics.isNotEmpty()) Third.SONG else Third.MELODY
+            below == null -> null
+            else -> if (below.pedal) Third.PEDAL else Third.BASS
+        }
     }
 
     /** Taktzahl je Takt, wie auf dem Blatt gezählt (Auftakt = 0). */
@@ -312,6 +378,9 @@ data class Score(
             else m.copy(chords = m.chords.mapNotNull { if (it.id == id) transform(it) else it })
         }
     )
+
+    /** Aus den Noten bestimmte Akkorde – siehe [ChordFinder]. */
+    val foundChords: List<ChordSymbol> by lazy { ChordFinder.find(this) }
 
     /** Moll statt Dur (parallele Tonart mit gleichen Vorzeichen), aus den Noten geschätzt – siehe [KeyMode]. */
     val minor: Boolean by lazy { KeyMode.isMinor(this) }
