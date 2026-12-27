@@ -8,7 +8,7 @@ object Accompaniment {
     /** Akkord als Tonklassen: Grundton, Basston, Töne über dem Grundton (Halbtöne) – [must] davon dürfen nicht fehlen. */
     class Harmony(val root: Int, val bass: Int, val tones: Set<Int>, val must: Set<Int>)
 
-    private val SYMBOL = Regex("""^([A-H])([b#])?(m(?!aj)|maj|min|dim|aug|sus|add|\+|°|ø)?(\d{1,2})?((?:(?:sus|add|b|#)\d{1,2})*)(?:/([A-H])([b#])?)?$""")
+    private val SYMBOL = Regex("""^([A-H])([b#])?(mmaj|m(?!aj)|maj|min|dim|aug|sus|add|\+|°|ø)?(\d{1,2})?((?:(?:sus|add|b|#)\d{1,2})*)(?:/([A-H])([b#])?)?$""")
 
     /** [german]: Das Blatt schreibt H für h und B für b. */
     fun parse(text: String, german: Boolean = false): Harmony? {
@@ -22,14 +22,14 @@ object Accompaniment {
         var n = num.toIntOrNull() ?: 0
         val more = Regex("(sus|add|b|#)(\\d{1,2})").findAll(extra).map { it.groupValues[1] to it.groupValues[2].toInt() }.toMutableList()
         if (kind == "sus" || kind == "add") { more.add(kind to n); n = 0 }
-        var third: Int? = if (kind == "m" || kind == "min" || kind == "dim" || kind == "°" || kind == "ø") 3 else 4
+        var third: Int? = if (kind == "m" || kind == "mmaj" || kind == "min" || kind == "dim" || kind == "°" || kind == "ø") 3 else 4
         var fifth = when (kind) { "dim", "°", "ø" -> 6; "aug", "+" -> 8; else -> 7 }
         val add = sortedSetOf<Int>()
         fun degree(d: Int) = when (d) { 2, 9 -> 2; 4, 11 -> 5; 6, 13 -> 9; 7 -> 10; else -> null }
         val seventh = when {
             kind == "ø" -> 10
             n !in setOf(7, 9, 11, 13) -> null
-            kind == "maj" -> 11
+            kind == "maj" || kind == "mmaj" -> 11
             kind == "dim" || kind == "°" -> 9
             else -> 10
         }

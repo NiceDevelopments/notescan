@@ -137,8 +137,8 @@
         <item quantity="other">Nalezeno %1$d notových hlaviček v %2$d řádcích</item>
     </plurals>
     <string name="progress_of">%1$d z %2$d</string>
-    <string name="rec_hint">Na novějších telefonech trvá asi minutu, na starších může trvat déle. Vše zůstává v telefonu.</string>
-    <string name="rec_hint_pages">Na novějších telefonech trvá asi minutu na stránku, na starších může trvat déle. Vše zůstává v telefonu.</string>
+    <string name="rec_hint">Na novějších telefonech trvá asi 10 sekund, na starších může trvat déle. Vše zůstává v telefonu.</string>
+    <string name="rec_hint_pages">Na novějších telefonech trvá asi 10 sekund na stránku, na starších může trvat déle. Vše zůstává v telefonu.</string>
     <string name="phase_prepare">Příprava fotky</string>
     <string name="phase_segment">Hledání osnov a značek</string>
     <string name="phase_staffs">Řazení notových řádků</string>

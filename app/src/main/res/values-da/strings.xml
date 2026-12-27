@@ -129,8 +129,8 @@
         <item quantity="other">%1$d nodehoveder fundet i %2$d linjer</item>
     </plurals>
     <string name="progress_of">%1$d af %2$d</string>
-    <string name="rec_hint">Tager ca. et minut på nyere telefoner, eventuelt længere på ældre. Alt bliver på telefonen.</string>
-    <string name="rec_hint_pages">Tager ca. et minut pr. side på nyere telefoner, eventuelt længere på ældre. Alt bliver på telefonen.</string>
+    <string name="rec_hint">Tager ca. 10 sekunder på nyere telefoner, eventuelt længere på ældre. Alt bliver på telefonen.</string>
+    <string name="rec_hint_pages">Tager ca. 10 sekunder pr. side på nyere telefoner, eventuelt længere på ældre. Alt bliver på telefonen.</string>
     <string name="phase_prepare">Forbereder fotoet</string>
     <string name="phase_segment">Finder nodelinjer og tegn</string>
     <string name="phase_staffs">Ordner nodelinjerne</string>

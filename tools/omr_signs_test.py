@@ -20,7 +20,7 @@ class P:
     def signs(self, s): P.signs_json = s
 
 
-vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "models", "src", "main", "assets", "models"), P())
+vomblatt_omr.recognize(sys.argv[1], os.path.join(root, "tools", "_homr", "models"), P())
 signs = json.loads(P.signs_json)
 print(json.dumps(signs), file=sys.__stdout__)
 if len(sys.argv) > 2:

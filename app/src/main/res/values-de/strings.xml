@@ -135,8 +135,8 @@
         <item quantity="other">%1$d Notenköpfe in %2$d Zeilen gefunden</item>
     </plurals>
     <string name="progress_of">%1$d von %2$d</string>
-    <string name="rec_hint">Braucht bei aktuellen Smartphones zirka eine Minute, bei älteren ggf. länger. Alles bleibt auf dem Handy.</string>
-    <string name="rec_hint_pages">Braucht bei aktuellen Smartphones zirka eine Minute je Seite, bei älteren ggf. länger. Alles bleibt auf dem Handy.</string>
+    <string name="rec_hint">Braucht bei aktuellen Smartphones zirka 10 Sekunden, bei älteren ggf. länger. Alles bleibt auf dem Handy.</string>
+    <string name="rec_hint_pages">Braucht bei aktuellen Smartphones zirka 10 Sekunden je Seite, bei älteren ggf. länger. Alles bleibt auf dem Handy.</string>
     <string name="phase_prepare">Foto vorbereiten</string>
     <string name="phase_segment">Notenlinien und Zeichen finden</string>
     <string name="phase_staffs">Notenzeilen ordnen</string>

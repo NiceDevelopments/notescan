@@ -3,10 +3,6 @@ package com.nicedevelopments.vomblatt.ui
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -47,6 +43,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.nicedevelopments.vomblatt.data.Library
@@ -65,11 +62,51 @@ import androidx.compose.ui.res.stringResource
 private val SCAN_CYAN = androidx.compose.ui.graphics.Color(0xFF3FD4FF)
 private val SCAN_GLOW = androidx.compose.ui.graphics.Color(0xFFB8F2FF)
 private val SCAN_TINT = androidx.compose.ui.graphics.Color(0xFF0A2238)
+private val HEX = Array(256) { "%02X".format(it) }
+
+/** Was sich beim Zeichnen von Bild zu Bild nicht ändert: Notenlinien als Pfade, Kästchen um die Köpfe als Punkt- und Linienlisten. */
+private class MarkCache {
+    /** Notenköpfe einer Zeile (letzte Gruppe: außerhalb aller Zeilen): Mitte je Kopf (x,y), je vier Linien um ihn herum. */
+    class Heads(val index: IntArray, val at: FloatArray, val frame: FloatArray, val label: Array<String>)
+    class Marks(val lines: List<Path>, val heads: List<Heads>)
+
+    private var key: List<Any>? = null
+    private var made: Marks? = null
+    private var points = emptyArray<FloatArray>()
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+    fun dot(color: androidx.compose.ui.graphics.Color, alpha: Float, width: Float, round: Boolean) = paint.apply {
+        this.color = color.copy(alpha = alpha.coerceIn(0f, 1f)).toArgb(); strokeWidth = width
+        strokeCap = if (round) android.graphics.Paint.Cap.ROUND else android.graphics.Paint.Cap.SQUARE
+    }
+
+    fun buckets(size: Int): Array<FloatArray> { if (points.isEmpty() || points[0].size < size) points = Array(4) { FloatArray(size) }; return points }
+
+    fun of(ov: Overlay, dx: Float, dy: Float, k: Float, r: Float): Marks {
+        val now = listOf<Any>(ov, dx, dy, k, r)
+        made?.let { if (now == key) return it }
+        val lines = ov.staffLines.map { staff ->
+            Path().apply { for (l in staff) for (j in 0 until l.size - 1 step 2) if (j == 0) moveTo(dx + l[0] * k, dy + l[1] * k) else lineTo(dx + l[j] * k, dy + l[j + 1] * k) }
+        }
+        val rows = List(ov.staffBoxes.size + 1) { ArrayList<Int>() }
+        for (i in 0 until ov.noteCount) rows[ov.staffBoxes.indexOfFirst { it.contains(ov.notes[2 * i], ov.notes[2 * i + 1]) }.let { if (it < 0) rows.size - 1 else it }].add(i)
+        val heads = rows.map { row ->
+            val at = FloatArray(2 * row.size); val f = FloatArray(16 * row.size)
+            row.forEachIndexed { q, i ->
+                val x = dx + ov.notes[2 * i] * k; val y = dy + ov.notes[2 * i + 1] * k
+                at[2 * q] = x; at[2 * q + 1] = y
+                floatArrayOf(x - r, y - r, x + r, y - r, x + r, y - r, x + r, y + r, x + r, y + r, x - r, y + r, x - r, y + r, x - r, y - r).copyInto(f, 16 * q)
+            }
+            Heads(row.toIntArray(), at, f, Array(row.size) { "N-%04d".format(row[it]) })
+        }
+        return Marks(lines, heads).also { key = now; made = it }
+    }
+}
 
 @Composable
 fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: String?, onBack: () -> Unit, onRetry: () -> Unit, pageLabel: String? = null) {
     val ink = LocalInk.current
-    // Während der Erkennung (gut eine Minute) soll sich das Display nicht abschalten
+    // Während der Erkennung soll sich das Display nicht abschalten
     val view = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.DisposableEffect(Unit) {
         view.keepScreenOn = true
@@ -88,8 +125,9 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
         val r = raw ?: return@produceState
         value = withContext(Dispatchers.Default) { runCatching { ScanFx.analyze(r) }.getOrNull() }
     }
-    // Bildtakt für Blinken und durchlaufende Zahlen
-    val now by produceState(0L) { while (true) androidx.compose.runtime.withFrameMillis { value = it } }
+    // Bildtakt für Scanlinie, Blinken und durchlaufende Zahlen: 30 Bilder je Sekunde. Dieser Bildschirm und die Erkennung
+    // teilen sich die schnellen Kerne – jedes gesparte Bild macht die Erkennung schneller
+    val now by produceState(0L) { while (true) { androidx.compose.runtime.withFrameMillis { value = it }; kotlinx.coroutines.delay(24) } }
     val fxStart = remember(fx) { mutableLongStateOf(0L) }
     LaunchedEffect(fx) { if (fx != null) androidx.compose.runtime.withFrameMillis { fxStart.longValue = it } }
     val mono = remember {
@@ -103,9 +141,7 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
             o.outWidth
         }
     }
-    val scan = rememberInfiniteTransition(label = "scan")
-    val t by scan.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse), label = "t")
-    val pulse by scan.animateFloat(0.55f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
+    val marks = remember { MarkCache() }
     // Funde bauen sich Zeile für Zeile auf
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(overlay) { if (overlay != null) { reveal.snapTo(0f); reveal.animateTo(1f, tween(1800, easing = LinearEasing)) } }
@@ -130,6 +166,10 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                 fun np(x: Float, y: Float) = Offset(dx + x * W, dy + y * H)
                 val f = fx
                 val frame = now
+                val nc = drawContext.canvas.nativeCanvas
+                // Scanlinie läuft gleichmäßig hin und her (2,6 s je Weg), Leuchten atmet (0,7 s)
+                val t = ((frame % 5200L) / 2600f).let { if (it > 1f) 2f - it else it }
+                val pulse = 0.775f - 0.225f * kotlin.math.cos(frame % 1400L / 1400.0 * 2 * Math.PI).toFloat()
                 // Leicht bläulich abgedunkelt, damit das Leuchten trägt – kein Schwarz
                 drawRect(SCAN_TINT.copy(alpha = if (ink.dark) 0.38f else 0.24f), Offset(dx, dy), Size(W, H))
 
@@ -182,23 +222,21 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                     )
                     f?.let { fe ->
                         val band = 0.07f
-                        val buckets = Array(4) { ArrayList<Offset>() }
                         val e = fe.edges
-                        var i = 0
                         // Anfang per Binärsuche (nach y sortiert)
                         var lo = 0; var hi = e.size / 2
                         while (lo < hi) { val mid = (lo + hi) / 2; if (e[2 * mid + 1] < yN - band) lo = mid + 1 else hi = mid }
-                        i = lo
+                        var i = lo
+                        val buckets = marks.buckets(e.size); val n = IntArray(4)
                         while (i < e.size / 2 && e[2 * i + 1] <= yN + band) {
-                            val d = abs(e[2 * i + 1] - yN) / band
-                            buckets[(d * 4).toInt().coerceIn(0, 3)].add(np(e[2 * i], e[2 * i + 1]))
+                            val b4 = (abs(e[2 * i + 1] - yN) / band * 4).toInt().coerceIn(0, 3)
+                            buckets[b4][n[b4]++] = dx + e[2 * i] * W; buckets[b4][n[b4]++] = dy + e[2 * i + 1] * H
                             i++
                         }
-                        buckets.forEachIndexed { k, pts ->
-                            if (pts.isEmpty()) return@forEachIndexed
+                        for (k in 0..3) if (n[k] > 0) {
                             val a = 1f - k / 4f
-                            drawPoints(pts, androidx.compose.ui.graphics.PointMode.Points, SCAN_CYAN.copy(alpha = 0.22f * a), 6.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
-                            drawPoints(pts, androidx.compose.ui.graphics.PointMode.Points, SCAN_GLOW.copy(alpha = a), 1.8.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                            nc.drawPoints(buckets[k], 0, n[k], marks.dot(SCAN_CYAN, 0.22f * a, 6.dp.toPx(), true))
+                            nc.drawPoints(buckets[k], 0, n[k], marks.dot(SCAN_GLOW, a, 1.8.dp.toPx(), true))
                         }
                     }
                     drawLine(SCAN_CYAN.copy(alpha = 0.35f), Offset(dx, y), Offset(dx + W, y), 6.dp.toPx())
@@ -206,7 +244,6 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                 }
                 // Zahlenkolonnen am Bildrand: Grauwerte der Zeilen um die Scanlinie, laufen durch
                 f?.let { fe ->
-                    val nc = drawContext.canvas.nativeCanvas
                     mono.textSize = 9.dp.toPx()
                     val lineH = 11.dp.toPx()
                     val rowsN = (H / lineH).toInt().coerceAtMost(60)
@@ -216,7 +253,7 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                         for (r in 0 until rowsN) {
                             val idx = Math.floorMod(center + r - rowsN / 2 + scroll * (if (side == 0) 1 else -1), fe.rows.size)
                             val bytes = fe.rows[idx]
-                            val txt = (0 until 3).joinToString("") { k -> "%02X".format(bytes[(k * 5 + side * 2 + r) % 16].toInt() and 255) }
+                            val txt = HEX[bytes[(side * 2 + r) % 16].toInt() and 255] + HEX[bytes[(5 + side * 2 + r) % 16].toInt() and 255] + HEX[bytes[(10 + side * 2 + r) % 16].toInt() and 255]
                             val yy = dy + r * lineH + lineH
                             val dist = abs(r - rowsN / 2f) / (rowsN / 2f)
                             val flick = if ((idx * 7 + scroll) % 13 == 0) 1f else 0.55f
@@ -232,7 +269,7 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                     val info = if (ov == null) {
                         "SCAN Y %.3f   EDGES %04d / %05d   %s".format(java.util.Locale.ROOT, t, fe.edgeCount[rowIdx], fe.edgeTotal, if (fe.page != null) "PAGE LOCKED" else "PAGE …")
                     } else {
-                        val cur = (reading + 1).coerceIn(0, ov.staffBoxes.size)
+                        val cur = reading.coerceIn(-1, ov.staffBoxes.size - 1) + 1
                         "STAFF %d/%d   NOTEHEADS %04d   LINES %02d   %s".format(java.util.Locale.ROOT, cur, ov.staffBoxes.size, ov.noteCount,
                             ov.staffLines.sumOf { it.size }, "▮".repeat(1 + (frame / 250L % 4).toInt()))
                     }
@@ -243,6 +280,8 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                 if (ov == null || sourceWidth == 0) return@Canvas
                 val k = b.width.toFloat() / sourceWidth * scale
                 fun pt(x: Float, y: Float) = Offset(dx + x * k, dy + y * k)
+                val r4 = 4.dp.toPx()
+                val m = marks.of(ov, dx, dy, k, r4)
                 val n = ov.staffLines.size
                 ov.staffLines.forEachIndexed { i, lines ->
                     val shown = ((reveal.value * n) - i).coerceIn(0f, 1f)
@@ -256,11 +295,12 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                         drawRoundRect(SCAN_CYAN.copy(alpha = 0.14f * pulse), Offset(tl.x - pad, tl.y - pad), Size(br.x - tl.x + 2 * pad, br.y - tl.y + 2 * pad), CornerRadius(8.dp.toPx()))
                         drawRoundRect(SCAN_GLOW.copy(alpha = pulse), Offset(tl.x - pad, tl.y - pad), Size(br.x - tl.x + 2 * pad, br.y - tl.y + 2 * pad), CornerRadius(8.dp.toPx()), style = Stroke(2.dp.toPx()))
                         // Lesekopf fährt die Zeile entlang
-                        val sx = tl.x + (br.x - tl.x) * ((now % 1400L) / 1400f)
+                        val sx = tl.x + (br.x - tl.x) * ((frame % 1400L) / 1400f)
                         drawLine(SCAN_CYAN.copy(alpha = 0.35f), Offset(sx, tl.y - pad), Offset(sx, br.y + pad), 8.dp.toPx())
                         drawLine(SCAN_GLOW, Offset(sx, tl.y - pad), Offset(sx, br.y + pad), 1.6.dp.toPx())
                     }
                     val col = if (done) SCAN_GLOW.copy(alpha = 0.30f * shown) else SCAN_CYAN.copy(alpha = 0.9f * shown)
+                    if (shown >= 1f) { drawPath(m.lines[i], col, style = Stroke(1.6.dp.toPx())); return@forEachIndexed }
                     for (line in lines) {
                         val path = Path()
                         var j = 0
@@ -273,25 +313,27 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                         drawPath(path, col, style = Stroke(1.6.dp.toPx()))
                     }
                 }
-                // Notenköpfe
+                // Notenköpfe: Messpunkt wie beim Abgleich – Kästchen, in der aktuellen Zeile blinkend und mit Kennung
                 val total = ov.noteCount
-                for (i in 0 until total) {
-                    val a = ((reveal.value * total * 1.1f) - i).coerceIn(0f, 1f)
-                    if (a <= 0f) continue
-                    val c = pt(ov.notes[2 * i], ov.notes[2 * i + 1])
-                    val inBox = ov.staffBoxes.indexOfFirst { it.contains(ov.notes[2 * i], ov.notes[2 * i + 1]) }
-                    val done = inBox in 0 until reading
-                    // Messpunkt wie beim Abgleich: Kästchen, in der aktuellen Zeile blinkend und mit Kennung
-                    val live = inBox == reading
-                    val blink = if (live) 0.55f + 0.45f * kotlin.math.sin(now / 110.0 + i * 0.9).toFloat() else 1f
-                    val r = 4.dp.toPx()
-                    val colN = if (done) SCAN_GLOW.copy(alpha = 0.35f * a) else SCAN_GLOW.copy(alpha = a * blink)
-                    drawRect(SCAN_CYAN.copy(alpha = 0.25f * a * blink), Offset(c.x - r, c.y - r), Size(2 * r, 2 * r))
-                    drawRect(colN, Offset(c.x - r, c.y - r), Size(2 * r, 2 * r), style = Stroke(1.3.dp.toPx()))
-                    if (live && i % 3 == 0) {
-                        mono.textSize = 8.dp.toPx()
-                        mono.color = android.graphics.Color.argb((220 * blink).toInt().coerceIn(0, 255), 160, 240, 255)
-                        drawContext.canvas.nativeCanvas.drawText("N-%04d".format(i), c.x + r + 2.dp.toPx(), c.y - r, mono)
+                val upTo = (reveal.value * total * 1.1f).toInt()
+                m.heads.forEachIndexed { row, h ->
+                    var c = h.index.size
+                    while (c > 0 && h.index[c - 1] >= upTo) c--
+                    if (c == 0) return@forEachIndexed
+                    if (row != reading) {
+                        val done = row < reading && row < n
+                        nc.drawPoints(h.at, 0, 2 * c, marks.dot(SCAN_CYAN, 0.25f, 2 * r4, false))
+                        nc.drawLines(h.frame, 0, 16 * c, marks.dot(SCAN_GLOW, if (done) 0.35f else 1f, 1.3.dp.toPx(), false))
+                    } else for (q in 0 until c) {
+                        val i = h.index[q]; val x = h.at[2 * q]; val y = h.at[2 * q + 1]
+                        val blink = 0.55f + 0.45f * kotlin.math.sin(frame / 110.0 + i * 0.9).toFloat()
+                        nc.drawPoint(x, y, marks.dot(SCAN_CYAN, 0.25f * blink, 2 * r4, false))
+                        nc.drawLines(h.frame, 16 * q, 16, marks.dot(SCAN_GLOW, blink, 1.3.dp.toPx(), false))
+                        if (i % 3 == 0) {
+                            mono.textSize = 8.dp.toPx()
+                            mono.color = android.graphics.Color.argb((220 * blink).toInt().coerceIn(0, 255), 160, 240, 255)
+                            nc.drawText(h.label[q], x + r4 + 2.dp.toPx(), y - r4, mono)
+                        }
                     }
                 }
             }

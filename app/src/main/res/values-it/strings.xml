@@ -133,8 +133,8 @@
         <item quantity="other">%1$d teste di nota trovate in %2$d righi</item>
     </plurals>
     <string name="progress_of">%1$d di %2$d</string>
-    <string name="rec_hint">Ci vuole circa un minuto sui telefoni recenti, forse di più su quelli meno recenti. Tutto resta sul telefono.</string>
-    <string name="rec_hint_pages">Ci vuole circa un minuto per pagina sui telefoni recenti, forse di più su quelli meno recenti. Tutto resta sul telefono.</string>
+    <string name="rec_hint">Ci vogliono circa 10 secondi sui telefoni recenti, forse di più su quelli meno recenti. Tutto resta sul telefono.</string>
+    <string name="rec_hint_pages">Ci vogliono circa 10 secondi per pagina sui telefoni recenti, forse di più su quelli meno recenti. Tutto resta sul telefono.</string>
     <string name="phase_prepare">Preparazione della foto</string>
     <string name="phase_segment">Ricerca di pentagrammi e segni</string>
     <string name="phase_staffs">Ordinamento dei righi</string>

@@ -42,9 +42,8 @@ class Overlay(val staffLines: List<List<FloatArray>>, val staffBoxes: List<andro
                     // nur die Akkordzeile (ohne Fingersätze darunter, die einzelne Buchstaben verdecken)
                     android.graphics.RectF(g.left - 6 * g.ls, g.top0 + lift - 6.5f * g.ls, g.right + 2 * g.ls, g.top0 + drop - 3.2f * g.ls),
                     android.graphics.RectF(g.left - 2 * g.ls, g.bot0 + lift, g.right + 2 * g.ls, g.top1 + drop),
-                    // Fingersatz-Zeilen direkt über und unter dem System (kleine, gestapelte Ziffern)
+                    // dicht über dem System (einzelne Akkordbuchstaben, die in den größeren Streifen untergehen)
                     android.graphics.RectF(g.left - 2 * g.ls, g.top0 + lift - 4.5f * g.ls, g.right + 2 * g.ls, g.top0 + drop + 0.5f * g.ls),
-                    android.graphics.RectF(g.left - 2 * g.ls, g.bot1 + lift - 0.5f * g.ls, g.right + 2 * g.ls, g.bot1 + drop + 4f * g.ls),
                     android.graphics.RectF(g.left - 2 * g.ls, g.bot1 + lift, g.right + 2 * g.ls, g.bot1 + drop + 5 * g.ls),
                 )
             }
@@ -92,17 +91,34 @@ class Recognition(
     /** Freigestellte Notizen (PNG mit Transparenz) und ihr Maßstab gegenüber dem Foto. */
     val notesPng: java.io.File? = null,
     val notesScale: Float = 1f,
-)
+    /** Fingersätze und Notizen, die noch gelesen werden (null als Ergebnis: nichts) – sonst sind sie oben schon enthalten. */
+    val later: kotlinx.coroutines.Deferred<Later?>? = null,
+) {
+    /** Wartet auf den Nachtrag und liefert das vollständige Ergebnis. */
+    suspend fun whole(): Recognition {
+        val l = (later ?: return this).await()
+        return Recognition(musicXml, title, tempo, overlayJson, pedalsJson, hairpinsJson, text + l?.fingers.orEmpty(), l?.notesPng, l?.notesScale ?: 1f)
+    }
+
+    /** Nachtrag: Fingersatz-Ziffern als Text und die Notiz-Ebene. */
+    class Later(val fingers: List<com.nicedevelopments.vomblatt.model.OcrText>, val notesPng: java.io.File?, val notesScale: Float)
+}
 
 class RecognitionException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** Liest ein Notenblatt-Foto und liefert MusicXML. Läuft vollständig auf dem Gerät. */
 interface Recognizer {
     val available: Boolean
-    /** Nach einem Auftrag (auch abgebrochen): Modelle sicher freigeben. */
-    suspend fun release() {}
+    /** Gleich wird fotografiert oder ausgewählt: alles laden, was die Erkennung braucht. */
+    fun prepare() {}
 
-    /** [inheritedTime]: Taktart am Ende der vorigen Seite („12/8“) – gilt, wenn die Seite ohne eigene Taktart beginnt. */
+    /** Nach einem Auftrag (auch abgebrochen): Modelle freigeben, sobald alles gelesen ist. */
+    fun release() {}
+
+    /**
+     * [inheritedTime]: Taktart am Ende der vorigen Seite („12/8“) – gilt, wenn die Seite ohne eigene Taktart beginnt.
+     * Kehrt zurück, sobald Noten und Text gelesen sind; Fingersätze und Bleistiftnotizen folgen in [Recognition.later].
+     */
     suspend fun recognize(photo: File, onProgress: (Progress) -> Unit, onOverlay: (Overlay) -> Unit = {}, inheritedTime: String? = null): Recognition
 
     companion object {

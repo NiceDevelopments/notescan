@@ -21,13 +21,18 @@ android {
         applicationId = "com.nicedevelopments.vomblatt"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.1.11"
+        versionCode = 13
+        versionName = "0.1.12"
 
         // Python (Chaquopy) und ONNX Runtime gibt es nativ nur für diese Architekturen:
         // arm64 für echte Handys, x86_64 für den Emulator.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
+
+    // Eigener Rechenkern für die Bildnetze und die großen Bildfilter (Aufruf aus Python: vomblatt_netz.py)
+    ndkVersion = "27.1.12297006"
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
 
     signingConfigs {
         create("release") {
@@ -69,7 +74,7 @@ android {
 
     // Klavier-Samples liegen schon als OGG vor - nicht noch einmal komprimieren.
     androidResources {
-        noCompress += listOf("ogg", "onnx")
+        noCompress += listOf("ogg", "netz")
         // Muss zu res/xml/locales_config.xml und den res/values-<sprache>-Ordnern passen –
         // was hier fehlt, wirft AGP aus dem Bundle, und Google Play meldet die Sprache nicht.
         // Indonesisch heißt in Android-Ordnern noch „in“ (values-in), in locales_config dagegen „id“.
@@ -122,7 +127,6 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
-    implementation(libs.onnxruntime.android)
     // Titel vom Blatt lesen – gebündeltes Modell, läuft offline ohne Play-Dienste-Download.
     implementation(libs.mlkit.text.recognition)
 

@@ -15,4 +15,4 @@ v._fix_key_changes = ka
 class P:
     def update(self, *a): pass
     def overlay(self, s): pass
-v.recognize(sys.argv[1], os.path.join(root, "models", "src", "main", "assets", "models"), P())
+v.recognize(sys.argv[1], os.path.join(root, "tools", "_homr", "models"), P())

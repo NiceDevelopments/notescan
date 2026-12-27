@@ -221,3 +221,10 @@ class FollowView {
         const val BACK_FAR_MS = 450.0
     }
 }
+
+/** Um wie viel ist die oberste sichtbare Notenzeile ([top] = Oberkante des Ausschnitts) im neuen Notensatz nach unten gerückt? */
+internal fun movedBy(old: Layout, new: Layout, top: Float): Float {
+    val m = old.measures.firstOrNull { old.systems[it.system].bottom > top } ?: return 0f
+    val n = new.measures.firstOrNull { it.index == m.index } ?: return 0f
+    return new.systems[n.system].staffTops[0] - old.systems[m.system].staffTops[0]
+}

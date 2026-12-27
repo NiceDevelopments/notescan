@@ -213,6 +213,19 @@ class Engraver(
     /** Höhe für Lautstärke und Gabeln: zwischen den Systemen, bei nur einem System darunter. */
     private fun midOf(sys: SystemBox) = if (!sys.mid.isNaN()) sys.mid else if (1 in staves) (sys.staffTops[0] + sp * 4 + sys.staffTops[1]) / 2 else min(sys.staffTops[0] + sp * 7.4f, sys.bottom - sp * 1.6f)
 
+    /**
+     * Dasselbe für ein Zeichen, das von [xa] bis [xb] reicht und je [half] nach oben und unten braucht: Stehen dort Noten im
+     * Zwischenraum (tiefe rechte, hohe linke Hand), weicht es ihnen aus, wie im Druck.
+     */
+    private fun midOf(sys: SystemBox, measures: IntRange, xa: Float, xb: Float, half: Float): Float {
+        val mid = midOf(sys)
+        if (1 !in staves || !sys.mid.isNaN()) return mid
+        val near = info.values.filter { it.measure in measures && it.x + headW > xa - sp * 0.3f && it.x < xb + sp * 0.3f }
+        val top = max(sys.staffTops[0] + sp * 4, near.filter { it.staff == 0 }.maxOfOrNull { it.outerBottom + sp * 0.5f } ?: -Float.MAX_VALUE)
+        val bottom = min(sys.staffTops[1], near.filter { it.staff == 1 }.minOfOrNull { it.outerTop - sp * (if (it.up && it.hasStem) 0f else 0.5f) } ?: Float.MAX_VALUE)
+        return clearMid(mid, top, bottom, half + sp * 0.25f)
+    }
+
     private fun yOf(staffTop: Float, p: Int) = staffTop + (8 - p) * sp / 2f
 
     /**
@@ -624,17 +637,23 @@ class Engraver(
 
     // ---------------------------------------------------------------- Vorzeichen
 
-    /** Welche Noten ein sichtbares Vorzeichen brauchen: (chordId, noteIndex) -> Glyph. */
+    /**
+     * Welche Noten ein sichtbares Vorzeichen brauchen: (chordId, noteIndex) -> Glyph.
+     * Ein Vorzeichen, das nur ein Haltebogen über den Taktstrich trägt, gilt allein für den gehaltenen Ton: Wird der
+     * Ton im selben Takt neu angeschlagen, steht es wieder da – und ebenso das Auflösungszeichen, wenn er wechselt.
+     */
     fun accidentals(m: Measure): Map<Pair<Long, Int>, String> {
         val res = HashMap<Pair<Long, Int>, String>()
         for (staff in m.chords.map { it.staff }.distinct()) {
             val shown = HashMap<Int, Int>()
+            val held = HashMap<Int, Int>()
             for (c in m.chords.filter { it.staff == staff }.sortedBy { it.start }) {
                 c.notes.forEachIndexed { i, n ->
                     val d = n.pitch.diatonic
                     val current = shown[d] ?: keyAlter(keyOf(staff, m), n.pitch.step)
-                    if (n.tieStop) { shown[d] = n.pitch.alter; return@forEachIndexed }
-                    if (n.pitch.alter != current) {
+                    if (n.tieStop) { if (n.pitch.alter != current) held[d] = n.pitch.alter; return@forEachIndexed }
+                    val before = held.remove(d)
+                    if (n.pitch.alter != current || before != null && before != n.pitch.alter) {
                         res[c.id to i] = when (n.pitch.alter) {
                             -2 -> G.DOUBLE_FLAT; -1 -> G.FLAT; 1 -> G.SHARP; 2 -> G.DOUBLE_SHARP; else -> G.NATURAL
                         }
@@ -1180,13 +1199,15 @@ class Engraver(
             var x = xAt(slotMap, d.measure, d.tick) ?: continue
             val key = d.measure to d.tick
             nextX[key]?.let { x = max(x, it) }
-            val mid = midOf(sys)
+            val range = mboxes.filter { it.system == si }.let { it.first().index..it.last().index }
             if (d.isLetters) {
                 val g = G.dynamic(d.text)
+                val mid = midOf(sys, range, x, x + measureGlyph(g), sp * 0.8f)
                 ops.add(Op.Glyph(g, x - sp * 0.2f, mid + sp * 0.6f))
                 nextX[key] = x - sp * 0.2f + measureGlyph(g) + sp * 0.5f
             } else {
                 val size = sp * 1.5f
+                val mid = midOf(sys, range, x, x + measureText(d.text, size, TextStyle.EXPR), sp * 0.75f)
                 ops.add(Op.Label(d.text, x, mid + sp * 0.5f, size, style = TextStyle.EXPR))
                 nextX[key] = x + measureText(d.text, size, TextStyle.EXPR) + sp * 0.5f
             }
@@ -1219,7 +1240,8 @@ class Engraver(
                 val a = if (si == s0) xa else (mboxes.firstOrNull { it.system == si }?.rect?.left ?: (sys.x0 + sp * 6f)) + sp * 0.8f
                 val b = if (si == s1) xb else sys.x1 - sp * 0.5f
                 if (b - a < sp) continue
-                val mid = midOf(sys)
+                val range = mboxes.filter { it.system == si }.let { it.first().index..it.last().index }
+                val mid = midOf(sys, range, a, b, open)
                 fun gap(f: Float) = open * (if (h.cresc) f else 1f - f)
                 val ga = gap(done / total); val gb = gap((done + b - a) / total)
                 ops.add(Op.Line(a, mid - ga, b, mid - gb, w))
@@ -1260,10 +1282,9 @@ class Engraver(
             var base = min(st0 - sp * 1.2f, highest - sp * 1.0f)
             val chords = score.chordSymbols.filter { it.measure in range }
             if (chords.isNotEmpty()) {
-                for (c in chords) {
-                    val x = xAt(slotMap, c.measure, c.tick) ?: continue
-                    chordSymbol(ops, c.text, x - sp * 0.2f, base, chordSize)
-                }
+                val placed = chords.mapNotNull { c -> xAt(slotMap, c.measure, c.tick)?.let { c.text to it - sp * 0.2f } }.sortedBy { it.second }
+                val row = chordRow(placed.map { it.second }, placed.map { chordSymbol(mutableListOf(), it.first, 0f, 0f, chordSize) }, sp * 0.45f, sp * 1.6f)
+                placed.zip(row).forEach { (c, at) -> chordSymbol(ops, c.first, at.first, base, chordSize * at.second) }
                 base -= chordSize * 1.25f
             }
             val above = score.words.filter { it.measure in range && it.kind.above }
@@ -1306,21 +1327,20 @@ class Engraver(
             textTop[si] = base + sp * 0.4f
 
             // zwischen den Systemen (neben der Dynamik) und unter dem Bass-System
-            val mid = midOf(sys)
             for (w in score.words.filter { it.measure in range && !it.kind.above }) {
                 var x = xAt(slotMap, w.measure, w.tick) ?: continue
                 val belowBass = w.kind == com.nicedevelopments.vomblatt.model.WordKind.UNA_CORDA || w.kind == com.nicedevelopments.vomblatt.model.WordKind.TRE_CORDE
                 if (!belowBass) score.dynamics.filter { it.measure == w.measure && it.tick == w.tick && it.isLetters }.forEach {
                     x += measureGlyph(G.dynamic(it.text)) + sp * 0.4f
                 }
-                val y = if (belowBass) max(sys.staffTops[1] + sp * 6.4f, sys.bottom - sp * 3.0f) else mid + sp * 0.5f
+                val y = if (belowBass) max(sys.staffTops[1] + sp * 6.4f, sys.bottom - sp * 3.0f) else midOf(sys, range, x, x + measureText(w.text, wordSize, TextStyle.EXPR), sp * 0.75f) + sp * 0.5f
                 ops.add(Op.Label(w.text, x - sp * 0.2f, y, wordSize, style = TextStyle.EXPR))
             }
         }
     }
 
-    /** Akkordsymbol: Buchstaben in der Oberflächenschrift, ♭/♯ als Bravura-Zeichen. */
-    private fun chordSymbol(ops: MutableList<Op>, text: String, x0: Float, y: Float, size: Float) {
+    /** Akkordsymbol: Buchstaben in der Oberflächenschrift, ♭/♯ als Bravura-Zeichen. Gibt zurück, wo es endet. */
+    private fun chordSymbol(ops: MutableList<Op>, text: String, x0: Float, y: Float, size: Float): Float {
         var x = x0
         var i = 0
         val buf = StringBuilder()
@@ -1336,13 +1356,14 @@ class Engraver(
             if (afterRoot && (ch == 'b' || ch == '#')) {
                 flush()
                 val g = if (ch == 'b') G.FLAT else G.SHARP
-                val scale = 0.62f
+                val scale = 0.62f * size / (sp * 1.75f)
                 ops.add(Op.Glyph(g, x + sp * 0.05f, y - size * 0.42f, scale))
                 x += measureGlyph(g) * scale + sp * 0.12f
             } else buf.append(ch)
             i++
         }
         flush()
+        return x
     }
 
     // ---------------------------------------------------------------- Volta-Klammern
@@ -1521,3 +1542,25 @@ class Engraver(
         }
     }
 }
+
+/**
+ * Akkordsymbole einer Zeile, die sich sonst überdecken würden: Ist bis zum nächsten zu wenig Platz, rückt das Symbol
+ * erst nach links ins Freie (höchstens [shift]), dann wird es kleiner (höchstens auf 60 %). Ergebnis: Lage und Größe je Symbol.
+ */
+internal fun chordRow(xs: List<Float>, widths: List<Float>, gap: Float, shift: Float): List<Pair<Float, Float>> {
+    var free = Float.NEGATIVE_INFINITY // ab hier ist Platz
+    return xs.indices.map { i ->
+        val w = widths[i]
+        val end = if (i + 1 < xs.size) xs[i + 1] - gap else Float.MAX_VALUE
+        var x = max(xs[i], free)
+        val over = x + w - end
+        if (over > 0) x = max(x - min(over, shift), min(x, free))
+        val k = if (x + w > end) ((end - x) / w).coerceIn(0.6f, 1f) else 1f
+        free = x + w * k + gap
+        x to k
+    }
+}
+
+/** Mitte eines Zeichens zwischen [top] und [bottom], möglichst bei [mid]; ist es dort zu eng für [half], genau dazwischen. */
+internal fun clearMid(mid: Float, top: Float, bottom: Float, half: Float): Float =
+    if (bottom - top < 2 * half) (top + bottom) / 2 else mid.coerceIn(top + half, bottom - half)

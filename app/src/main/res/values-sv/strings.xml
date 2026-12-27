@@ -129,8 +129,8 @@
         <item quantity="other">%1$d nothuvuden hittade på %2$d rader</item>
     </plurals>
     <string name="progress_of">%1$d av %2$d</string>
-    <string name="rec_hint">Tar ungefär en minut på nyare telefoner, eventuellt längre på äldre. Allt stannar i telefonen.</string>
-    <string name="rec_hint_pages">Tar ungefär en minut per sida på nyare telefoner, eventuellt längre på äldre. Allt stannar i telefonen.</string>
+    <string name="rec_hint">Tar ungefär 10 sekunder på nyare telefoner, eventuellt längre på äldre. Allt stannar i telefonen.</string>
+    <string name="rec_hint_pages">Tar ungefär 10 sekunder per sida på nyare telefoner, eventuellt längre på äldre. Allt stannar i telefonen.</string>
     <string name="phase_prepare">Förbereder fotot</string>
     <string name="phase_segment">Söker notlinjer och tecken</string>
     <string name="phase_staffs">Ordnar notraderna</string>

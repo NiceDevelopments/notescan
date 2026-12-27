@@ -133,8 +133,8 @@
         <item quantity="other">%1$d têtes de notes trouvées sur %2$d portées</item>
     </plurals>
     <string name="progress_of">%1$d sur %2$d</string>
-    <string name="rec_hint">Environ une minute sur les téléphones récents, parfois plus sur les anciens. Tout reste sur ton téléphone.</string>
-    <string name="rec_hint_pages">Environ une minute par page sur les téléphones récents, parfois plus sur les anciens. Tout reste sur ton téléphone.</string>
+    <string name="rec_hint">Environ 10 secondes sur les téléphones récents, parfois plus sur les anciens. Tout reste sur ton téléphone.</string>
+    <string name="rec_hint_pages">Environ 10 secondes par page sur les téléphones récents, parfois plus sur les anciens. Tout reste sur ton téléphone.</string>
     <string name="phase_prepare">Préparation de la photo</string>
     <string name="phase_segment">Recherche des portées et des signes</string>
     <string name="phase_staffs">Classement des portées</string>

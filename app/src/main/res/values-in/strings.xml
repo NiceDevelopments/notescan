@@ -125,8 +125,8 @@
         <item quantity="other">%1$d kepala not ditemukan di %2$d baris</item>
     </plurals>
     <string name="progress_of">%1$d dari %2$d</string>
-    <string name="rec_hint">Butuh sekitar satu menit di ponsel terbaru, mungkin lebih lama di ponsel lama. Semuanya tetap di ponselmu.</string>
-    <string name="rec_hint_pages">Butuh sekitar satu menit per halaman di ponsel terbaru, mungkin lebih lama di ponsel lama. Semuanya tetap di ponselmu.</string>
+    <string name="rec_hint">Butuh sekitar 10 detik di ponsel terbaru, mungkin lebih lama di ponsel lama. Semuanya tetap di ponselmu.</string>
+    <string name="rec_hint_pages">Butuh sekitar 10 detik per halaman di ponsel terbaru, mungkin lebih lama di ponsel lama. Semuanya tetap di ponselmu.</string>
     <string name="phase_prepare">Menyiapkan foto</string>
     <string name="phase_segment">Mencari garis paranada dan simbol</string>
     <string name="phase_staffs">Mengurutkan paranada</string>

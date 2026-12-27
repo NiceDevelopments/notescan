@@ -281,7 +281,9 @@ fun PieceScreen(
     LaunchedEffect(Unit) { engine.withCountIn = ctx.getSharedPreferences("app", android.content.Context.MODE_PRIVATE).getBoolean("countIn", false) }
     var showNotes by remember { mutableStateOf(prefs.getBoolean("notes", true)) }
     var showClean by remember { mutableStateOf(prefs.getBoolean("cleanPhoto", true)) }
-    val notesLayer by produceState<Pair<android.graphics.Bitmap, List<com.nicedevelopments.vomblatt.model.SystemGeom>>?>(null, info.id) {
+    // Zähler der Nachträge (Fingersätze, Notizen, aufgehelltes Foto), die nach dem Öffnen dazukommen
+    var added by remember(info.id) { mutableIntStateOf(0) }
+    val notesLayer by produceState<Pair<android.graphics.Bitmap, List<com.nicedevelopments.vomblatt.model.SystemGeom>>?>(null, info.id, added) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 if (!info.notes.exists() || !info.layout.exists()) return@runCatching null
@@ -331,6 +333,21 @@ fun PieceScreen(
     var insertTicks by remember { mutableStateOf(com.nicedevelopments.vomblatt.model.TPQ) }
     fun pushHistory(old: Score) { history.add(old); if (history.size > 80) history.removeAt(0); future.clear() }
     fun save(ns: Score) { library.saveLater(info, ns) { info = it } }
+    // Nachtrag der Erkennung in den offenen Stand und den Verlauf übernehmen; nicht mitten in einer Ziehbewegung
+    LaunchedEffect(initial.id) {
+        library.completed.collect { c ->
+            if (c == null || c.info.id != initial.id) return@collect
+            snapshotFlow { holdBase }.first { it == null }
+            fun with(x: Score) = com.nicedevelopments.vomblatt.model.LateMarks.merge(c.early, c.full, x)
+            val now = score ?: return@collect
+            val ns = with(now)
+            history.indices.forEach { history[it] = with(history[it]) }
+            future.indices.forEach { future[it] = with(future[it]) }
+            info = c.info; added++
+            if (ns !== now) { score = ns; save(ns) }
+            library.completed.compareAndSet(c, null)
+        }
+    }
     // Jede Änderung setzt auf dem neuesten Stand auf (nicht auf dem beim Zeichnen gemerkten – sonst gingen
     // Korrekturen verloren, Fable-Prüfung 19.11.)
     fun edit(f: (Score) -> Score) {
@@ -474,7 +491,7 @@ fun PieceScreen(
                     DropdownMenuItem(text = { Text(stringResource(R.string.sound), style = Type.body) }, onClick = { menu = false; pro.require { choosingSound = true } })
                     DropdownMenuItem(text = { Text(stringResource(R.string.transpose), style = Type.body) }, onClick = { menu = false; pro.require { transposing = true } })
                     DropdownMenuItem(text = { Text(stringResource(R.string.export), style = Type.body) }, onClick = { menu = false; pro.require { export = true } })
-                    if (info.clean.exists()) DropdownMenuItem(
+                    if (remember(info.id, added) { info.clean.exists() }) DropdownMenuItem(
                         text = { Text(if (showClean) stringResource(R.string.show_original_photo) else stringResource(R.string.brighten_photo), style = Type.body) },
                         onClick = { menu = false; showClean = !showClean; prefs.edit().putBoolean("cleanPhoto", showClean).apply() },
                     )
@@ -493,7 +510,7 @@ fun PieceScreen(
         Box(Modifier.weight(1f)) {
             if (view == 0) ScoreArea(s, activeChords, selected?.first, located, loop, suspicious, frac = perf.beyond(pos),
                 notes = notesLayer?.let { (b, g) -> Triple(b, info.notesScale, g) }, showNotes = showNotes,
-                photoSystems = photoSystems, playing = playing, pos = pos, jump = jump, perf = perf, selectedNote = selected?.second ?: -1,
+                photoSystems = photoSystems, playing = playing, pos = pos, jump = jump, perf = perf, selectedNote = selected?.second ?: -1, added = added,
                 // Gedrückt halten: auf einer Note auswählen, an leerer Stelle eine neue Note setzen;
                 // weiter nach oben/unten ziehen ändert die Tonhöhe (gespeichert beim Loslassen)
                 onHold = { h ->
@@ -556,7 +573,7 @@ fun PieceScreen(
                         }
                     }
                 })
-            else PhotoArea(info, s, activeChords, located, clean = showClean && info.clean.exists(), playing = playing, pos = pos, jump = jump, frac = perf.beyond(pos))
+            else PhotoArea(info, s, activeChords, located, clean = remember(showClean, info.id, added) { showClean && info.clean.exists() }, playing = playing, pos = pos, jump = jump, frac = perf.beyond(pos))
         }
             val side = selected
             if (sidePanel && side != null) Column(
@@ -886,6 +903,8 @@ private fun ScoreArea(
     pos: Double = 0.0,
     jump: Jump? = null,
     perf: Performance? = null,
+    /** Zähler der Nachträge (Fingersätze, Notizen), die beim offenen Stück dazukommen. */
+    added: Int = 0,
 ) {
     val font = rememberMusicFont()
     val density = LocalDensity.current.density
@@ -945,11 +964,29 @@ private fun ScoreArea(
             if (sb.top < scroll.value || sb.bottom > scroll.value + vp * 0.85f)
                 scroll.animateScrollTo((sb.top - vp * 0.12f).toInt().coerceAtLeast(0))
         }
+        // Nachtrag (Fingersätze, Notizen brauchen Platz über und unter den Zeilen): Das Notenbild gleitet an seine neue Stelle,
+        // statt zu springen; weiter unten im Stück bleibt die gelesene Zeile einfach stehen
+        val shift = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        val shown = remember { arrayOfNulls<com.nicedevelopments.vomblatt.engrave.Layout>(1) }
+        val addedAt = remember(added) { if (added > 0) System.nanoTime() else 0L }
+        remember(layout) {
+            val old = shown[0]; shown[0] = layout
+            if (old != null && added > 0 && System.nanoTime() - addedAt < 2_000_000_000L) shift.floatValue -= movedBy(old, layout, scroll.value.toFloat())
+        }
+        LaunchedEffect(layout) {
+            if (shift.floatValue == 0f) return@LaunchedEffect
+            if (!playing && scroll.value > 0) {
+                val from = scroll.value
+                scroll.scrollTo((from - shift.floatValue).toInt().coerceIn(0, scroll.maxValue)); shift.floatValue += scroll.value - from
+            }
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) shift.floatValue = 0f
+            else androidx.compose.animation.core.animate(shift.floatValue, 0f, animationSpec = tween(380)) { v, _ -> shift.floatValue = v }
+        }
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             val pieces = remember(layout, marks, showNotes) {
                 if (!showNotes) emptyList() else notes?.let { (_, _, g) -> runCatching { notesPieces(marks, g, s, layout) }.onFailure { android.util.Log.w("VomBlatt", "Notizen", it) }.getOrDefault(emptyList()) } ?: emptyList()
             }
-            ScoreCanvas(layout, font, active, selected, cursor, loop, suspicious, onHold, onTapMeasure, notes = pieces, onHoldMove = onHoldMove, onHoldEnd = onHoldEnd, selectedNote = selectedNote)
+            ScoreCanvas(layout, font, active, selected, cursor, loop, suspicious, onHold, onTapMeasure, Modifier.graphicsLayer { translationY = shift.floatValue }, notes = pieces, onHoldMove = onHoldMove, onHoldEnd = onHoldEnd, selectedNote = selectedNote)
             Spacer(Modifier.height(24.dp))
         }
     }

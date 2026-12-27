@@ -125,8 +125,8 @@
         <item quantity="other">%2$d段で%1$d個の符頭を検出</item>
     </plurals>
     <string name="progress_of">%1$d / %2$d</string>
-    <string name="rec_hint">最近のスマホで約1分、古い機種ではさらに時間がかかることがあります。データはすべてスマホの中に残ります。</string>
-    <string name="rec_hint_pages">最近のスマホで1ページあたり約1分、古い機種ではさらに時間がかかることがあります。データはすべてスマホの中に残ります。</string>
+    <string name="rec_hint">最近のスマホで約10秒、古い機種ではさらに時間がかかることがあります。データはすべてスマホの中に残ります。</string>
+    <string name="rec_hint_pages">最近のスマホで1ページあたり約10秒、古い機種ではさらに時間がかかることがあります。データはすべてスマホの中に残ります。</string>
     <string name="phase_prepare">写真を準備中</string>
     <string name="phase_segment">五線と記号を検出中</string>
     <string name="phase_staffs">段を整理中</string>

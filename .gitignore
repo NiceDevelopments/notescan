@@ -12,3 +12,6 @@ keystore.properties
 private/
 __pycache__/
 firebase-debug.log
+
+# Zwischenstände des C++-Baus
+.cxx/

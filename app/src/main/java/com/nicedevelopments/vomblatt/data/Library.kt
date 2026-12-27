@@ -243,6 +243,7 @@ class Library(context: Context) {
         File(dir, "source.musicxml").writeText(musicXml)
         var w = 0; var h = 0
         var photoBmp: Bitmap? = null
+        var photoSaved: java.util.concurrent.FutureTask<Unit>? = null
         if (photo != null && photo.exists()) {
             val bmp = decodePhoto(photo, 2400)
             photoBmp = bmp
@@ -251,51 +252,91 @@ class Library(context: Context) {
             val rotated = exifRotation(photo) % 180 != 0
             w = if (rotated) o.outHeight else o.outWidth
             h = if (rotated) o.outWidth else o.outHeight
-            File(dir, "photo.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-            val t = Bitmap.createScaledBitmap(bmp, 240, (240f * bmp.height / bmp.width).toInt(), true)
-            File(dir, "thumb.jpg").outputStream().use { t.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            // nebenher packen, während unten die Noten zusammengesetzt werden
+            photoSaved = java.util.concurrent.FutureTask {
+                File(dir, "photo.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                val t = Bitmap.createScaledBitmap(bmp, 240, (240f * bmp.height / bmp.width).toInt(), true)
+                File(dir, "thumb.jpg").outputStream().use { t.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                Unit
+            }.also { kotlin.concurrent.thread { it.run() } }
         }
-        var score = parsed
-        var changed = false
-        if (tempo != null) { score = score.copy(tempo = tempo); changed = true }
-        if (overlayJson != null && w > 0) {
-            File(dir, "layout.json").writeText(overlayJson)
-            runCatching { Overlay.parse(overlayJson) }.getOrNull()?.let { ov ->
-                score = com.nicedevelopments.vomblatt.model.HeadMatch.place(score, ov.notes, ov.systems(), rest = snapToHeads(score, ov.notes, w)); changed = true
-                if (pedalsJson != null) {
-                    val marks = pedalsToMarks(score, pedalsJson, ov.staffBoxes, w)
-                    if (marks.isNotEmpty()) score = score.copy(pedals = marks)
-                    // homr liest die gedruckten Pedalzacken (^) unter dem Bass gern als Marcato der Bassnote
-                    score = dropPedalMarcato(score, marks)
-                }
-                val systems = ov.systems()
-                // Streifen um die Systeme vergrößert nachlesen – findet einzelne Akkordbuchstaben zuverlässiger
-                val allText = if (text.isNotEmpty()) text else photoBmp?.let { bmp ->
-                    runCatching { com.nicedevelopments.vomblatt.recognize.TitleReader.let { r -> r.linesWithBands(bmp, w.toFloat() / bmp.width, Overlay.bands(systems)).let { it + r.lyrics(bmp, w.toFloat() / bmp.width, systems, it) } } }
-                        .onFailure { android.util.Log.w("VomBlatt", "Text", it) }.getOrNull()
-                } ?: text
-                score = com.nicedevelopments.vomblatt.model.PhotoMarks.place(
-                    score, allText, parseHairpins(hairpinsJson), systems, hasSheetTempo = tempo != null,
-                )
-            }
-        }
-        if (notesPng != null && notesPng.exists() && w > 0) {
-            // Bögen, die homr aus Bleistiftkreisen gelesen hat (dort liegt Notiz-Tinte), sind kein Druck
-            if (overlayJson != null) runCatching {
-                val ov = Overlay.parse(overlayJson)
-                val cleaned = dropPencilOrnaments(dropPencilSlurs(score, notesPng, notesScale, ov.systems()), notesPng, notesScale, ov.systems())
-                if (cleaned !== score) { score = cleaned; changed = true }
-            }.onFailure { android.util.Log.w("VomBlatt", "Bögen prüfen", it) }
-            notesPng.copyTo(File(dir, "notes.png"), overwrite = true)
-            notesPng.delete()
-            val clean = File(notesPng.absolutePath.removeSuffix(".png") + ".clean.jpg")
-            if (clean.exists()) { clean.copyTo(File(dir, "clean.jpg"), overwrite = true); clean.delete() }
-        }
-        val info = writeMeta(dir, score, System.currentTimeMillis(), w, h, textRead = overlayJson != null && w > 0,
-            notesScale = if (File(dir, "notes.png").exists()) notesScale else null)
+        if (overlayJson != null && w > 0) File(dir, "layout.json").writeText(overlayJson)
+        val score = assemble(parsed, w, tempo, overlayJson, pedalsJson, hairpinsJson, text, notesPng, notesScale, photoBmp)
+        val withNotes = w > 0 && keepNotes(dir, notesPng)
+        val info = writeMeta(dir, score, System.currentTimeMillis(), w, h, textRead = overlayJson != null && w > 0, notesScale = if (withNotes) notesScale else null)
         // Ausgangsstand für „Korrekturen verwerfen“
         File(dir, RECOGNIZED).writeText(ScoreJson.write(score))
-        return if (changed) saveScore(info, score) else info
+        photoSaved?.get()
+        return if (score !== parsed) saveScore(info, score) else info
+    }
+
+    /** Alles, was außer homrs MusicXML vom Blatt gelesen wurde, in die Noten einsetzen; [w]: Breite des Fotos (0 = keins). */
+    private fun assemble(
+        parsed: Score, w: Int, tempo: Int?, overlayJson: String?, pedalsJson: String?, hairpinsJson: String?,
+        text: List<com.nicedevelopments.vomblatt.model.OcrText>, notesPng: File?, notesScale: Float, photoBmp: Bitmap? = null,
+    ): Score {
+        var score = parsed
+        if (tempo != null) score = score.copy(tempo = tempo)
+        val ov = overlayJson?.takeIf { w > 0 }?.let { j -> runCatching { Overlay.parse(j) }.getOrNull() } ?: return score
+        val systems = ov.systems()
+        score = com.nicedevelopments.vomblatt.model.HeadMatch.place(score, ov.notes, systems, rest = snapToHeads(score, ov.notes, w))
+        if (pedalsJson != null) {
+            val marks = pedalsToMarks(score, pedalsJson, ov.staffBoxes, w)
+            if (marks.isNotEmpty()) score = score.copy(pedals = marks)
+            // homr liest die gedruckten Pedalzacken (^) unter dem Bass gern als Marcato der Bassnote
+            score = dropPedalMarcato(score, marks)
+        }
+        // Streifen um die Systeme vergrößert nachlesen – findet einzelne Akkordbuchstaben zuverlässiger
+        val allText = if (text.isNotEmpty()) text else photoBmp?.let { bmp ->
+            runCatching { com.nicedevelopments.vomblatt.recognize.TitleReader.let { r -> r.linesWithBands(bmp, w.toFloat() / bmp.width, Overlay.bands(systems)).let { it + r.lyrics(bmp, w.toFloat() / bmp.width, systems, it) } } }
+                .onFailure { android.util.Log.w("VomBlatt", "Text", it) }.getOrNull()
+        } ?: text
+        score = com.nicedevelopments.vomblatt.model.PhotoMarks.place(score, allText, parseHairpins(hairpinsJson), systems, hasSheetTempo = tempo != null)
+        // Bögen, die homr aus Bleistiftkreisen gelesen hat (dort liegt Notiz-Tinte), sind kein Druck
+        if (notesPng != null && notesPng.exists()) runCatching {
+            score = dropPencilOrnaments(dropPencilSlurs(score, notesPng, notesScale, systems), notesPng, notesScale, systems)
+        }.onFailure { android.util.Log.w("VomBlatt", "Bögen prüfen", it) }
+        return score
+    }
+
+    /** Notiz-Ebene und aufgehelltes Foto in den Ordner des Stücks übernehmen. */
+    private fun keepNotes(dir: File, notesPng: File?): Boolean {
+        if (notesPng == null || !notesPng.exists()) return false
+        notesPng.copyTo(File(dir, "notes.png"), overwrite = true)
+        notesPng.delete()
+        val clean = File(notesPng.absolutePath.removeSuffix(".png") + ".clean.jpg")
+        if (clean.exists()) { clean.copyTo(File(dir, "clean.jpg"), overwrite = true); clean.delete() }
+        return true
+    }
+
+    /** Fingersätze und Notizen, die nach dem Öffnen dazukamen: Stand davor und danach (siehe [com.nicedevelopments.vomblatt.model.LateMarks]). */
+    class Completed(val info: PieceInfo, val early: Score, val full: Score)
+
+    /** Der letzte Nachtrag – ein gerade offenes Stück übernimmt ihn in seinen eigenen Stand. */
+    val completed = kotlinx.coroutines.flow.MutableStateFlow<Completed?>(null)
+
+    /** Trägt [Recognition.later] in das schon angelegte Stück nach, sobald es gelesen ist; Korrekturen bleiben. */
+    fun completeLater(info: PieceInfo, r: com.nicedevelopments.vomblatt.recognize.Recognition) {
+        val later = r.later ?: return
+        saver.launch {
+            val l = later.await() ?: return@launch
+            android.util.Log.d("VomBlatt", "Nachtrag: ${l.fingers.size} Ziffern, Notizen ${l.notesPng != null}")
+            runCatching { synchronized(writing) { if (info.dir.exists()) complete(info, r, l) else null } }
+                .onFailure { android.util.Log.e("VomBlatt", "Nachtrag", it) }.getOrNull()?.let { completed.value = it }
+        }
+    }
+
+    private fun complete(info: PieceInfo, r: com.nicedevelopments.vomblatt.recognize.Recognition, l: com.nicedevelopments.vomblatt.recognize.Recognition.Later): Completed {
+        val recognized = File(info.dir, RECOGNIZED)
+        val early = ScoreJson.read(recognized.readText())
+        val parsed = r.musicXml.byteInputStream().use { MusicXml.parse(it, early.title) }
+        val full = assemble(parsed, info.sourceW, r.tempo, r.overlayJson, r.pedalsJson, r.hairpinsJson, r.text + l.fingers, l.notesPng, l.notesScale).copy(title = early.title)
+        val withNotes = keepNotes(info.dir, l.notesPng)
+        recognized.put(ScoreJson.write(full))
+        val now = loadStored(info)
+        val merged = com.nicedevelopments.vomblatt.model.LateMarks.merge(early, full, now)
+        if (merged !== now) File(info.dir, "score.json").put(ScoreJson.write(merged))
+        return Completed(writeMeta(info.dir, merged, info.created, info.sourceW, info.sourceH, notesScale = if (withNotes) l.notesScale else null), early, full)
     }
 
     /** Marcato/Keil an Bassakkorden, die genau auf einer gedruckten Pedalstelle stehen, ist eine falsch gelesene Pedalzacke. */

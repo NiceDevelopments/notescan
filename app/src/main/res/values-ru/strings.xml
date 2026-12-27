@@ -137,8 +137,8 @@
         <item quantity="other">Найдено нотных головок: %1$d в %2$d строки</item>
     </plurals>
     <string name="progress_of">%1$d из %2$d</string>
-    <string name="rec_hint">Около минуты на современных телефонах, на старых может быть дольше. Всё остаётся на телефоне.</string>
-    <string name="rec_hint_pages">Около минуты на страницу на современных телефонах, на старых может быть дольше. Всё остаётся на телефоне.</string>
+    <string name="rec_hint">Около 10 секунд на современных телефонах, на старых может быть дольше. Всё остаётся на телефоне.</string>
+    <string name="rec_hint_pages">Около 10 секунд на страницу на современных телефонах, на старых может быть дольше. Всё остаётся на телефоне.</string>
     <string name="phase_prepare">Подготовка фото</string>
     <string name="phase_segment">Поиск нотных станов и знаков</string>
     <string name="phase_staffs">Упорядочивание строк</string>

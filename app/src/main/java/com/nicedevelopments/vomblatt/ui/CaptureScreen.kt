@@ -81,10 +81,11 @@ import androidx.compose.ui.res.stringResource
 /**
  * Eigene Kamera für ein- und mehrseitige Stücke. Nach dem Auslösen: Foto prüfen – „Nochmal“, ✓ (fertig) oder
  * + (weitere Seite). Das + ist ausgegraut, solange noch kein Foto gemacht ist.
- * [newFile] liefert die Zieldatei je Foto, [onDone] bekommt alle Seiten in Reihenfolge.
+ * [newFile] liefert die Zieldatei je Foto, [onDone] bekommt alle Seiten in Reihenfolge. [onShot] meldet jedes Foto (mit der
+ * Seite davor) schon beim Auslösen, [onRetake] ein verworfenes.
  */
 @Composable
-fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: () -> Unit) {
+fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: () -> Unit, onShot: (File, File?) -> Unit = { _, _ -> }, onRetake: (File) -> Unit = {}) {
     val ink = LocalInk.current
     val ctx = LocalContext.current
     val pro = com.nicedevelopments.vomblatt.pro.rememberPro()
@@ -109,12 +110,14 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
 
     val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build() }
     val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FIT_CENTER } }
-    DisposableEffect(granted) {
+    // Beim Prüfen des Fotos ruht die Kamera: Sie nähme der Erkennung, die schon läuft, ein Drittel des Tempos
+    val live = granted && review == null
+    DisposableEffect(live) {
         var provider: ProcessCameraProvider? = null
-        if (granted) {
+        if (live) {
             val future = ProcessCameraProvider.getInstance(ctx)
             future.addListener({
-                runCatching {
+                if (review == null) runCatching {
                     val p = future.get(); provider = p
                     val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
                     p.unbindAll()
@@ -132,12 +135,16 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
         val f = newFile()
         capture.takePicture(ImageCapture.OutputFileOptions.Builder(f).build(), ContextCompat.getMainExecutor(ctx),
             object : ImageCapture.OnImageSavedCallback {
-                override fun onImageSaved(output: ImageCapture.OutputFileResults) { busy = false; review = f }
+                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    // Testfassung: Liegt files/shot.jpg da, gilt dieses Bild als aufgenommen (Ablauf ohne echtes Blatt prüfen)
+                    if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG) File(ctx.filesDir, "shot.jpg").takeIf { it.exists() }?.copyTo(f, overwrite = true)
+                    busy = false; review = f; onShot(f, pages.lastOrNull())
+                }
                 override fun onError(e: ImageCaptureException) { busy = false; error = R.string.err_photo_save; android.util.Log.w("VomBlatt", "Foto", e) }
             })
     }
 
-    val leave = { pages.forEach { it.delete() }; review?.delete(); onCancel() }
+    val leave = { onCancel(); pages.forEach { it.delete() }; review?.delete() }
     val tryLeave = { if (pages.isNotEmpty() || review != null) confirmLeave = true else leave() }
     androidx.activity.compose.BackHandler { tryLeave() }
     if (confirmLeave) AlertDialog(
@@ -192,7 +199,7 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
         // ✓ direkt unter dem Auslöser, sobald es etwas zu übernehmen gibt (Platz ist immer reserviert)
         val first: @Composable () -> Unit = {
             if (shown == null) RoundButton(Icons.Outlined.Close, stringResource(R.string.cancel), { tryLeave() })
-            else RoundButton(Icons.Outlined.Refresh, stringResource(R.string.retake), { shown.delete(); review = null })
+            else RoundButton(Icons.Outlined.Refresh, stringResource(R.string.retake), { onRetake(shown); shown.delete(); review = null })
         }
         val shutter: @Composable () -> Unit = {
             // Auslöser (beim Prüfen des Fotos und bis die Kamera läuft ausgegraut)

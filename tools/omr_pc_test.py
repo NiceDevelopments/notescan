@@ -17,9 +17,7 @@ class P:
 
 
 t = time.time()
-models = os.path.join(root, "models", "src", "main", "assets", "models")  # seit 19.11. im Asset-Pack
-if not os.path.isdir(models):
-    models = os.path.join(root, "models", "src", "main", "assets", "models")
+models = os.path.join(root, "tools", "_homr", "models")  # homrs ONNX-Modelle; die App hat sie umgewandelt (tools/make_netz.py)
 xml = vomblatt_omr.recognize(sys.argv[1], models, P())
 open(sys.argv[2], "w", encoding="utf-8").write(xml)
 print("ok", len(xml), "Zeichen in", round(time.time() - t, 1), "s", file=sys.__stdout__)

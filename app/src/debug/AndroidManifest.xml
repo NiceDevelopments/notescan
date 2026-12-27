@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Messstand (nur Testfassung): erkennt Bilder ohne sie in die Bibliothek zu legen, siehe BenchActivity -->
+        <activity
+            android:name="com.nicedevelopments.vomblatt.bench.BenchActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:taskAffinity="com.nicedevelopments.vomblatt.bench"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
+</manifest>

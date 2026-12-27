@@ -55,6 +55,15 @@ def glyph24(ink):
     return out
 
 
+def _compare(templates, g):
+    """Ähnlichkeit mit jeder Vorlage; kleine Verschiebungen zulassen (Zuschnitt ist bei unscharfen Fotos nie pixelgenau)."""
+    import numpy as np
+    import vomblatt_netz
+
+    v = [_vec(np.roll(np.roll(g, dy, axis=0), dx, axis=1)) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+    return vomblatt_netz.vergleich(templates, np.stack(v))
+
+
 def classify(ink):
     """Liefert (Ziffer oder 0, Wert der besten Ziffer 1–5, Abstand zum besten Nicht-Kandidaten, beste Klasse)."""
     import numpy as np
@@ -63,16 +72,10 @@ def classify(ink):
     if g is None:
         return 0, 0.0, 0.0, -9, 0
     T, Y, _ = _templates()
-    best = None
-    # kleine Verschiebungen zulassen (Zuschnitt ist bei unscharfen Fotos nie pixelgenau)
-    for dy in (-1, 0, 1):
-        for dx in (-1, 0, 1):
-            s = np.roll(np.roll(g, dy, axis=0), dx, axis=1)
-            sc = T @ _vec(s)
-            best = sc if best is None else np.maximum(best, sc)
-    cls = {}
-    for lab in np.unique(Y):
-        cls[int(lab)] = float(best[Y == lab].max())
+    best = _compare(T, g)
+    if "klassen" not in _T:
+        _T["klassen"] = [(int(lab), np.where(Y == lab)[0]) for lab in np.unique(Y)]
+    cls = {lab: float(best[wo].max()) for lab, wo in _T["klassen"]}
     top = max(cls, key=cls.get)
     dig = max((d for d in range(1, 6) if d in cls), key=lambda d: cls[d])
     other = max(v for k, v in cls.items() if k != dig)
@@ -87,29 +90,68 @@ def best_glyph(ink):
     if g is None:
         return 0.0, -9
     T, Y, _ = _templates()
-    sel = Y >= -1  # Ziffern und Schriftzeichen, keine gezeichneten Striche/Bögen
-    Ts, Ys = T[sel], Y[sel]
-    best = None
-    for dy in (-1, 0, 1):
-        for dx in (-1, 0, 1):
-            s = np.roll(np.roll(g, dy, axis=0), dx, axis=1)
-            sc = Ts @ _vec(s)
-            best = sc if best is None else np.maximum(best, sc)
+    if "schrift" not in _T:
+        sel = Y >= -1  # Ziffern und Schriftzeichen, keine gezeichneten Striche/Bögen
+        _T["schrift"] = (np.ascontiguousarray(T[sel]), Y[sel])
+    Ts, Ys = _T["schrift"]
+    best = _compare(Ts, g)
     k = int(np.argmax(best))
     return float(best[k]), int(Ys[k])
 
 
 def find(img_bgr, pred, to_img_matrix, systems, ls, pedals=(), print_boxes=(), factor=1.0, debug_dir=None):
+    """Kandidaten suchen, lesen und prüfen (siehe [candidates] und [finish])."""
+    return finish(candidates(img_bgr, pred, to_img_matrix, systems, ls, pedals, factor, debug_dir), print_boxes, factor)
+
+
+def finish(cands, print_boxes=(), factor=1.0):
+    """
+    Zweiter Teil, sobald der gelesene Text der Seite vorliegt ([print_boxes]: Rahmen gedruckter Wörter): Kandidaten in
+    Wörtern streichen, dann die Größenregel der Seite. Liefert die Liste wie in [candidates], um „groesse_passt“ ergänzt.
+    """
+    import numpy as np
+
+    out = []
+    for b, (gx, gy, gw, gh) in cands:
+        # Teil eines gelesenen Worts (Akkordsymbol wie „sus4“, Tempoangabe): Rahmen deutlich breiter als das Stück
+        in_word = False
+        for (bl, bt, br, bb) in print_boxes:
+            bl, bt, br, bb = bl * factor, bt * factor, br * factor, bb * factor
+            ow = min(gx + gw, br) - max(gx, bl); oh = min(gy + gh, bb) - max(gy, bt)
+            if ow > 0.6 * gw and oh > 0.6 * gh and (br - bl) > 2.2 * gw:
+                in_word = True
+        if in_word:
+            print("Ziffer im Wort verworfen:", round(gx / factor), round(gy / factor), file=sys.stderr)
+        else:
+            out.append(list(b))
+    # Alle Fingersätze einer Seite sind gleich groß gesetzt: sicher gelesene Ziffern geben die Höhe vor,
+    # deutlich kleinere/größere Treffer (Schrift im Abzeichen, Taktzahlen, Akkordbuchstaben) zählen nicht
+    sure = [b[3] - b[1] for b in out if b[4] > 0 and b[6] >= 0.05]
+    ref = float(np.median(sure)) if len(sure) >= 2 else None
+    for b in out:
+        size_ok = 1
+        if ref is not None:
+            r = (b[3] - b[1]) / ref
+            # von Notenlinien beschnittene Ziffern dürfen kleiner wirken
+            if not ((0.6 if b[7] else 0.75) <= r <= 1.25):
+                size_ok = 0
+                b[4] = 0
+        b.append(size_ok)
+    return out
+
+
+def candidates(img_bgr, pred, to_img_matrix, systems, ls, pedals=(), factor=1.0, debug_dir=None):
     """
     [img_bgr]: Foto (Arbeitsfoto oder Original), [to_img_matrix]: 2×3-Abbildung Segmentierung → dieses Bild,
     [systems]: je System (l, t, r, b) in diesem Bild, [ls]: Linienabstand in diesem Bild,
     [pedals]: Pedal-Ereignisse in Arbeitsfoto-Koordinaten, [factor]: dieses Bild / Arbeitsfoto.
-    Liefert [[x0, y0, x1, y1, ziffer, wert, abstand, an_linie, beste_ziffer, groesse_passt]] in Arbeitsfoto-
+    Liefert [([x0, y0, x1, y1, ziffer, wert, abstand, an_linie, beste_ziffer], Rahmen in diesem Bild)] in Arbeitsfoto-
     Koordinaten (ziffer 0 = nicht sicher; beste_ziffer = ähnlichste der Ziffern 1–5, für den Abgleich mit der
-    Texterkennung; groesse_passt = so groß wie die sicher gelesenen Fingersätze der Seite).
+    Texterkennung); [finish] ergänzt groesse_passt = so groß wie die sicher gelesenen Fingersätze der Seite.
     """
     import cv2
     import numpy as np
+    import vomblatt_netz
 
     H, W = img_bgr.shape[:2]
     M = np.float32(to_img_matrix)
@@ -121,6 +163,7 @@ def find(img_bgr, pred, to_img_matrix, systems, ls, pedals=(), print_boxes=(), f
         ped.setdefault(e.get("system", -1), []).append((float(e["x"]) * factor, float(e["y"]) * factor))
     ped_lines = [sorted(v) for v in ped.values()]
 
+    stage = vomblatt_netz.Stufen("Ziffern")
     for (l, t, r, b) in systems:
         x0 = int(max(0, l - 3.5 * ls)); x1 = int(min(W, r + 1.0 * ls))
         y0 = int(max(0, t - 7 * ls)); y1 = int(min(H, b + 7 * ls))
@@ -132,7 +175,8 @@ def find(img_bgr, pred, to_img_matrix, systems, ls, pedals=(), print_boxes=(), f
         k = max(15, int(2.5 * ls)) | 1
         bg = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
         bg = cv2.GaussianBlur(bg, (0, 0), k / 3)
-        norm = np.clip(gray.astype(np.float32) / np.maximum(bg, 1) * 255.0, 0, 255).astype(np.uint8)
+        norm = vomblatt_netz.abgleich(gray, bg)
+        stage("Weißabgleich")
         Mc = M.copy(); Mc[0, 2] -= x0; Mc[1, 2] -= y0
         cw_, ch_ = x1 - x0, y1 - y0
 
@@ -181,6 +225,7 @@ def find(img_bgr, pred, to_img_matrix, systems, ls, pedals=(), print_boxes=(), f
             vis[cand_w] = (0, 160, 0)
             vis[line & up & dn] = (255, 0, 0)
             cv2.imwrite(os.path.join(debug_dir or ".", "cand_%d.png" % y0), vis)
+        stage("Druck abziehen")
         n, lab, st, _ = cv2.connectedComponentsWithStats(cand_w.astype(np.uint8), connectivity=8)
         # Schlüssel/Vorzeichen am Zeilenanfang: Fingersätze stehen frühestens kurz vor dem ersten Notenkopf
         hx = np.where(heads.any(axis=0))[0]
@@ -189,6 +234,7 @@ def find(img_bgr, pred, to_img_matrix, systems, ls, pedals=(), print_boxes=(), f
         # (Stapel über dem System stehen bis zu ~9 Linienabstände über dem tiefsten Akkordton)
         cols = cv2.dilate(heads.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_RECT, (int(3.0 * ls) | 1, int(19 * ls) | 1))) > 0
         strong_any = strong & ~remove
+        stage("Stücke suchen")
         for i in range(1, n):
             x, y, w, h, area = st[i]
             if not (0.42 * ls <= h <= 1.45 * ls and 0.12 * ls <= w <= 1.15 * ls and 0.85 <= h / max(1, w) <= 6.0):
@@ -247,16 +293,6 @@ def find(img_bgr, pred, to_img_matrix, systems, ls, pedals=(), print_boxes=(), f
                         on_ped = True
             if on_ped:
                 continue
-            # Teil eines gelesenen Worts (Akkordsymbol wie „sus4“, Tempoangabe): Rahmen deutlich breiter als das Stück
-            in_word = False
-            for (bl, bt, br, bb) in print_boxes:
-                bl, bt, br, bb = bl * factor, bt * factor, br * factor, bb * factor
-                ow = min(gx + gw, br) - max(gx, bl); oh = min(gy + gh, bb) - max(gy, bt)
-                if ow > 0.6 * gw and oh > 0.6 * gh and (br - bl) > 2.2 * gw:
-                    in_word = True
-            if in_word:
-                print("Ziffer im Wort verworfen:", round(gx / factor), round(gy / factor), file=sys.stderr)
-                continue
             # Tinte des Stücks (mit 1 px Rand, damit dünne Ränder nicht fehlen)
             m = cv2.dilate(sel.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
             pad = 2
@@ -269,23 +305,11 @@ def find(img_bgr, pred, to_img_matrix, systems, ls, pedals=(), print_boxes=(), f
             val[~mm] = 0
             ink = val.astype(np.uint8)
             d, s, mg, top, dig = classify(ink)
-            out.append([gx / factor, gy / factor, (gx + gw) / factor, (gy + gh) / factor, d, round(s, 3), round(mg, 3), 1 if touch else 0, dig])
+            out.append(([gx / factor, gy / factor, (gx + gw) / factor, (gy + gh) / factor, d, round(s, 3), round(mg, 3), 1 if touch else 0, dig],
+                        (gx, gy, gw, gh)))
             if debug_dir:
                 dbg.append((ink, d, s, mg, top))
-    # Alle Fingersätze einer Seite sind gleich groß gesetzt: sicher gelesene Ziffern geben die Höhe vor,
-    # deutlich kleinere/größere Treffer (Schrift im Abzeichen, Taktzahlen, Akkordbuchstaben) zählen nicht
-    import numpy as np  # noqa: F811
-    sure = [b[3] - b[1] for b in out if b[4] > 0 and b[6] >= 0.05]
-    ref = float(np.median(sure)) if len(sure) >= 2 else None
-    for b in out:
-        size_ok = 1
-        if ref is not None:
-            r = (b[3] - b[1]) / ref
-            # von Notenlinien beschnittene Ziffern dürfen kleiner wirken
-            if not ((0.6 if b[7] else 0.75) <= r <= 1.25):
-                size_ok = 0
-                b[4] = 0
-        b.append(size_ok)
+        stage("Stücke prüfen")
     if debug_dir and dbg:
         _sheet(dbg, os.path.join(debug_dir, "digits_sheet.png"))
     return out

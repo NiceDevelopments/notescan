@@ -129,8 +129,8 @@
         <item quantity="other">%1$d notehoder funnet i %2$d linjer</item>
     </plurals>
     <string name="progress_of">%1$d av %2$d</string>
-    <string name="rec_hint">Tar omtrent ett minutt på nyere telefoner, eventuelt lenger på eldre. Alt blir på telefonen.</string>
-    <string name="rec_hint_pages">Tar omtrent ett minutt per side på nyere telefoner, eventuelt lenger på eldre. Alt blir på telefonen.</string>
+    <string name="rec_hint">Tar omtrent 10 sekunder på nyere telefoner, eventuelt lenger på eldre. Alt blir på telefonen.</string>
+    <string name="rec_hint_pages">Tar omtrent 10 sekunder per side på nyere telefoner, eventuelt lenger på eldre. Alt blir på telefonen.</string>
     <string name="phase_prepare">Forbereder bildet</string>
     <string name="phase_segment">Finner notelinjer og tegn</string>
     <string name="phase_staffs">Ordner notelinjene</string>

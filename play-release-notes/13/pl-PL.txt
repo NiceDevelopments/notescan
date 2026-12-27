@@ -1,0 +1,6 @@
+• Znacznie szybsze rozpoznawanie: na nowszych telefonach zwykle około 10 sekund na stronę.
+• Znaki ♭ przed nutami są odczytywane pewniej.
+• Symbole akordów są odczytywane w znacznie większej liczbie zapisów (B♭, C(sus4), A-7, CΔ7).
+• Nuty w stylu odręcznym są odczytywane lepiej.
+
+Dotyczy to nowo sfotografowanych stron. Zapisane już utwory się nie zmieniają.

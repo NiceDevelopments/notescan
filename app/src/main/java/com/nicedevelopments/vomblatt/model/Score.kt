@@ -230,6 +230,12 @@ enum class WordKind {
             "mäßig" to 100, "gemächlich" to 88, "ruhig" to 76, "langsam" to 60, "sehr langsam" to 48,
         )
 
+        /** Tempowörter ohne eigene Zahl; sie stehen nur im Notenbild. */
+        private val FEEL = setOf("slower", "faster", "slowly", "langsamer", "schneller", "ruhiger", "swing", "shuffle", "rubato", "freely", "frei", "ballad", "meno mosso", "più mosso", "piu mosso")
+
+        /** Formteile, auch mit Nummer („Verse 2“). */
+        private val SECTION = Regex("(intro|verse|vers|strophe|chorus|refrain|pre-?chorus|bridge|interlude|outro|ending|solo|vorspiel|zwischenspiel|nachspiel|schluss|couplet|estribillo|estrofa|ritornello|strofa)( ?\\d)?:?")
+
         /** Erkennt eine Anweisung (Groß-/Kleinschreibung und Punkte egal); null = keine bekannte. */
         fun of(text: String): WordKind? {
             val t = norm(text)
@@ -252,6 +258,8 @@ enum class WordKind {
                 has("sim", "simile") -> SIM
                 has("una corda", "u c") -> UNA_CORDA
                 has("tre corde", "tutte le corde", "t c") -> TRE_CORDE
+                t in FEEL -> TEMPO
+                SECTION.matches(t) -> REHEARSAL
                 TEMPO_BPM.keys.any { t == it || t.startsWith("$it ") } -> TEMPO
                 else -> null
             }

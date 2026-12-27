@@ -34,7 +34,6 @@ private val CREDITS = listOf(
 
 /** Weitere mitgelieferte Bausteine – Eigennamen und Lizenzkürzel, deshalb nicht übersetzt. */
 private val COMPONENTS = listOf(
-    "ONNX Runtime" to "Microsoft · MIT",
     "OpenCV" to "Apache-2.0",
     "Python 3.10" to "Python Software Foundation · PSF-2.0",
     "NumPy" to "BSD-3-Clause",

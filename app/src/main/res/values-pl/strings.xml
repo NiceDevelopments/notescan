@@ -137,8 +137,8 @@
         <item quantity="other">Znaleziono %1$d główek nut w %2$d pięciolinii</item>
     </plurals>
     <string name="progress_of">%1$d z %2$d</string>
-    <string name="rec_hint">Na nowszych telefonach trwa około minuty, na starszych może potrwać dłużej. Wszystko zostaje w telefonie.</string>
-    <string name="rec_hint_pages">Na nowszych telefonach trwa około minuty na stronę, na starszych może potrwać dłużej. Wszystko zostaje w telefonie.</string>
+    <string name="rec_hint">Na nowszych telefonach trwa około 10 sekund, na starszych może potrwać dłużej. Wszystko zostaje w telefonie.</string>
+    <string name="rec_hint_pages">Na nowszych telefonach trwa około 10 sekund na stronę, na starszych może potrwać dłużej. Wszystko zostaje w telefonie.</string>
     <string name="phase_prepare">Przygotowanie zdjęcia</string>
     <string name="phase_segment">Szukanie pięciolinii i znaków</string>
     <string name="phase_staffs">Porządkowanie pięciolinii</string>

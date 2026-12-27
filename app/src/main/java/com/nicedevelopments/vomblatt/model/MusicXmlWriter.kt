@@ -237,7 +237,7 @@ object MusicXmlWriter {
         fun alter(tag: String, a: String) = when (a) { "b" -> "<$tag>-1</$tag>"; "#" -> "<$tag>1</$tag>"; else -> "" }
         val kind = when (suffix) {
             "" -> "major"; "m", "min" -> "minor"; "7" -> "dominant"; "maj7" -> "major-seventh"; "m7" -> "minor-seventh"
-            "dim" -> "diminished"; "+", "aug" -> "augmented"; "sus4" -> "suspended-fourth"; else -> "other"
+            "dim" -> "diminished"; "+", "aug" -> "augmented"; "sus4" -> "suspended-fourth"; "sus2" -> "suspended-second"; "mmaj7" -> "major-minor"; else -> "other"
         }
         return "<harmony><root><root-step>${step(root)}</root-step>${alter("root-alter", acc)}</root><kind text=\"${esc(suffix)}\">$kind</kind>" +
             (if (bass.isEmpty()) "" else "<bass><bass-step>${step(bass)}</bass-step>${alter("bass-alter", bassAcc)}</bass>") + "</harmony>"

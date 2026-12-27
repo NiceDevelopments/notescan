@@ -133,8 +133,8 @@
         <item quantity="other">%1$d cabeças de nota encontradas em %2$d linhas</item>
     </plurals>
     <string name="progress_of">%1$d de %2$d</string>
-    <string name="rec_hint">Leva cerca de um minuto em celulares atuais; nos mais antigos pode demorar mais. Tudo fica no seu celular.</string>
-    <string name="rec_hint_pages">Leva cerca de um minuto por página em celulares atuais; nos mais antigos pode demorar mais. Tudo fica no seu celular.</string>
+    <string name="rec_hint">Leva cerca de 10 segundos em celulares atuais; nos mais antigos pode demorar mais. Tudo fica no seu celular.</string>
+    <string name="rec_hint_pages">Leva cerca de 10 segundos por página em celulares atuais; nos mais antigos pode demorar mais. Tudo fica no seu celular.</string>
     <string name="phase_prepare">Preparando a foto</string>
     <string name="phase_segment">Encontrando pautas e símbolos</string>
     <string name="phase_staffs">Organizando as pautas</string>

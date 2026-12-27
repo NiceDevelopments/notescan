@@ -1,0 +1,6 @@
+• Riconoscimento molto più veloce: di solito circa 10 secondi per pagina sui telefoni recenti.
+• I ♭ davanti alle note vengono letti in modo più affidabile.
+• Le sigle degli accordi vengono lette in molte più grafie (B♭, C(sus4), A-7, CΔ7).
+• Gli spartiti in stile manoscritto vengono letti meglio.
+
+Vale per le pagine fotografate da ora in poi. I brani già salvati non cambiano.

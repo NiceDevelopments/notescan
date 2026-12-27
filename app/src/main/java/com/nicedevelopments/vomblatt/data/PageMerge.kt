@@ -43,9 +43,11 @@ object PageMerge {
         for ((pw, ph) in dims) { val s = w.toFloat() / pw; places.add(Place(s, y)); y += ph * s }
         val totalH = kotlin.math.ceil(y).toInt()
 
-        // langes Foto
+        // langes Foto. Bilder zusammensetzen und packen kostet am meisten Zeit: bei wenigen Seiten Foto, Notizen und aufgehelltes
+        // Foto nebeneinander, sonst der Reihe nach (Speicher)
         val photo = File(dir, "pages_${System.currentTimeMillis()}.jpg")
-        run {
+        fun <T> work(block: () -> T) = java.util.concurrent.FutureTask(block).also { if (pages.size <= 6) kotlin.concurrent.thread { it.run() } else it.run() }
+        val photoDone = work {
             val big = Bitmap.createBitmap(w, totalH, Bitmap.Config.RGB_565)
             val c = Canvas(big)
             val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -57,6 +59,32 @@ object PageMerge {
             }
             photo.outputStream().use { big.compress(Bitmap.CompressFormat.JPEG, 92, it) }
             big.recycle()
+        }
+
+        // Notizen und aufgehelltes Foto: im Maßstab der ersten Seite untereinander
+        val ns = pages.first().second.notesScale
+        val notesDone = work {
+            if (!pages.all { it.second.notesPng?.exists() == true }) null else runCatching {
+                val nf = File(dir, photo.name + ".notes.png")
+                val nw = (w * ns).toInt(); val nh = (totalH * ns).toInt(); val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+                fun sheet(config: Bitmap.Config, of: (File) -> File, write: (Bitmap) -> Unit) {
+                    val out = Bitmap.createBitmap(nw, nh, config)
+                    if (config == Bitmap.Config.RGB_565) out.eraseColor(android.graphics.Color.WHITE)
+                    val c = Canvas(out)
+                    pages.forEachIndexed { i, (_, r) ->
+                        val p = places[i]
+                        BitmapFactory.decodeFile(of(r.notesPng!!).absolutePath)?.let { b ->
+                            c.drawBitmap(b, null, RectF(0f, p.dy * ns, nw.toFloat(), p.dy * ns + b.height * (ns * p.s / r.notesScale)), paint); b.recycle()
+                        }
+                    }
+                    write(out); out.recycle()
+                }
+                fun clean(f: File) = File(f.absolutePath.removeSuffix(".png") + ".clean.jpg")
+                val light = work { sheet(Bitmap.Config.RGB_565, ::clean) { b -> clean(nf).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) } } }
+                sheet(Bitmap.Config.ARGB_8888, { it }) { b -> nf.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+                light.get()
+                nf
+            }.onFailure { android.util.Log.w("VomBlatt", "Seiten: Notizen", it) }.getOrNull()
         }
 
         // Notenzeilen, Pedal, Gabeln: je Seite versetzen, Systemnummern fortzählen
@@ -109,34 +137,8 @@ object PageMerge {
         // MusicXML: Takte der Folgeseiten anhängen, Fotopositionen (imgpos) versetzen
         val xml = mergeXml(pages.mapIndexed { i, (_, r) -> r.musicXml to places[i] })
 
-        // Notizen und aufgehelltes Foto: im Maßstab der ersten Seite untereinander
-        val ns = pages.first().second.notesScale
-        var notesFile: File? = null
-        if (pages.all { it.second.notesPng?.exists() == true }) runCatching {
-            val nw = (w * ns).toInt(); val nh = (totalH * ns).toInt()
-            val out = Bitmap.createBitmap(nw, nh, Bitmap.Config.ARGB_8888)
-            val cleanOut = Bitmap.createBitmap(nw, nh, Bitmap.Config.RGB_565).also { it.eraseColor(android.graphics.Color.WHITE) }
-            val c = Canvas(out); val cc = Canvas(cleanOut)
-            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-            pages.forEachIndexed { i, (_, r) ->
-                val p = places[i]
-                val dst = RectF(0f, p.dy * ns, nw.toFloat(), 0f)
-                BitmapFactory.decodeFile(r.notesPng!!.absolutePath)?.let { b ->
-                    dst.bottom = dst.top + b.height * (ns * p.s / r.notesScale)
-                    c.drawBitmap(b, null, dst, paint); b.recycle()
-                }
-                File(r.notesPng!!.absolutePath.removeSuffix(".png") + ".clean.jpg").takeIf { it.exists() }?.let { cf ->
-                    BitmapFactory.decodeFile(cf.absolutePath)?.let { b ->
-                        cc.drawBitmap(b, null, RectF(0f, p.dy * ns, nw.toFloat(), p.dy * ns + b.height * (ns * p.s / r.notesScale)), paint); b.recycle()
-                    }
-                }
-            }
-            val nf = File(dir, photo.name + ".notes.png")
-            nf.outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            File(nf.absolutePath.removeSuffix(".png") + ".clean.jpg").outputStream().use { cleanOut.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-            out.recycle(); cleanOut.recycle()
-            notesFile = nf
-        }.onFailure { android.util.Log.w("VomBlatt", "Seiten: Notizen", it) }
+        val notesFile = notesDone.get()
+        photoDone.get()
 
         val first = pages.first().second
         val merged = Recognition(

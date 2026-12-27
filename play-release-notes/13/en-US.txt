@@ -1,0 +1,6 @@
+• Much faster recognition: usually around 10 seconds per page on current phones.
+• ♭ signs in front of notes are read more reliably.
+• Chord symbols are read in many more spellings (B♭, C(sus4), A-7, CΔ7).
+• Music printed in a handwritten style is read better.
+
+This applies to newly photographed pages. Pieces you have already saved do not change.

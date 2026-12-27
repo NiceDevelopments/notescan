@@ -448,7 +448,7 @@ object MusicXml {
                             val kindEl = n.child("kind")
                             val suffix = kindEl?.getAttribute("text")?.takeIf { kindEl.hasAttribute("text") } ?: when (kindEl?.text()?.trim()) {
                                 "minor" -> "m"; "dominant" -> "7"; "major-seventh" -> "maj7"; "minor-seventh" -> "m7"
-                                "diminished" -> "dim"; "augmented" -> "+"; "suspended-fourth" -> "sus4"; else -> ""
+                                "diminished" -> "dim"; "augmented" -> "+"; "suspended-fourth" -> "sus4"; "suspended-second" -> "sus2"; "major-minor" -> "mmaj7"; else -> ""
                             }
                             val bass = n.child("bass")?.let { b ->
                                 val bs = b.child("bass-step")?.text()?.trim() ?: return@let ""

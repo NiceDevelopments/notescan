@@ -8,6 +8,7 @@ import io
 import os
 import re
 import sys
+import threading
 import xml.etree.ElementTree as ET
 
 _configured = False
@@ -70,8 +71,21 @@ def _small_morphology(cv2) -> None:
     """
     import numpy as np
 
+    import vomblatt_netz
+
     MIN = 48
     orig_dilate, orig_erode, orig_morph = cv2.dilate, cv2.erode, cv2.morphologyEx
+    cv2._vb_orig = (orig_dilate, orig_erode, cv2.GaussianBlur)
+    # Eigener Rechenkern (nur in der App): große Ellipsen und starkes Weichzeichnen, Ergebnis Bit für Bit wie OpenCV
+    eigen = vomblatt_netz.bild_an()
+    if eigen:
+        cv2.GaussianBlur = vomblatt_netz.weich(cv2.GaussianBlur)
+    cv2.imread = vomblatt_netz.bild_lesen(cv2.imread)
+
+    def _schnell(src, kernel, args, kwargs, weg):
+        if not eigen or args or any(k != "iterations" or v != 1 for k, v in kwargs.items()):
+            return None
+        return vomblatt_netz.morph(src, kernel, weg)
 
     def _pad_amount(src, kernel, iterations):
         kh, kw = (kernel.shape[:2] if kernel is not None and hasattr(kernel, "shape") else (3, 3))
@@ -99,16 +113,26 @@ def _small_morphology(cv2) -> None:
         return np.ascontiguousarray(out[p:p + src.shape[0], p:p + src.shape[1]])
 
     def dilate(src, kernel, *args, **kwargs):
+        out = _schnell(src, kernel, args, kwargs, False)
+        if out is not None:
+            return out
         if not _small(src):
             return orig_dilate(src, kernel, *args, **kwargs)
         return _run(orig_dilate, src, kernel, args, kwargs, _limits(src)[0])
 
     def erode(src, kernel, *args, **kwargs):
+        out = _schnell(src, kernel, args, kwargs, True)
+        if out is not None:
+            return out
         if not _small(src):
             return orig_erode(src, kernel, *args, **kwargs)
         return _run(orig_erode, src, kernel, args, kwargs, _limits(src)[1])
 
     def morphologyEx(src, op, kernel, *args, **kwargs):
+        if op in (cv2.MORPH_OPEN, cv2.MORPH_CLOSE):
+            out = _schnell(src, kernel, args, kwargs, op == cv2.MORPH_OPEN)
+            if out is not None:
+                return vomblatt_netz.morph(out, kernel, op == cv2.MORPH_CLOSE)
         if not _small(src):
             return orig_morph(src, op, kernel, *args, **kwargs)
         it = kwargs.get("iterations", 1)
@@ -144,11 +168,30 @@ def install_faulthandler(path: str) -> None:
         print("faulthandler:", e, file=sys.stderr)
 
 
+def prepare(models_dir: str) -> None:
+    """Alles laden, was die Erkennung braucht – beim Öffnen der Kamera bzw. während das Foto vorbereitet wird."""
+    configure(models_dir)
+    import homr.main  # noqa: F401  (zieht die übrigen homr-Module nach)
+    import vomblatt_netz
+
+    vomblatt_netz.vorladen()
+
+
+def release() -> None:
+    """Netze schließen (gibt ihren Speicher frei)."""
+    import vomblatt_netz
+
+    vomblatt_netz.schliessen()
+
+
 def configure(models_dir: str) -> None:
     """Modellpfade setzen – muss vor dem Import der homr-Module laufen, die sie übernehmen."""
     global _configured
     if _configured:
         return
+    # Mehrere Python-Fäden arbeiten nebeneinander: Wer aus OpenCV oder dem Rechenkern zurückkommt, soll nicht jedes Mal
+    # bis zu 5 ms (Vorgabe) auf einen anderen warten müssen
+    sys.setswitchinterval(0.0005)
     _compat()
     import homr.segmentation.config as seg
 
@@ -166,7 +209,12 @@ def configure(models_dir: str) -> None:
     _patch_piano_grouping(rel)
     _patch_time_signatures()
     _patch_box_merging()
-    _patch_decoder()
+    import vomblatt_fast
+
+    vomblatt_fast.patch()
+    import vomblatt_netz
+
+    vomblatt_netz.netze_einsetzen(models_dir)
 
     import homr.transformer.configs as cfg
 
@@ -180,76 +228,6 @@ def configure(models_dir: str) -> None:
     cfg.FilePaths.__init__ = _init
     cfg.default_config = cfg.Config()
     _configured = True
-
-
-def _patch_decoder() -> None:
-    """
-    Tempo (nur Android): homrs Decoder-Schleife läuft in Kotlin (`OrtBridge.decode`) – dieselbe gierige Auswahl, derselbe
-    Abbruch, derselbe Cache. Hier werden aus den gewählten Token die Symbole genau wie in homr gebaut. Spart je Schritt
-    die Umwandlungen zwischen Python und Java (866 Schritte auf einer dichten Seite).
-    """
-    import numpy as np
-    import onnxruntime as ort_mod
-
-    bridge = getattr(ort_mod, "_Bridge", None)
-    if bridge is None or not hasattr(bridge, "decode") or os.environ.get("VOMBLATT_PY_DECODER"):
-        return
-    # Vergleich (Testfassung): Datei „py_decoder“ im App-Ordner → homrs Python-Schleife
-    if os.path.exists(os.path.join(os.environ.get("HOME", ""), "py_decoder")):
-        print("Decoder: Python-Schleife (Vergleich)", file=sys.stderr)
-        return
-    import homr.transformer.decoder_inference as di
-
-    if getattr(di, "_vomblatt_decoder", False):
-        return
-
-    def generate(self, start_tokens, nonote_tokens, **kwargs):
-        context = np.ascontiguousarray(kwargs["context"])
-        full = ort_mod._to_java(context)
-        reduced = ort_mod._to_java(np.ascontiguousarray(context[:, :1]))
-        heads = self.config.decoder_heads
-        # Schritt-Decoder (tools/make_decoder_step.py --bias): ab Schritt 1 ohne wachsenden Cross-Cache – gleichwertig,
-        # ~35 % schnellere Decoder-Schritte. Fehlt die Datei oder liegt „no_step“ im App-Ordner: wie bisher
-        step = getattr(self, "_vb_step", False)
-        if step is False:
-            step = None
-            if not os.path.exists(os.path.join(os.environ.get("HOME", ""), "no_step")):
-                path = self.config.filepaths.decoder_path.replace("decoder_pytorch_model_", "decoderstep_")
-                try:
-                    step = ort_mod.InferenceSession(path)._s
-                except Exception as e:
-                    print("Schritt-Decoder nicht verfügbar:", e, file=sys.stderr)
-            self._vb_step = step
-        try:
-            res = bridge.decode(
-                self.net._s, full, reduced, int(np.asarray(start_tokens).reshape(-1)[0]),
-                int(np.asarray(nonote_tokens).reshape(-1)[0]), self.config.decoder_depth * 4, heads,
-                self.config.decoder_dim // heads, self.max_seq_len, int(self.eos_token), step,
-            )
-        finally:
-            bridge.close(full)
-            bridge.close(reduced)
-        tokens = np.array(list(res.tokens), dtype=np.int64).reshape(-1, 6)
-        shape = [int(v) for v in res.attentionShape]
-        att = np.array(list(res.attention), dtype=np.float32)
-        per = int(np.prod(shape)) if shape else 0
-        symbols = []
-        for k in range(tokens.shape[0]):
-            r, pch, lft, pos, art, slr = (np.array([[int(v)]]) for v in tokens[k])
-            attention = att[k * per:(k + 1) * per].reshape(shape) if per else None
-            symbols.append(di.EncodedSymbol(
-                rhythm=di.detokenize(r, self.inv_rhythm_vocab)[0],
-                pitch=di.detokenize(pch, self.inv_pitch_vocab)[0],
-                lift=di.detokenize(lft, self.inv_lift_vocab)[0],
-                articulation=di.detokenize(art, self.inv_articulation_vocab)[0],
-                slur=di.detokenize(slr, self.inv_slur_vocab)[0],
-                position=di.detokenize(pos, self.inv_position_vocab)[0],
-                coordinates=attention,
-            ))
-        return symbols
-
-    di.ScoreDecoder.generate = generate
-    di._vomblatt_decoder = True
 
 
 def _patch_box_merging() -> None:
@@ -531,6 +509,25 @@ def _bar_joins(multi_staffs) -> list:
     def says(v):
         return None if v[1] == 0 else v[0] >= max(1, 0.3 * v[1])
     return [{k: says(v) for k, v in e.items()} for e in votes]
+
+
+def _score_voices(multi_staffs) -> set:
+    """Einzelsysteme eines mehrstimmigen Satzes: Die Taktstriche verbinden sie mit mindestens zwei weiteren Systemen (Klavier: nur zwei)."""
+    n = max((len(ms.staffs) for ms in multi_staffs), default=0)
+    full = next((ms for ms in multi_staffs if len(ms.staffs) == n), None)
+    joins = _bar_joins(multi_staffs)
+    if full is None or len(joins) != n:
+        return set()
+    piano = [len(st.grid[0].y) >= 10 for st in full.staffs]
+    out, run = set(), [0]
+    for i in range(n):
+        if i + 1 < n and joins[i]["next"]:
+            run.append(i + 1)
+            continue
+        if sum(2 if piano[j] else 1 for j in run) >= 3:
+            out.update(j for j in run if not piano[j])
+        run = [i + 1]
+    return out
 
 
 def _patch_piano_grouping(rel) -> None:
@@ -819,6 +816,10 @@ def _fix_accidentals(voices, multi_staffs, to_input_image) -> int:
     Fingersatz-Ziffern werden manchmal als ♭ gelesen. Ein Vorzeichen, das nicht schon durch die
     Tonart oder früher im Takt gilt, muss als Zeichen links vom Notenkopf stehen – sonst fällt es weg.
     Beweis ist die Ebene „Schlüssel/Vorzeichen“ der Segmentierung (clefs_keys).
+    Zwei Ausnahmen (27.12.), denn unscharfe Bilder und alte Drucke zeigen dort kein hohes Zeichen, obwohl homr richtig liest:
+    ein ♯ bleibt, sobald links vom Kopf überhaupt etwas steht (Ziffern liest homr nur als ♭), und in Bläser-, Streicher- oder Chorsätzen bleiben alle Vorzeichen –
+    Fingersätze vor dem Notenkopf gibt es nur in Klaviernoten.
+    Dazu `stem_left` (27.12., Rückmeldung aus dem Forum: fehlende ♭ in Klaviernoten): der senkrechte Strich des ♭ im Foto selbst.
     """
     import numpy as np
 
@@ -838,7 +839,7 @@ def _fix_accidentals(voices, multi_staffs, to_input_image) -> int:
 
     staffs = [st for ms in multi_staffs for st in ms.staffs]
     # Maßstab: mittlere Notenkopfhöhe (aus der Ebene „Notenköpfe“)
-    nh, _, hstats, _ = cv2.connectedComponentsWithStats((pred.notehead > 0).astype(np.uint8), connectivity=8)
+    nh, hlab, hstats, hmid = cv2.connectedComponentsWithStats((pred.notehead > 0).astype(np.uint8), connectivity=8)
     heads = [hstats[i, cv2.CC_STAT_HEIGHT] for i in range(1, nh) if hstats[i, cv2.CC_STAT_AREA] > 15]
     head = float(np.median(heads)) if heads else u * 0.6
     # Kandidaten für gedruckte Vorzeichen: hohe, schmale Zeichen der Ebene „Schlüssel/Vorzeichen“.
@@ -868,26 +869,139 @@ def _fix_accidentals(voices, multi_staffs, to_input_image) -> int:
             for cx, cy in signs
         )
 
+    gray = pred.preprocessed
+    if gray.ndim == 3:
+        gray = cv2.cvtColor(gray, cv2.COLOR_BGR2GRAY)
+    heads_of = [i for i in range(1, nh) if hstats[i, cv2.CC_STAT_AREA] > 0.3 * head * head]
+
+    def ink_left(coords) -> bool:
+        """Steht dicht links vom Notenkopf etwas anderes als Notenlinien?"""
+        if coords is None or not heads_of:
+            return True
+        px, py = (coords[0] - ox) / sx, (coords[1] - oy) / sy
+        i = min(heads_of, key=lambda j: (hmid[j][0] - px) ** 2 + (hmid[j][1] - py) ** 2)
+        if abs(hmid[i][0] - px) > 2.5 * head or abs(hmid[i][1] - py) > 2.5 * head:
+            if os.environ.get("VOMBLATT_SIGN_TRACE"):
+                print(f"LINKS {px:.0f} {py:.0f} kein Kopf: {(hmid[i][0] - px) / head:.1f} {(hmid[i][1] - py) / head:.1f}", file=sys.stderr)
+            return True  # Kopf nicht gefunden: nichts, was homr widerspricht
+        x1 = int(hstats[i, cv2.CC_STAT_LEFT] - 0.15 * head)
+        x0, y0, y1 = int(max(0, x1 - 1.3 * head)), int(max(0, hmid[i][1] - 1.2 * head)), int(hmid[i][1] + 1.2 * head)
+        box = gray[y0:y1, x0:max(x0 + 1, x1)].astype(np.float32)
+        if box.size == 0:
+            return False
+        paper = float(np.percentile(gray[y0:y1, max(0, x0 - int(4 * head)):x1 + int(5 * head)], 85))
+        black = float(np.percentile(gray[hlab == i], 30))
+        ink = box < (paper + black) / 2
+        # Zeilen, die quer ganz dunkel sind, sind Notenlinien
+        free = ink[ink.mean(axis=1) < 0.85]
+        if os.environ.get("VOMBLATT_SIGN_TRACE"):
+            print(f"LINKS {px:.0f} {py:.0f} {free.sum() / (head * head):.2f}", file=sys.stderr)
+        return float(free.sum()) >= 0.15 * head * head
+
+    def stem_left(s, center) -> bool:
+        """
+        Steht links vom Kopf ein Zeichen mit hohem senkrechtem Strich? homrs Position ist ungenau, die Höhe folgt aber aus Tonhöhe,
+        Schlüssel und Notenlinien. ♭ und ♮ ragen mindestens 1,2 Linienabstände über die Mitte des Kopfes, eine Ziffer höchstens gut einen.
+        """
+        if s.image_coordinates is None or center is None or not staffs:
+            return False
+        px, py = (s.image_coordinates[0] - ox) / sx, (s.image_coordinates[1] - oy) / sy
+        st = min(staffs, key=lambda t: max(t.min_y - py, py - t.max_y, 0))
+        lines = min(st.grid, key=lambda p: abs(p.x - px)).y
+        lines = lines[-5:] if "lower" in s.position else lines[:5]
+        ls = float(lines[-1] - lines[0]) / max(1, len(lines) - 1)
+        if ls < 3:
+            return False
+        y = float(lines[len(lines) // 2]) + (center - _step(s.pitch)) * ls / 2
+        h, w = gray.shape[:2]
+        # der Notenkopf auf dieser Höhe, der homrs Position am nächsten liegt
+        a, b = int(round(y - 0.2 * ls)), int(round(y + 0.2 * ls)) + 1
+        x0, x1 = int(max(0, px - 3.5 * ls)), int(min(w, px + 3.5 * ls))
+        if a < 0 or b >= h or x1 <= x0:
+            return False
+        row = (pred.notehead[a:b, x0:x1] > 0).sum(axis=0) >= 0.5 * (b - a)
+        ends = np.flatnonzero(np.diff(np.concatenate([[0], row.astype(np.int8), [0]])))
+        runs = [(l + x0, r + x0) for l, r in zip(ends[::2], ends[1::2]) if r - l >= 0.6 * ls]
+        if not runs:
+            return False
+        left, right = min(runs, key=lambda r: abs((r[0] + r[1]) / 2 - px))
+        top, bottom = int(max(0, y - 3.2 * ls)), int(min(h, y + 3.2 * ls))
+        x0, x1 = int(max(0, left - 1.6 * ls)), int(max(0, left - 0.3 * ls)) + 1
+        box = gray[top:bottom, x0:x1].astype(np.float32)
+        around = gray[top:bottom, max(0, x0 - int(2.7 * ls)):min(w, right + int(3 * ls))]
+        if box.shape[1] < 2 or around.size == 0:
+            return False
+        paper, black = float(np.percentile(around, 80)), float(np.percentile(around, 3))
+        ink = cv2.dilate((box < paper - 0.44 * (paper - black)).astype(np.uint8), np.ones((1, 3), np.uint8)) > 0
+        mid, gap = int(round(y)) - top, int(round(0.18 * ls))
+
+        def run(col, i, step):
+            """Wie weit reicht der Strich von i aus? Kleine Lücken zählen mit."""
+            end, miss = i, 0
+            while 0 <= i + step < len(col) and miss <= gap:
+                i += step
+                if col[i]:
+                    end, miss = i, 0
+                else:
+                    miss += 1
+            return end
+
+        for x in range(ink.shape[1]):
+            col = ink[:, x]
+            near = np.flatnonzero(col[max(0, mid - int(0.5 * ls)):mid + int(0.35 * ls)])
+            if not len(near):
+                continue
+            i = int(near[0]) + max(0, mid - int(0.5 * ls))
+            up, down = (mid - run(col, i, -1)) / ls, (run(col, i, 1) - mid) / ls
+            # höher ist ein Hals oder Taktstrich
+            if 1.2 <= up <= 2.6 and 0.25 <= down <= 1.25:
+                return True
+        return False
+
+    try:
+        part_of_score = _score_voices(multi_staffs)
+    except Exception as e:  # im Zweifel wie Klaviernoten prüfen
+        print("Satzart:", e, file=sys.stderr)
+        part_of_score = set()
+
     removed = 0
-    for seq in voices:
+    for vi, seq in enumerate(voices):
         key = 0
         state = {}
+        last = {}  # je Stimme die vorige Note
+        center = {}  # Mittellinie je Hand aus dem Schlüssel
+        bar = 0
         for s in seq:
             r = s.rhythm
+            if r.startswith("clef_"):
+                center["lower" if "lower" in s.position else "upper"] = _clef_center(r)
+                continue
             if r.startswith("keySignature_"):
                 key = int(r.split("_")[1])
                 continue
+            if "barline" in r or "repeat" in r:
+                bar += 1
             if "barline" in r or r == "newline":
                 state.clear()
                 continue
             if not _is_note(s):
+                if r.startswith("rest"):
+                    last.pop(s.position, None)
+                continue
+            # Haltebogen über den Taktstrich: Das Vorzeichen gilt für die gehaltene Note weiter, ohne noch einmal gedruckt zu sein
+            before, last[s.position] = last.get(s.position), (s, bar, False)
+            if before is not None and before[0].pitch == s.pitch and "slurStart" in before[0].slur and "slurStop" in s.slur \
+                    and s.lift == "_" and (before[1] < bar or before[2]) and _LIFT_ALTER.get(before[0].lift, 0) != 0:
+                s.lift = before[0].lift
+                last[s.position] = (s, bar, True)
                 continue
             a = _LIFT_ALTER.get(s.lift, 0)
             k = (s.position, s.pitch)
             expected = state.get(k, _key_alter(key, s.pitch[0]))
             if a == expected:
                 continue
-            if has_sign(s.image_coordinates, key):
+            if vi in part_of_score or has_sign(s.image_coordinates, key) or a > 0 and ink_left(s.image_coordinates) \
+                    or stem_left(s, center.get("lower" if "lower" in s.position else "upper")):
                 state[k] = a
                 continue
             print(f"Vorzeichen verworfen: {s.pitch} {s.lift} -> {_ALTER_LIFT.get(expected, '_')}", file=sys.stderr)
@@ -1548,6 +1662,7 @@ class _ProgressStream(io.TextIOBase):
     def __init__(self, cb, echo):
         self.cb = cb
         self.echo = echo
+        self.faden = threading.get_ident()
         self.total = 0
         self.buf = ""
 
@@ -1557,6 +1672,8 @@ class _ProgressStream(io.TextIOBase):
                 self.echo.write(s)
             except Exception:
                 pass
+        if threading.get_ident() != self.faden:
+            return len(s)  # Meldungen der Nebenarbeiten sagen nichts über den Fortschritt
         self.buf += s
         while "\n" in self.buf:
             line, self.buf = self.buf.split("\n", 1)
@@ -1577,6 +1694,29 @@ class _ProgressStream(io.TextIOBase):
             self.cb("READ", int(m.group(1)) + 1, max(self.total, int(m.group(1)) + 1))
         if line.startswith("Writing XML") or line.startswith("Found title"):
             self.cb("WRITE", 0, 0)
+
+
+def _line_gap(staff):
+    """Üblicher Abstand der Notenlinien in der Linien-Ebene (Bildpunkte), None ohne Linien."""
+    import numpy as np
+
+    m = np.asarray(staff) > 0
+    gaps = []
+    for x in np.linspace(0, m.shape[1] - 1, 160).astype(int):
+        e = np.diff(np.concatenate(([0], m[:, x].astype(np.int8), [0])))
+        c = (np.flatnonzero(e > 0) + np.flatnonzero(e < 0)) / 2
+        if len(c) > 4:
+            gaps.append(np.diff(c))
+    if not gaps:
+        return None
+    g = np.concatenate(gaps)
+    g = g[(g >= 4) & (g <= 80)]
+    if len(g) < 40:
+        return None
+    n = np.bincount(np.round(g).astype(int), minlength=90)
+    peak = int(np.argmax(n[:-1] + n[1:]))
+    near = g[np.abs(g - peak - 0.5) <= 2]
+    return float(np.median(near))
 
 
 def _true_bars(multi_staffs):
@@ -1720,7 +1860,7 @@ def hole_full(band, hole, oy, ox):
     return m
 
 
-def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), pedals=(), max_side=1800, return_clean=False):
+def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), pedals=(), hairpins=(), max_side=1800, return_clean=False):
     """
     Handschriftliche Notizen (Bleistift, Kuli, Buntstift) vom Druck trennen und freistellen.
     1. Weißabgleich: Papierhintergrund schätzen (Schließen mit großem Kern) und herausrechnen.
@@ -1729,11 +1869,15 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
        Druckerschwärze (Bleistift); tiefschwarz → Druck (Akkordbuchstaben, Fingersätze, Text).
     [print_boxes]: Rahmen (l, t, r, b im Eingabebild) von Text, den die Texterkennung als Druck gelesen hat
     (Akkordsymbole, Anweisungen, Fingersätze) – Stücke darin sind Druck, egal wie hell sie wirken.
+    [print_boxes], [pedals] und [hairpins] dürfen auch Funktionen sein: Sie werden erst geholt, wenn sie gebraucht werden
+    (die erste Hälfte der Arbeit läuft so schon, während Text und Fingersätze noch gelesen werden).
     Nur in den Bereichen um die Notensysteme. Liefert (RGBA-Bild, Maßstab gegenüber dem Eingabebild).
     """
     import cv2
     import numpy as np
+    import vomblatt_netz
 
+    stage = vomblatt_netz.Stufen("Notizen")
     pred = _last_predictions.get("p")
     img = cv2.imread(image_path, cv2.IMREAD_COLOR)
     if img is None or pred is None:
@@ -1751,9 +1895,14 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
     sx, sy = (ax1 - ax0) / pw * scale, (ay1 - ay0) / ph * scale
     M = np.float32([[sx, 0, ax0 * scale], [0, sy, ay0 * scale]])
 
+    layers_ = {}
+
     def to_img(mask):
-        m = (mask > 0).astype(np.uint8) * 255
-        return cv2.warpAffine(m, M, (w, h), flags=cv2.INTER_NEAREST)
+        # je Ebene nur einmal umrechnen (Ergebnis nie an Ort und Stelle ändern)
+        if id(mask) not in layers_:
+            m = (mask > 0).astype(np.uint8) * 255
+            layers_[id(mask)] = cv2.warpAffine(m, M, (w, h), flags=cv2.INTER_NEAREST)
+        return layers_[id(mask)]
 
     # Linienabstand im Bild (für Kerngrößen)
     systems = sorted(multi_staffs, key=lambda ms: ms.staffs[0].min_y)
@@ -1768,10 +1917,11 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
     for c in range(3):
         bg = cv2.morphologyEx(img[:, :, c], cv2.MORPH_CLOSE, kern)
         bg = cv2.GaussianBlur(bg, (0, 0), k / 3)
-        norm[:, :, c] = np.clip(img[:, :, c].astype(np.float32) / np.maximum(bg, 1) * 255.0, 0, 255).astype(np.uint8)
+        norm[:, :, c] = vomblatt_netz.abgleich(img[:, :, c], bg)
         # Fürs Foto: was viel dunkler ist als das Papier (Tisch, Schatten am Rand), nicht mit aufhellen –
         # sonst wird aus dem Rauschen dort ein bunter Streifen (Musiker-Board 24.12.)
         shade = np.minimum(shade, bg.astype(np.float32) / max(1.0, 0.4 * float(np.percentile(bg, 75))))
+    stage("Weißabgleich")
     gray = cv2.cvtColor(norm, cv2.COLOR_BGR2GRAY)
     hsv = cv2.cvtColor(norm, cv2.COLOR_BGR2HSV)
     sat = hsv[:, :, 1]
@@ -1798,6 +1948,7 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
     except Exception as e:
         print("Textmarker:", e, file=sys.stderr)
 
+    stage("Marker")
     # Druck laut Segmentierung – aber nur, wo das Foto auch druckdunkel ist: homr hält lange Bleistiftstriche
     # (Seiten eines Kreises) gern für Hälse oder Symbole; blasser Bleistift darf nicht als Druck verschwinden
     staff_px = to_img(pred.staff) > 0
@@ -1857,6 +2008,7 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
             cand = cand | bridged
     except Exception as e:
         print("Notizen überbrücken:", e, file=sys.stderr)
+    stage("Druck")
     # Tinte pixelgenau trennen: druckdunkel (samt weichem Rand) und heller. Ein zarter Bleistiftkreis, der eine
     # gedruckte Linie (Pedal, Bogen, Taktstrich) berührt, bleibt so ein eigenes Stück und wird nicht mit ihr
     # zusammen verworfen – und umgekehrt kommt keine Druckzeile mit dem Kreis in die Notizen.
@@ -1896,6 +2048,7 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
     except Exception as e:
         print("Flächen:", e, file=sys.stderr)
     cand = cand | lightp
+    stage("Tinte und Flächen")
     # Einkreisungen: Nicht-Druck-Tinte (auch blasse Striche), leicht verdickt – schließt Lücken an Notenlinien und
     # Hälsen –, die eine Fläche rundum umschließt, in der gedruckte Noten liegen. Gedruckte Bögen, Pedallinien, Gabeln
     # umschließen nichts; Buchstaben umschließen keine Druckschwärze; Kästen (Formteil-Buchstaben) sind rechteckig.
@@ -1973,6 +2126,7 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
         print(f"Notizen: {n_rings} Einkreisungen", file=sys.stderr)
     except Exception as e:
         print("Einkreisungen:", e, file=sys.stderr)
+    stage("Einkreisungen")
     n1, lab1, st1, _ = cv2.connectedComponentsWithStats(darkp.astype(np.uint8), connectivity=8)
     n2, lab2, st2, _ = cv2.connectedComponentsWithStats(lightp.astype(np.uint8), connectivity=8)
     lab = lab1.astype(np.int32)
@@ -2018,6 +2172,8 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
     dbg_items = []
     # gelesener Text ist nie höher als ~2,5 Linienabstände – höhere „Wörter“ sind falsch gelesene Zeichnungen
     # (ein Kreis um eine Note wird gern als „O“ gelesen)
+    print_boxes, pedals, hairpins = (q() if callable(q) else q for q in (print_boxes, pedals, hairpins))
+    stage("warten")
     boxes = [(l * scale, t * scale, r * scale, b * scale) for (l, t, r, b) in print_boxes if (b - t) * scale <= 2.5 * ls]
     pad = 0.3 * ls
 
@@ -2109,7 +2265,7 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
     pedal_band = pedal_band > 0
 
     # erkannte Gabeln (aus _detect_hairpins)
-    hairpin_boxes = [(float(e["x0"]) * scale, float(e["x1"]) * scale, float(e["y"]) * scale) for e in _notes_state.get("hairpins", [])]
+    hairpin_boxes = [(float(e["x0"]) * scale, float(e["x1"]) * scale, float(e["y"]) * scale) for e in hairpins]
 
     # Notenspalten: über und unter Notenköpfen stehen gedruckte Fingersätze (kleine Ziffern)
     head_cols = cv2.dilate(heads.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_RECT, (int(2.6 * ls) | 1, int(12 * ls) | 1))) > 0
@@ -2151,9 +2307,9 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
         pts_ = top_lines[si_]
         return float(np.interp(xx, [q[0] for q in pts_], [q[1] for q in pts_]))
 
+    stage("Vorbereitung der Stücke")
     n_print = 0
     dbg_glyph = {}
-    digit_boxes = []  # vermutlich gedruckte Fingersatz-Ziffern, die die Texterkennung nicht gelesen hat
     for i in range(1, n):
         x, y, cw, ch, area = stats[i]
         if area < min_area:
@@ -2267,9 +2423,6 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
         keep[i] = ok
         comp_dark[i] = dark
         whys[i] = why
-        # ziffernförmig: nicht winzig (Punkte), höher als breit (keine Bogenstücke)
-        if finger_digit and ch >= 0.55 * ls and 0.9 <= ch / max(1, cw) <= 3.5 and not in_print(x, y, cw, ch):
-            digit_boxes.append([x / scale, y / scale, (x + cw) / scale, (y + ch) / scale])
         if not colored and in_print(x, y, cw, ch):
             n_print += 1
         if os.environ.get("VOMBLATT_DEBUG_IMG") and area >= 4 * min_area:
@@ -2288,7 +2441,8 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
             return False
         return not any(c in whys[j] for c in printed_codes)
 
-    for _ in range(40):
+    stage("Stücke")
+    for _ in range(40 if keep.any() else 0):
         kept_mask = keep[lab] & (lab > 0)
         # bis ~0,6 Linienabstände: so weit unterbricht eine Notenlinie samt Rand einen Strich
         near_kept = cv2.dilate(kept_mask.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max(3, int(1.2 * ls)) | 1,) * 2)) > 0
@@ -2332,6 +2486,13 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
             cv2.putText(d, f"{dark:.0f} {why}", (int(x), int(y) - 2), cv2.FONT_HERSHEY_SIMPLEX, 0.35, col, 1)
         cv2.imwrite(os.path.join(os.environ["VOMBLATT_DEBUG_IMG"], "notes_dbg.png"), d)
 
+    stage("Anwachsen")
+    clean = (norm * shade[..., None]).astype(np.uint8) if return_clean else None
+    if not mask.any() and not os.environ.get("VOMBLATT_DEBUG_IMG"):
+        # nichts behalten: keine Zeichnung, die zu vervollständigen wäre – leere Ebene
+        rgba = np.zeros((h, w, 4), np.uint8)
+        stage("Ergebnis")
+        return (rgba, scale, clean) if return_clean else (rgba, scale)
     gray_n = gray.astype(np.float32)
     norm_n = norm.astype(np.float32)
     # Zeichnung vollständig: von jeder erkannten Zeichnung aus der Linie entlang alles mitnehmen, was ein Strich ist
@@ -2519,74 +2680,41 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
     alpha = np.clip((250.0 - gray_n) / np.maximum(250.0 - ref, 12.0), 0, 1) * 255
     alpha[~mask] = 0
     rgba = np.dstack([np.clip(norm_n, 0, 255).astype(np.uint8), alpha.astype(np.uint8)])
-    if return_clean:
-        clean = (norm * shade[..., None]).astype(np.uint8)
     rgba[alpha == 0, :3] = 0  # unsichtbare Pixel ohne Farbe – das PNG wird viel kleiner
-    # Fingersatz-Ziffern unabhängig suchen (auch dort, wo homrs Symbol-Ebene sie verdeckt): dunkle Druckstücke
-    # ohne Notenlinien und Köpfe, ziffernförmig, an Notenspalten
-    try:
-        staff_px = to_img(pred.staff) > 0
-        dark = (gray < ink_dark + 0.5 * (255 - ink_dark)) & (zone > 0) & ~staff_px
-        dark &= ~(cv2.dilate(heads.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
-        # Teile langer Senkrechter (Taktstriche, Hälse) sind keine Ziffern
-        allink = ((gray < ink_dark + 0.5 * (255 - ink_dark)) & (zone > 0)).astype(np.uint8) * 255
-        vert = cv2.dilate(cv2.morphologyEx(allink, cv2.MORPH_OPEN, np.ones((int(2.5 * ls), 1), np.uint8)), np.ones((3, 3), np.uint8)) > 0
-        dn, dlab, dstats, _ = cv2.connectedComponentsWithStats(dark.astype(np.uint8) * 255, connectivity=8)
-        found = []
-        for i in range(1, dn):
-            x, y, cw, ch, area = dstats[i]
-            if not (0.45 * ls <= ch <= 1.35 * ls and 0.2 * ls <= cw <= 1.0 * ls and 1.0 <= ch / max(1, cw) <= 4.0):
-                continue
-            sel = dlab[y:y + ch, x:x + cw] == i
-            if float(head_cols[y:y + ch, x:x + cw][sel].mean()) < 0.8 or in_print(x, y, cw, ch)                     or float(vert[y:y + ch, x:x + cw][sel].mean()) > 0.3:
-                continue
-            # senkrechter Lauf durch die Mitte (Notenlinien eingerechnet): länger als 2 ls = Strich, keine Ziffer
-            cxp = x + cw // 2
-            col = allink[:, max(0, cxp - 1):cxp + 2].max(axis=1) > 0
-            top_r, bot_r = y, y + ch - 1
-            while top_r > 0 and col[top_r - 1]:
-                top_r -= 1
-            while bot_r < h - 1 and col[bot_r + 1]:
-                bot_r += 1
-            if bot_r - top_r > 2.0 * ls:
-                continue
-            found.append([x / scale, y / scale, (x + cw) / scale, (y + ch) / scale])
-        # mit den bisherigen Kandidaten vereinen (ohne Dubletten)
-        def overlaps(a, o):
-            w = min(a[2], o[2]) - max(a[0], o[0]); hh = min(a[3], o[3]) - max(a[1], o[1])
-            return w > 0 and hh > 0 and w * hh > 0.3 * min((a[2] - a[0]) * (a[3] - a[1]), (o[2] - o[0]) * (o[3] - o[1]))
-        for b in found:
-            if not any(overlaps(b, o) for o in digit_boxes):
-                digit_boxes.append(b)
-    except Exception as e:
-        print("Ziffern:", e, file=sys.stderr)
+    stage("Vervollständigen und Ergebnis")
     if return_clean:
         return rgba, scale, clean
     return rgba, scale
 
 
-def _find_digits(image_path, orig_path, print_boxes):
-    """Fingersatz-Ziffern finden und lesen (vomblatt_digits), wenn möglich im Original in voller Auflösung."""
+def _digit_candidates(st, orig_path):
+    """
+    Fingersatz-Ziffern suchen und lesen (vomblatt_digits), wenn möglich im Original in voller Auflösung. Liefert
+    (Kandidaten, Vergrößerung gegenüber dem Arbeitsfoto) – noch ohne Abgleich mit dem gelesenen Text (vomblatt_digits.finish).
+    """
     import cv2
     import numpy as np
     import vomblatt_digits
 
     pred = _last_predictions.get("p")
-    st = _notes_state
     if pred is None:
-        return []
+        return [], 1.0
     to_input_image = st["map"]
     systems = sorted(st["staffs"], key=lambda ms: ms.staffs[0].min_y)
-    img = cv2.imread(image_path, cv2.IMREAD_COLOR)
+    img = cv2.imread(st["image"], cv2.IMREAD_COLOR)
     if img is None:
-        return []
+        return [], 1.0
     factor = 1.0
-    if orig_path and os.path.exists(orig_path):
+    o = None
+    if "original" in st:
+        o = st.pop("original").holen()
+    elif orig_path and os.path.exists(orig_path):
         o = cv2.imread(orig_path, cv2.IMREAD_COLOR)
-        # nur, wenn das Original genauso ausgerichtet ist wie das Arbeitsfoto
-        if o is not None and abs(o.shape[0] / o.shape[1] - img.shape[0] / img.shape[1]) < 0.01 and o.shape[1] > img.shape[1]:
-            factor = o.shape[1] / img.shape[1]
-            img = o
+    # nur, wenn das Original genauso ausgerichtet ist wie das Arbeitsfoto
+    if o is not None and abs(o.shape[0] / o.shape[1] - img.shape[0] / img.shape[1]) < 0.01 and o.shape[1] > img.shape[1]:
+        factor = o.shape[1] / img.shape[1]
+        img = o
+    del o
     ph, pw = pred.preprocessed.shape[:2]
     ax0, ay0 = to_input_image((0.0, 0.0))
     ax1, ay1 = to_input_image((float(pw), float(ph)))
@@ -2603,59 +2731,182 @@ def _find_digits(image_path, orig_path, print_boxes):
         boxes.append((min(p[0] for p in pts) * factor, min(p[1] for p in pts) * factor,
                       max(p[0] for p in pts) * factor, max(p[1] for p in pts) * factor))
     dbg = os.environ.get("VOMBLATT_DEBUG_IMG")
-    found = vomblatt_digits.find(img, pred, M, boxes, ls, st.get("pedals", ()), print_boxes, factor, dbg)
-    print(f"Ziffern: {len(found)} Kandidaten, {sum(1 for d in found if d[4] > 0)} gelesen (Faktor {factor:.2f})", file=sys.stderr)
-    return found
+    print("Ziffern: Bild", img.shape, "Linienabstand %.1f" % ls, file=sys.stderr)
+    pedals = st["pedals"].holen() if "pedals" in st else ()
+    return vomblatt_digits.candidates(img, pred, M, boxes, ls, pedals, factor, dbg), factor
 
 
+class _Nebenarbeit(threading.Thread):
+    """
+    Arbeit, die neben dem Notenlesen läuft. [holen] wartet darauf und liefert das Ergebnis – oder wirft, was schiefging.
+    Etwas niedrigere Priorität: Das Notenlesen geht vor.
+    """
+
+    def __init__(self, fn):
+        super().__init__(daemon=True)
+        self.fn, self.wert, self.fehler = fn, None, None
+        self.start()
+
+    def run(self):
+        import vomblatt_netz
+
+        vomblatt_netz.leise(vomblatt_netz.NEBENHER)
+        try:
+            self.wert = self.fn()
+        except BaseException as e:
+            self.fehler = e
+        self.fn = None
+
+    def holen(self):
+        self.join()
+        if self.fehler is not None:
+            raise self.fehler
+        return self.wert
+
+
+# Laufende Seite: image, staffs, map; Nebenarbeiten pedals, hairpins, original, kandidaten, notizen; digits; druck (Rahmen)
 _notes_state = {}
+
+
+def _nebenher(progress):
+    """Pedal, Gabeln und Sprungzeichen brauchen nur die gefundenen Notenzeilen: Sie werden neben dem Notenlesen gesucht."""
+    import json
+
+    st = _notes_state
+
+    def suchen(name, fn, art):
+        found = []
+        try:
+            found = fn(st["staffs"], st["map"])
+            print(f"{name}: {len(found)}", file=sys.stderr)
+        except Exception as e:
+            import traceback
+
+            print(name + ":", e, traceback.format_exc() if _debug() else "", file=sys.stderr)
+        try:
+            getattr(progress, art)(json.dumps(found))
+        except Exception as e:
+            print(name + ":", e, file=sys.stderr)
+        return found
+
+    def zeichen():
+        found = suchen("Pedal", _detect_pedals, "pedals")
+        suchen("Sprungzeichen", _detect_signs, "signs")
+        return found
+
+    st["pedals"] = _Nebenarbeit(zeichen)
+    st["hairpins"] = _Nebenarbeit(lambda: suchen("Gabeln", _detect_hairpins, "hairpins"))
+
+
+def _nachher(orig_path, with_notes):
+    """
+    Fingersatz-Ziffern und Notiz-Ebene, sobald die Noten gelesen sind – vorher nähmen sie ihnen nur Rechenzeit weg. Beide
+    laufen nebeneinander; die Notiz-Ebene wartet auf halbem Weg auf den gelesenen Text ([find_digits]).
+    """
+    st = _notes_state
+    if with_notes is not None:
+        st["kandidaten"] = _Nebenarbeit(lambda: _digit_candidates(st, orig_path))
+    if with_notes:
+        st["notizen"] = _Nebenarbeit(lambda: _notes_layer(st))
+
+
+def _notes_layer(st):
+    """Die Notiz-Ebene der laufenden Seite (siehe [_extract_notes])."""
+    import vomblatt_netz
+
+    def druck():
+        while not st["druck_da"].wait(0.1):
+            vomblatt_netz.melden()
+        return st["druck"]
+
+    return _extract_notes(st["image"], st["staffs"], st["map"], druck, st["pedals"].holen, st["hairpins"].holen, return_clean=True)
+
+
+def find_digits(image_path: str, boxes_json: str, orig_path: str = "") -> str:
+    """
+    Fingersatz-Ziffern der laufenden Seite als JSON (siehe vomblatt_digits.finish). [boxes_json]: Rahmen gedruckten Texts
+    aus der Texterkennung der App; damit kann auch die Notiz-Ebene weiterrechnen.
+    """
+    import json
+    import vomblatt_digits
+
+    st = _notes_state
+    if st.get("image") != image_path:
+        return "[]"
+    boxes = [tuple(b) for b in json.loads(boxes_json or "[]")]
+    digits = []
+    try:
+        cands, factor = st["kandidaten"].holen() if "kandidaten" in st else _digit_candidates(st, orig_path)
+        digits = vomblatt_digits.finish(cands, boxes, factor)
+        print(f"Ziffern: {len(digits)} Kandidaten, {sum(1 for d in digits if d[4] > 0)} gelesen (Faktor {factor:.2f})", file=sys.stderr)
+    except Cancelled:
+        raise
+    except Exception as e:
+        print("Ziffern:", e, file=sys.stderr)
+    st["digits"] = digits
+    # gelesene Ziffern sind Druck und gehören nicht in die Notiz-Ebene
+    st["druck"] = boxes + [tuple(d[:4]) for d in digits if d[4] > 0 or d[5] >= 0.62]
+    st["druck_da"].set()
+    return json.dumps([[round(float(v), 3) for v in b] for b in digits])
 
 
 def extract_notes(image_path: str, boxes_json: str, out_path: str, orig_path: str = "", with_notes: bool = True) -> float:
     """
-    Notizen der letzten Erkennung freistellen und als PNG (RGBA) speichern. [boxes_json]: Rahmen gedruckten
-    Texts aus der Texterkennung der App. Rückgabe: Maßstab des PNG gegenüber dem Foto, −1 bei Fehlschlag.
+    Notizen der laufenden Seite freistellen und als PNG (RGBA) speichern, dazu das aufgehellte Foto. Rückgabe: Maßstab
+    des PNG gegenüber dem Foto, −1 bei Fehlschlag. Die Ziffern-Kandidaten liegen danach als .digits.json daneben.
     """
-    import json
     import cv2
+    import vomblatt_netz
 
     st = _notes_state
     if st.get("image") != image_path:
         return -1.0
     try:
-        boxes = [tuple(b) for b in json.loads(boxes_json or "[]")]
-        # Fingersätze zuerst (volle Auflösung): gelesene Ziffern sind Druck und gehören nicht in die Notiz-Ebene
-        digits = []
-        try:
-            digits = _find_digits(image_path, orig_path, boxes)
-        except Exception as e:
-            print("Ziffern:", e, file=sys.stderr)
-        st["digits"] = digits
+        if "digits" not in st:
+            with open(out_path[:-4] + ".digits.json", "w") as f:
+                f.write(find_digits(image_path, boxes_json, orig_path))
         if not with_notes:
-            # PDF: keine Handschrift – nur die Fingersatz-Kandidaten (spart ~10 s je Seite auf dem Handy)
-            open(out_path[:-4] + ".digits.json", "w").write(json.dumps([[round(float(v), 3) for v in b] for b in digits]))
-            return -1.0
-        printed = boxes + [tuple(d[:4]) for d in digits if d[4] > 0 or d[5] >= 0.62]
-        rgba, sc, norm = _extract_notes(image_path, st["staffs"], st["map"], printed, st.get("pedals", ()), return_clean=True)
+            return -1.0  # PDF: keine Handschrift
+        rgba, sc, norm = st["notizen"].holen() if "notizen" in st else _notes_layer(st)
         if rgba is None:
             return -1.0
-        cv2.imwrite(out_path, rgba)
-        # Ziffern-Kandidaten für die Fingersatz-Erkennung der App
-        open(out_path[:-4] + ".digits.json", "w").write(json.dumps([[round(float(v), 3) for v in b] for b in digits]))
         # Saubere Foto-Ansicht: weißabgeglichen, Papier rein weiß, Grautöne kräftiger (Tonwertkurve)
         import numpy as np
 
-        lut = np.array([255.0 * (v / 255.0) ** 1.5 for v in range(256)], np.uint8)
-        clean = cv2.LUT(np.ascontiguousarray(norm), lut)
-        cv2.imwrite(out_path[:-4] + ".clean.jpg", clean, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        def foto():
+            lut = np.array([255.0 * (v / 255.0) ** 1.5 for v in range(256)], np.uint8)
+            clean = cv2.LUT(np.ascontiguousarray(norm), lut)
+            cv2.imwrite(out_path[:-4] + ".clean.jpg", clean, [cv2.IMWRITE_JPEG_QUALITY, 90])
+
+        neben = _Nebenarbeit(foto)
+        cv2.imwrite(out_path, rgba)
+        neben.holen()
         print(f"Notizen: {int((rgba[:, :, 3] > 0).sum())} Pixel", file=sys.stderr)
         return float(sc)
+    except Cancelled:
+        raise
     except Exception as e:
         print("Notizen:", e, file=sys.stderr)
         return -1.0
     finally:
-        st.clear()
-        _last_predictions.clear()
+        print("Rechenzeit:", vomblatt_netz.zeiten_text(), file=sys.stderr)
+
+
+def page_done() -> None:
+    """Seite fertig oder abgebrochen: Nebenarbeiten beenden und alles loslassen. Die App ruft das nach jeder Seite auf."""
+    import vomblatt_netz
+
+    def halt():
+        raise Cancelled()
+
+    vomblatt_netz.melder(halt)
+    for v in list(_notes_state.values()):
+        if isinstance(v, _Nebenarbeit):
+            v.join()
+    vomblatt_netz.melder(None)
+    _notes_state.clear()
+    _last_predictions.clear()
+    vomblatt_netz.bild_merken(None)
 
 
 def _crop_main_page(image_path):
@@ -2806,8 +3057,8 @@ def _release_memory() -> None:
 
 def _forget_sessions():
     """
-    homr hält Modelle zwischen zwei Aufrufen fest. Die App schließt nach jeder Erkennung alle ONNX-Sitzungen
-    (Speicher), also müssen sie beim nächsten Mal neu geöffnet werden – sonst „closed OrtSession“.
+    homr hält Modelle zwischen zwei Aufrufen fest. Die App schließt nach jedem Auftrag alle Netze (Speicher, siehe
+    [release]), also müssen sie beim nächsten Mal neu geholt werden.
     """
     try:
         import homr.staff_relations as sr
@@ -2833,50 +3084,67 @@ class Cancelled(Exception):
     """Der Nutzer hat die Erkennung abgebrochen."""
 
 
-def recognize(image_path: str, models_dir: str, progress=None, inherited_time=None) -> str:
-    # Messung (Testfassung): liegt neben dem Bild eine Datei „profile“, läuft die Erkennung unter cProfile und schreibt
-    # die teuersten Funktionen nach profile.txt
-    marker = os.path.join(os.path.dirname(image_path), "profile")
-    if os.path.exists(marker):
-        import cProfile
-        import io
-        import pstats
+def _gemessen(image_path, name, fn):
+    """Messung (Testfassung): liegt neben dem Bild eine Datei „profile“, läuft [fn] unter cProfile → profile_<name>.txt."""
+    if not os.path.exists(os.path.join(os.path.dirname(image_path), "profile")):
+        return fn()
+    import cProfile
+    import pstats
 
-        pr = cProfile.Profile()
-        pr.enable()
+    pr = cProfile.Profile()
+    pr.enable()
+    try:
+        return fn()
+    finally:
+        pr.disable()
+        out = io.StringIO()
+        st = pstats.Stats(pr, stream=out)
+        st.sort_stats("cumulative").print_stats(80)
+        st.sort_stats("tottime").print_stats(50)
+        with open(os.path.join(os.path.dirname(image_path), f"profile_{name}.txt"), "w") as f:
+            f.write(out.getvalue())
+
+
+def recognize(image_path: str, models_dir: str, progress=None, inherited_time=None, orig_path=None, with_notes=None) -> str:
+    """
+    Noten einer Seite lesen, liefert MusicXML. Gibt der Aufrufer [with_notes] an, laufen Fingersatz-Suche (im Original
+    [orig_path]) und – bei True – die Notiz-Ebene gleich nebenher; abgeholt werden sie mit [find_digits] und [extract_notes].
+    """
+    return _gemessen(image_path, "noten", lambda: _recognize(image_path, models_dir, progress, inherited_time, orig_path, with_notes))
+
+
+def _recognize(image_path, models_dir, progress, inherited_time, orig_path, with_notes) -> str:
+    def check():
         try:
-            return _recognize(image_path, models_dir, progress, inherited_time)
-        finally:
-            pr.disable()
-            out = io.StringIO()
-            st = pstats.Stats(pr, stream=out)
-            st.sort_stats("cumulative").print_stats(60)
-            st.sort_stats("tottime").print_stats(40)
-            with open(os.path.join(os.path.dirname(image_path), "profile.txt"), "w") as f:
-                f.write(out.getvalue())
-    return _recognize(image_path, models_dir, progress, inherited_time)
-
-
-def _recognize(image_path: str, models_dir: str, progress=None, inherited_time=None) -> str:
-    def cb(phase, done, total):
-        if progress is not None:
+            stop = progress is not None and bool(progress.cancelled())
+        except Exception:
             stop = False
-            try:
-                stop = bool(progress.cancelled())
-            except Exception:
-                stop = False
-            if stop:
-                raise Cancelled()
+        if stop:
+            raise Cancelled()
+
+    def cb(phase, done, total):
+        check()
+        if progress is not None:
             try:
                 progress.update(phase, int(done), int(total))
             except Exception:
                 pass
 
     configure(models_dir)
-    _release_memory()  # Reste der vorigen Seite (die Notiz-Freistellung danach braucht sie bis hierhin)
+    page_done()  # Reste der vorigen Seite
     _forget_sessions()
     _release_memory()
     _mem("Seitenbeginn")
+    import vomblatt_netz
+
+    vomblatt_netz.bild_merken(image_path)
+    vomblatt_netz.zeiten.clear()
+    if with_notes is not None and orig_path and os.path.exists(orig_path):
+        import cv2
+
+        _notes_state["original"] = _Nebenarbeit(lambda: cv2.imread(orig_path, cv2.IMREAD_COLOR))
+    vomblatt_netz.melder(check)
+    stufe = vomblatt_netz.Stufen("Noten")
     cb("SEGMENT", 0, 0)
 
     old_err = sys.stderr
@@ -2918,8 +3186,21 @@ def _recognize(image_path: str, models_dir: str, progress=None, inherited_time=N
             hm.detect_single_staffs = _single
             _orig_bars = hm.detect_bar_lines
 
-            def _bars(*a, **k):
-                res = _orig_bars(*a, **k)
+            _orig_symbols = hm.predict_symbols
+
+            def _symbols(debug, predictions):
+                _last_predictions["gap"] = _line_gap(predictions.staff)
+                return _orig_symbols(debug, predictions)
+
+            hm.predict_symbols = _symbols
+
+            def _bars(lines, unit):
+                # homr verlangt drei Kopfhöhen; in handschriftlichen Notenschriften (Petaluma) und bei vielen Akkorden sind die Köpfe so hoch, dass
+                # jeder Taktstrich eines einzelnen Systems zu kurz wäre – ohne Taktstriche findet homr die Notenzeilen nicht
+                gap = _last_predictions.get("gap")
+                if gap and unit > 1.3 * gap:
+                    unit = 1.1 * gap
+                res = _orig_bars(lines, unit)
                 _last_predictions["bars"] = list(res)  # Taktstriche für den Notensatz im Original-Layout
                 return res
 
@@ -2932,6 +3213,7 @@ def _recognize(image_path: str, models_dir: str, progress=None, inherited_time=N
             page_path, page_dx = _crop_main_page(image_path)
         except Exception as e:
             print("Seite zuschneiden:", e, file=sys.stderr)
+        stufe("vorbereiten")
         multi_staffs, image, debug, title_future, _, page_map = detect_staffs_in_image(page_path, config)
         if page_dx:
             def to_input_image(pt, _m=page_map, _dx=page_dx):
@@ -2949,14 +3231,20 @@ def _recognize(image_path: str, models_dir: str, progress=None, inherited_time=N
                 progress.overlay(_overlay(multi_staffs, to_input_image))
             except Exception as e:  # Anzeige ist Beiwerk – Erkennung nie daran scheitern lassen
                 print("Overlay:", e, file=sys.stderr)
+            _notes_state.update(image=image_path, staffs=multi_staffs, map=to_input_image, druck_da=threading.Event())
+            _nebenher(progress)
         transformer_config = Config()
         transformer_config.use_gpu_inference = False
         transformer_config.use_coreml_encoder = False
+        stufe("Notenzeilen")
         _mem("vor Notenlesen")
         result_staffs = parse_staffs(
             debug, multi_staffs, image, selected_staff=-1, config=transformer_config,
             page_to_input_image=to_input_image,
         )
+        stufe("lesen")
+        if progress is not None:
+            _nachher(orig_path, with_notes)
         try:
             _fix_key_changes(result_staffs)
             _fix_accidentals(result_staffs, multi_staffs, to_input_image)
@@ -2971,37 +3259,8 @@ def _recognize(image_path: str, models_dir: str, progress=None, inherited_time=N
         except Exception as e:
             print("Stichnoten:", e, file=sys.stderr)
         if progress is not None:
-            try:
-                import json
-
-                pedals = _detect_pedals(multi_staffs, to_input_image)
-                _notes_state['pedals'] = pedals
-                print(f"Pedal: {len(pedals)} Stellen", file=sys.stderr)
-                progress.pedals(json.dumps(pedals))
-            except Exception as e:
-                print("Pedal:", e, file=sys.stderr)
-            try:
-                import json
-
-                pins = _detect_hairpins(multi_staffs, to_input_image)
-                _notes_state["hairpins"] = pins
-                print(f"Gabeln: {len(pins)}", file=sys.stderr)
-                if hasattr(progress, "hairpins"):
-                    progress.hairpins(json.dumps(pins))
-            except Exception as e:
-                print("Gabeln:", e, file=sys.stderr)
-            try:
-                import json
-
-                signs = _detect_signs(multi_staffs, to_input_image)
-                print(f"Sprungzeichen: {[g['type'] for g in signs]}", file=sys.stderr)
-                if hasattr(progress, "signs"):
-                    progress.signs(json.dumps(signs))
-            except Exception as e:
-                import traceback
-
-                print("Sprungzeichen:", e, traceback.format_exc() if _debug() else "", file=sys.stderr)
-            _notes_state.update(image=image_path, staffs=multi_staffs, map=to_input_image)
+            _notes_state["pedals"].holen()
+            _notes_state["hairpins"].holen()
         title = ""
         try:
             if title_future is not None:
@@ -3014,6 +3273,7 @@ def _recognize(image_path: str, models_dir: str, progress=None, inherited_time=N
         if inherited_time and "/" in str(inherited_time):
             b, t = str(inherited_time).split("/", 1)
             inherited = [(b.strip(), t.strip())]
+        stufe("nachbessern")
         _mem("nach Notenlesen")
         xml = generate_xml(XmlGeneratorArguments(), result_staffs, title, inherited)
         try:
@@ -3033,6 +3293,8 @@ def _recognize(image_path: str, models_dir: str, progress=None, inherited_time=N
             debug.clean_debug_files_from_previous_runs()
         except Exception:
             pass
-        return ET.tostring(xml.getroot() if hasattr(xml, "getroot") else xml, encoding="unicode")
+        text = ET.tostring(xml.getroot() if hasattr(xml, "getroot") else xml, encoding="unicode")
+        stufe("schreiben")
+        return text
     finally:
         sys.stderr = old_err

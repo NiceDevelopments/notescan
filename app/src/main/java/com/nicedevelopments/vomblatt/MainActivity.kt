@@ -98,6 +98,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) takeFiles(intent)
+        // Testfassung: mit „--ez wach true“ per adb gestartet auch bei gesperrtem Handy zu sehen
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("wach", false)) { setShowWhenLocked(true); setTurnScreenOn(true) }
         val app = application as VomBlattApp
         val prefs = getSharedPreferences("app", MODE_PRIVATE)
         setContent {
@@ -158,11 +160,12 @@ class MainActivity : ComponentActivity() {
 
         fun refresh() { pieces = app.library.list() }
 
-        fun startRecognition(photos: List<File>) {
+        fun startRecognition(photos: List<File>, retry: Boolean = false) {
             if (photos.isEmpty()) return
             error = null; progress = null; overlay = null
             screen = Screen.Recognize(photos.first(), 1, photos.size)
             job?.cancel()
+            if (retry) app.reader.dropAll()
             job = scope.launch {
                 try {
                     // Seite für Seite erkennen, dann zu einem Stück zusammenführen
@@ -171,33 +174,23 @@ class MainActivity : ComponentActivity() {
                     val results = ArrayList<Pair<File, com.nicedevelopments.vomblatt.recognize.Recognition>>()
                     val skipped = ArrayList<Int>()
                     var lastError: Throwable? = null
-                    // Taktart am Ende der vorigen Seite: eine Seite ohne eigene Taktart am Anfang setzt sie fort
-                    // (sonst schätzt homr sie aus den Taktlängen – Bohemian Seite 4/5: 2/4 und 6/4 statt 4/4 und 2/4)
-                    var lastTime: String? = null
-                    // Modelle zwischen den Seiten offen halten wurde gemessen und verworfen: +1,1 GB Grundlast (Arbeitsspeicher
-                    // der Sitzungen), Spitze ~2,5 GB – dort hat Android die App schon einmal beendet
-                    for ((i, photo) in photos.withIndex()) {
+                    // Alle Seiten anmelden (die Kamera hat das schon beim Auslösen getan), dann der Reihe nach abholen
+                    val pages = photos.mapIndexed { i, photo -> app.reader.start(photo, photos.getOrNull(i - 1)) }
+                    for ((i, page) in pages.withIndex()) {
                         progress = null; overlay = null
-                        screen = Screen.Recognize(photo, i + 1, photos.size)
-                        val r = try {
-                            withContext(Dispatchers.Default) {
-                                app.recognizer.recognize(
-                                    photo,
-                                    onProgress = { p -> scope.launch(Dispatchers.Main) { progress = p } },
-                                    onOverlay = { o -> scope.launch(Dispatchers.Main) { overlay = o } },
-                                    inheritedTime = lastTime,
-                                )
-                            }
-                        } catch (e: com.nicedevelopments.vomblatt.recognize.RecognitionException) {
+                        screen = Screen.Recognize(page.photo, i + 1, photos.size)
+                        val shown = launch { launch { page.progress.collect { progress = it } }; page.overlay.collect { overlay = it } }
+                        // eine Seite: Das Stück öffnet, sobald Noten und Text da sind; Fingersätze und Notizen folgen
+                        val r = try { page.result.await().let { if (photos.size > 1) it.whole() else it } }
+                        catch (e: com.nicedevelopments.vomblatt.recognize.RecognitionException) {
                             if (photos.size == 1) throw e
                             android.util.Log.w("VomBlatt", "Seite ${i + 1} übersprungen", e)
                             skipped.add(i + 1); lastError = e
                             continue
-                        }
-                        results.add(photo to r)
-                        Regex("""<beats>(\d+)</beats>\s*<beat-type>(\d+)</beat-type>""").findAll(r.musicXml).lastOrNull()
-                            ?.let { lastTime = "${it.groupValues[1]}/${it.groupValues[2]}" }
+                        } finally { shown.cancel() }
+                        results.add(page.photo to r)
                     }
+                    app.reader.clear()
                     app.recognizer.release()
                     if (results.isEmpty()) throw lastError ?: IllegalStateException("keine Seite")
                     if (skipped.isNotEmpty()) android.widget.Toast.makeText(
@@ -205,32 +198,36 @@ class MainActivity : ComponentActivity() {
                         resources.getQuantityString(R.plurals.pages_skipped, skipped.size, skipped.joinToString(", ")),
                         android.widget.Toast.LENGTH_LONG,
                     ).show()
+                    val t0 = android.os.SystemClock.elapsedRealtime()
                     val (photo, result) = withContext(Dispatchers.IO) {
                         com.nicedevelopments.vomblatt.data.PageMerge.merge(results, File(cacheDir, "capture").apply { mkdirs() })
                     }
+                    if (results.size > 1) android.util.Log.d("VomBlatt", "Seiten zusammengefügt in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
                     val info = withContext(Dispatchers.IO) { app.library.create(
                         result.musicXml, photo,
                         result.title ?: getString(R.string.untitled_fmt, java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "dMMM"), java.util.Locale.getDefault()).format(java.util.Date())),
                         tempo = result.tempo, overlayJson = result.overlayJson, pedalsJson = result.pedalsJson,
                         hairpinsJson = result.hairpinsJson, text = result.text,
                         notesPng = result.notesPng, notesScale = result.notesScale,
-                    ) }
+                    ).also { app.library.completeLater(it, result) } }
                     refresh()
+                    android.util.Log.d("VomBlatt", "Stück angelegt in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
                     screen = Screen.Piece(info)
                     // Googles Bewertungskarte ab dem 3. erkannten Stück (Regeln in ui/PlayReview.kt)
                     com.nicedevelopments.vomblatt.ui.PlayReview.afterRecognition(this@MainActivity)
                 } catch (e: kotlinx.coroutines.CancellationException) {
-                    withContext(kotlinx.coroutines.NonCancellable) { app.recognizer.release() }
+                    photos.forEach { app.reader.drop(it) }
+                    app.recognizer.release()
                     throw e
                 } catch (e: Throwable) {
-                    runCatching { app.recognizer.release() }
+                    app.reader.dropAll()
+                    app.recognizer.release()
                     android.util.Log.e("VomBlatt", "Erkennung", e)
                     error = if (e is com.nicedevelopments.vomblatt.recognize.RecognitionException) e.message
                     else getString(R.string.err_generic_short)
                 }
             }
         }
-        fun startRecognition(photo: File) = startRecognition(listOf(photo))
         var lastPhotos by remember { mutableStateOf<List<File>>(emptyList()) }
 
         fun newCaptureFile(): File = File(cacheDir, "capture").apply { mkdirs() }.let { File(it, "blatt_${System.currentTimeMillis()}.jpg") }
@@ -297,7 +294,7 @@ class MainActivity : ComponentActivity() {
         }
 
         // Galerie: eine oder mehrere Seiten (in der gewählten Reihenfolge)
-        val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(12)) { uris: List<Uri> -> if (uris.isNotEmpty()) openPhotos(uris) }
+        val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(12)) { uris: List<Uri> -> if (uris.isNotEmpty()) openPhotos(uris) else app.recognizer.release() }
         val openXml = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> if (uri != null) openMusicXml(uri) }
         val openPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> if (uri != null) openPdfFile(uri) }
 
@@ -371,8 +368,8 @@ class MainActivity : ComponentActivity() {
                     pieces = pieces.filter { p -> list.none { it.id == p.id } }
                     app.library.deleteLater(list) { refresh() }
                 },
-                onCamera = { screen = Screen.Capture },
-                onGallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onCamera = { app.recognizer.prepare(); screen = Screen.Capture },
+                onGallery = { app.recognizer.prepare(); gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onImportXml = { openXml.launch(arrayOf("application/vnd.recordare.musicxml+xml", "application/xml", "text/xml", "*/*")) },
                 onBackup = { backup.launch("NoteScan ${java.time.LocalDate.now()}.zip") },
                 onRestore = { restore.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
@@ -397,13 +394,15 @@ class MainActivity : ComponentActivity() {
             is Screen.Recognize -> RecognizeScreen(
                 sc.photo, progress, overlay, error,
                 onBack = { if (recognizing()) confirmCancel = {} else { screen = Screen.Library } },
-                onRetry = { startRecognition(lastPhotos.ifEmpty { listOf(sc.photo) }) },
+                onRetry = { startRecognition(lastPhotos.ifEmpty { listOf(sc.photo) }, retry = true) },
                 pageLabel = if (sc.pages > 1) stringResource(R.string.page_of, sc.page, sc.pages) else null,
             )
             Screen.Capture -> CaptureScreen(
                 newFile = { newCaptureFile() },
                 onDone = { files -> lastPhotos = files; startRecognition(files) },
-                onCancel = { screen = Screen.Library },
+                onCancel = { app.reader.dropAll(); app.recognizer.release(); screen = Screen.Library },
+                onShot = { f, before -> app.reader.start(f, before) },
+                onRetake = { app.reader.drop(it) },
             )
             Screen.Licenses -> LicensesScreen(onBack = { screen = Screen.Library })
         } }

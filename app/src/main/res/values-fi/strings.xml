@@ -129,8 +129,8 @@
         <item quantity="other">%1$d nuotinpäätä löytyi %2$d riviltä</item>
     </plurals>
     <string name="progress_of">%1$d / %2$d</string>
-    <string name="rec_hint">Kestää uusilla puhelimilla noin minuutin, vanhemmilla mahdollisesti pidempään. Kaikki pysyy puhelimessa.</string>
-    <string name="rec_hint_pages">Kestää uusilla puhelimilla noin minuutin sivua kohden, vanhemmilla mahdollisesti pidempään. Kaikki pysyy puhelimessa.</string>
+    <string name="rec_hint">Kestää uusilla puhelimilla noin 10 sekuntia, vanhemmilla mahdollisesti pidempään. Kaikki pysyy puhelimessa.</string>
+    <string name="rec_hint_pages">Kestää uusilla puhelimilla noin 10 sekuntia sivua kohden, vanhemmilla mahdollisesti pidempään. Kaikki pysyy puhelimessa.</string>
     <string name="phase_prepare">Valmistellaan kuvaa</string>
     <string name="phase_segment">Etsitään viivastoja ja merkkejä</string>
     <string name="phase_staffs">Järjestetään nuottirivit</string>

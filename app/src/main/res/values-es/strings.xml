@@ -133,8 +133,8 @@
         <item quantity="other">%1$d cabezas de nota encontradas en %2$d líneas</item>
     </plurals>
     <string name="progress_of">%1$d de %2$d</string>
-    <string name="rec_hint">Tarda un minuto aprox. en móviles actuales; en los más antiguos puede tardar más. Todo se queda en tu móvil.</string>
-    <string name="rec_hint_pages">Tarda un minuto aprox. por página en móviles actuales; en los más antiguos puede tardar más. Todo se queda en tu móvil.</string>
+    <string name="rec_hint">Tarda unos 10 segundos en móviles actuales; en los más antiguos puede tardar más. Todo se queda en tu móvil.</string>
+    <string name="rec_hint_pages">Tarda unos 10 segundos por página en móviles actuales; en los más antiguos puede tardar más. Todo se queda en tu móvil.</string>
     <string name="phase_prepare">Preparando la foto</string>
     <string name="phase_segment">Buscando pentagramas y signos</string>
     <string name="phase_staffs">Ordenando los pentagramas</string>

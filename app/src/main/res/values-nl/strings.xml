@@ -129,8 +129,8 @@
         <item quantity="other">%1$d nootkoppen gevonden in %2$d regels</item>
     </plurals>
     <string name="progress_of">%1$d van %2$d</string>
-    <string name="rec_hint">Duurt op recente telefoons ongeveer een minuut, op oudere mogelijk langer. Alles blijft op je telefoon.</string>
-    <string name="rec_hint_pages">Duurt op recente telefoons ongeveer een minuut per pagina, op oudere mogelijk langer. Alles blijft op je telefoon.</string>
+    <string name="rec_hint">Duurt op recente telefoons ongeveer 10 seconden, op oudere mogelijk langer. Alles blijft op je telefoon.</string>
+    <string name="rec_hint_pages">Duurt op recente telefoons ongeveer 10 seconden per pagina, op oudere mogelijk langer. Alles blijft op je telefoon.</string>
     <string name="phase_prepare">Foto voorbereiden</string>
     <string name="phase_segment">Notenbalken en tekens zoeken</string>
     <string name="phase_staffs">Notenbalken ordenen</string>

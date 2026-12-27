@@ -129,8 +129,8 @@
         <item quantity="other">%2$d लाइनों में %1$d नोटहेड मिले</item>
     </plurals>
     <string name="progress_of">%2$d में से %1$d</string>
-    <string name="rec_hint">नए फ़ोन पर लगभग एक मिनट लगता है, पुराने फ़ोन पर ज़्यादा समय लग सकता है। सब कुछ आपके फ़ोन पर ही रहता है।</string>
-    <string name="rec_hint_pages">नए फ़ोन पर हर पेज में लगभग एक मिनट लगता है, पुराने फ़ोन पर ज़्यादा समय लग सकता है। सब कुछ आपके फ़ोन पर ही रहता है।</string>
+    <string name="rec_hint">नए फ़ोन पर लगभग 10 सेकंड लगते हैं, पुराने फ़ोन पर ज़्यादा समय लग सकता है। सब कुछ आपके फ़ोन पर ही रहता है।</string>
+    <string name="rec_hint_pages">नए फ़ोन पर हर पेज में लगभग 10 सेकंड लगते हैं, पुराने फ़ोन पर ज़्यादा समय लग सकता है। सब कुछ आपके फ़ोन पर ही रहता है।</string>
     <string name="phase_prepare">फ़ोटो तैयार की जा रही है</string>
     <string name="phase_segment">स्टाफ़ लाइनें और चिह्न खोजे जा रहे हैं</string>
     <string name="phase_staffs">स्टाफ़ क्रम में लगाए जा रहे हैं</string>

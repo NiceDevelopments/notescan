@@ -2,19 +2,33 @@ package com.nicedevelopments.vomblatt.recognize
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import com.chaquo.python.PyException
+import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
+import com.nicedevelopments.vomblatt.BuildConfig
+import com.nicedevelopments.vomblatt.R
 import com.nicedevelopments.vomblatt.data.Library
+import com.nicedevelopments.vomblatt.model.ChordEye
+import com.nicedevelopments.vomblatt.model.OcrText
+import com.nicedevelopments.vomblatt.model.PhotoMarks
+import com.nicedevelopments.vomblatt.model.SystemGeom
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
  * Notenerkennung mit homr (AGPL-3.0) direkt auf dem Gerät: Python-Teil über Chaquopy,
- * die neuronalen Netze über die ONNX Runtime für Android (siehe [OrtBridge]).
+ * die neuronalen Netze über den eigenen Rechenkern (src/main/cpp, vomblatt_netz.py).
  */
 class HomrRecognizer private constructor(private val context: Context) : Recognizer {
     override val available = true
@@ -25,18 +39,19 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         @Suppress("unused")
         fun cancelled(): Boolean = isCancelled()
 
-        var json: String? = null
-        var pedals: String? = null
-        var hairpins: String? = null
+        // geschrieben aus Python (auch aus dessen Nebenarbeiten), gelesen im Erkenner
+        @Volatile var json: String? = null
+        @Volatile var pedals: String? = null
+        @Volatile var hairpins: String? = null
 
         @Suppress("unused")
         fun hairpins(json: String) { hairpins = json }
 
         /** Segno-/Coda-Zeichen (vomblatt_signs): [{"type","l","t","r","b","system"}] in Fotopixeln. */
-        var signs: String? = null
+        val signs = CompletableDeferred<String?>()
 
         @Suppress("unused")
-        fun signs(json: String) { signs = json }
+        fun signs(json: String) { signs.complete(json) }
 
         @Suppress("unused")
         fun pedals(json: String) { pedals = json }
@@ -55,24 +70,50 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         }
     }
 
-    /** Nach einem mehrseitigen Auftrag: Sitzungen schließen – unter derselben Sperre wie die Erkennung. */
-    override suspend fun release() {
-        busy.withLock { OrtBridge.keepOpen = false; OrtBridge.closeAll() }
+    // Erkennungen laufen hier zu Ende, auch wenn der Aufrufer sein (vorläufiges) Ergebnis schon hat
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Nach einem Auftrag: Modelle schließen – unter derselben Sperre wie die Erkennung, also nach einem laufenden Nachtrag. */
+    override fun release() {
+        scope.launch { busy.withLock { if (Python.isStarted()) runCatching { Python.getInstance().getModule("vomblatt_omr").callAttr("release") } } }
     }
 
-    override suspend fun recognize(photo: File, onProgress: (Progress) -> Unit, onOverlay: (Overlay) -> Unit, inheritedTime: String?): Recognition =
-        // Nie zwei Erkennungen gleichzeitig: eine abgebrochene läuft in Python noch bis zur nächsten Prüfstelle weiter
-        // und teilt sich die Modell-Sitzungen mit der neuen (sonst: Absturz in der ONNX Runtime beim Schließen)
-        busy.withLock { recognizeLocked(photo, onProgress, onOverlay, inheritedTime) }
+    override fun prepare() { scope.launch { busy.withLock { runCatching { load() }.onFailure { android.util.Log.w("VomBlatt", "Vorladen", it) } } } }
 
-    private suspend fun recognizeLocked(photo: File, onProgress: (Progress) -> Unit, onOverlay: (Overlay) -> Unit, inheritedTime: String?): Recognition = withContext(Dispatchers.Default) {
+    /** Python starten und Modelle laden (geht nur einmal wirklich los; dauert kalt gut eine Sekunde). */
+    private fun load(): PyObject {
+        if (!Python.isStarted()) Python.start(AndroidPlatform(context))
+        val module = Python.getInstance().getModule("vomblatt_omr")
+        // Absturzbericht für Abstürze in nativen Bibliotheken (OpenCV): Python-Aufrufstelle in eine Datei schreiben
+        if (!faultInstalled) runCatching {
+            module.callAttr("install_faulthandler", File(context.filesDir, "python_fault.txt").absolutePath)
+            faultInstalled = true
+        }
+        ModelFiles.assets = context.assets
+        module.callAttr("prepare", "asset:models")
+        return module
+    }
+
+    override suspend fun recognize(photo: File, onProgress: (Progress) -> Unit, onOverlay: (Overlay) -> Unit, inheritedTime: String?): Recognition {
+        val result = CompletableDeferred<Recognition>()
+        // Nie zwei Erkennungen gleichzeitig: eine abgebrochene läuft in Python noch bis zur nächsten Prüfstelle weiter
+        // und teilt sich die Modelle mit der neuen
+        val job = scope.launch {
+            try { busy.withLock { recognizeLocked(photo, onProgress, onOverlay, inheritedTime, result) } }
+            catch (e: Throwable) { if (!result.completeExceptionally(e)) android.util.Log.w("VomBlatt", "Nachtrag", e) }
+        }
+        try { return result.await() } catch (e: kotlinx.coroutines.CancellationException) { job.cancel(); throw e }
+    }
+
+    /** Legt das Ergebnis in [result] ab, sobald Noten und Text gelesen sind, und liest danach Fingersätze und Notizen. */
+    private suspend fun recognizeLocked(
+        photo: File, onProgress: (Progress) -> Unit, onOverlay: (Overlay) -> Unit, inheritedTime: String?, result: CompletableDeferred<Recognition>,
+    ): Unit = withContext(Dispatchers.Default) {
         val job = coroutineContext[kotlinx.coroutines.Job]
         val isCancelled = { job?.isCancelled == true }
-        OrtBridge.cancelled = isCancelled
-        OrtBridge.xnnpack = !File(context.filesDir, "no_xnn").exists()
-        OrtBridge.conf = File(context.filesDir, "ort_conf").takeIf { it.exists() }?.readText()?.trim()?.split(";")
-            ?.mapNotNull { kv -> kv.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0].trim() to it[1].trim() } }?.toMap() ?: emptyMap()
         onProgress(Progress(Progress.Phase.PREPARE))
+        val clock = Clock()
+        val loading = async { clock.run("laden") { load() } }
         // Aufrecht drehen und auf vernünftige Größe bringen; die Datei wird ersetzt,
         // damit Notenpositionen und gespeichertes Foto dasselbe Koordinatensystem haben.
         // Original in voller Auflösung behalten: winzige Fingersatz-Ziffern liest man dort besser
@@ -80,128 +121,182 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         runCatching { photo.copyTo(original, overwrite = true) }
         val bmp = Library.decodeUpright(photo, 2600)
         val workWidth = bmp.width
-        photo.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        // daneben schreiben und umbenennen: Die Oberfläche zeigt das Foto vielleicht gerade
+        File(photo.parentFile, photo.name + ".tmp").let { t -> t.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }; if (!t.renameTo(photo)) { t.copyTo(photo, overwrite = true); t.delete() } }
         bmp.recycle()
-
-        if (!Python.isStarted()) Python.start(AndroidPlatform(context))
-        // Absturzbericht für Abstürze in nativen Bibliotheken (OpenCV): Python-Aufrufstelle in eine Datei schreiben
-        if (!faultInstalled) runCatching {
-            Python.getInstance().getModule("vomblatt_omr").callAttr("install_faulthandler", File(context.filesDir, "python_fault.txt").absolutePath)
-            faultInstalled = true
-        }
-        OrtBridge.assets = context.assets
-        val py = Python.getInstance()
-        var found: Overlay? = null
+        val overlay = CompletableDeferred<Overlay?>()
+        val sink = ProgressSink(onProgress, { o -> overlay.complete(o); onOverlay(o) }, isCancelled)
+        // PDF-Seiten (gerendert, „pdf_…“) enthalten keine Bleistift-Notizen: nur Fingersatz-Kandidaten suchen
+        val withNotes = !photo.name.startsWith("pdf_")
+        val out = File(photo.parentFile, photo.name + ".notes.png")
+        val later = CompletableDeferred<Recognition.Later?>()
+        // Wer den Nachtrag nicht mehr braucht, bricht ihn ab
+        later.invokeOnCompletion { if (it != null) job?.cancel() }
+        clock.lap("Foto")
         try {
-            val module = py.getModule("vomblatt_omr")
-            val sink = ProgressSink(onProgress, { o -> found = o; onOverlay(o) }, isCancelled)
-            val tStart = android.os.SystemClock.elapsedRealtime()
-            val times = StringBuilder()
-            var tLast = tStart
-            fun lap(name: String) { val n = android.os.SystemClock.elapsedRealtime(); times.append("$name %.1f s, ".format((n - tLast) / 1000f)); tLast = n }
-            val xml = module.callAttr("recognize", photo.absolutePath, "asset:models", sink, inheritedTime).toString()
-            lap("Noten (homr)")
-            ensureActive()
-            val head = TitleReader.read(
-                photo, found?.staffBoxes?.minOfOrNull { it.top }, found?.systems()?.minByOrNull { it.top0 }?.ls,
-                found?.staffBoxes?.takeIf { it.isNotEmpty() }?.let { bx ->
-                    val l = bx.minOf { it.left }; val r = bx.maxOf { it.right }; val m = (r - l) * 0.08f
-                    (l - m)..(r + m)
-                },
-            )
-            lap("Titel")
-            // Text um die Systeme gründlich lesen (auch vergrößert) – für Akkordsymbole und um Druck von Notizen zu trennen
-            val ov = found
-            var lines = head?.lines ?: emptyList()
-            var notes: File? = null
-            var notesScale = 1f
-            if (ov != null) {
-                val systems = ov.systems()
-                runCatching {
-                    android.graphics.BitmapFactory.decodeFile(photo.absolutePath)?.let { b ->
-                        lines = TitleReader.linesWithBands(b, 1f, Overlay.bands(systems))
-                        lines = TitleReader.names(b, 1f, Overlay.names(systems), lines)
-                        lap("Text")
-                        lines = lines + TitleReader.lyrics(b, 1f, systems, lines)
-                        lines = lines + TitleReader.chords(b, 1f, systems, lines)
-                        b.recycle()
-                    }
-                }.onFailure { android.util.Log.w("VomBlatt", "Text", it) }
-                lap("Liedtext/Akkorde")
-                if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG) lines.chunked(40).forEach { part ->
-                    android.util.Log.d("VomBlatt", "Text: " + part.joinToString(" | ") { "%s@%.0f,%.0f".format(it.text, it.cx, it.cy) })
+            // Neben dem Notenlesen läuft das Lesen von Titel und Text (hier) und das Suchen von Pedal, Gabeln und Sprungzeichen
+            // (vomblatt_omr._nebenher). Was dort schiefgeht, kostet nur das jeweilige Ergebnis, nicht die Noten.
+            val page = async {
+                try {
+                    val sheet = clock.run("Seite lesen") { TitleReader.open(photo) } ?: return@async null
+                    val ov = overlay.await() ?: return@async null
+                    readText(sheet, ov, sink, clock)
                 }
-                // Segno/Coda als Grafik gefunden: wie gelesene Wörter weiterreichen (Zuordnung zum Takt, Druck-Rahmen,
-                // mehrere Seiten – alles wie bei Text)
-                lines = lines + signWords(sink.signs)
-                val printed = com.nicedevelopments.vomblatt.model.PhotoMarks.printBoxes(lines, systems)
-                android.util.Log.d("VomBlatt", "Liedtext-Zeilen je System: " + com.nicedevelopments.vomblatt.model.PhotoMarks.lyricRows(lines, systems).map { it.second.size })
-                val boxes = org.json.JSONArray(printed.map { org.json.JSONArray(it.toList()) })
-                val out = File(photo.parentFile, photo.name + ".notes.png")
-                // PDF-Seiten (gerendert, „pdf_…“) enthalten keine Bleistift-Notizen: nur Fingersatz-Kandidaten suchen
-                val withNotes = !photo.name.startsWith("pdf_")
-                val sc = runCatching { module.callAttr("extract_notes", photo.absolutePath, boxes.toString(), out.absolutePath, if (original.exists()) original.absolutePath else "", withNotes).toFloat() }
-                    .onFailure { android.util.Log.w("VomBlatt", "Notizen", it) }.getOrDefault(-1f)
-                if (sc > 0 && out.exists()) { notes = out; notesScale = sc }
-                lap("Notizen")
-                // Kleine gedruckte Ziffern (Fingersätze), die die Texterkennung übersehen hat, gezielt nachlesen
-                val digitsFile = File(out.absolutePath.removeSuffix(".png") + ".digits.json")
-                if (digitsFile.exists()) runCatching {
-                    val arr = org.json.JSONArray(digitsFile.readText())
-                    // [x0, y0, x1, y1, ziffer, wert, abstand, an_linie, beste_ziffer, größe_passt]; nur ziffernähnliche Stücke lesen
-                    val raw = (0 until arr.length()).map { i -> arr.getJSONArray(i).let { a -> FloatArray(a.length()) { a.getDouble(it).toFloat() } } }
-                        .filter { it.size >= 9 && (it[4] > 0f || it[5] >= 0.75f) }
-                    // aus dem Original lesen (größer), Ergebnis zurück auf das Arbeitsfoto umrechnen
-                    val big = runCatching { if (original.exists()) Library.decodeUpright(original, 4200) else null }.getOrNull()
-                        ?: android.graphics.BitmapFactory.decodeFile(photo.absolutePath)
-                    big?.let { b ->
-                        val f = b.width.toFloat() / workWidth
-                        if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG) TitleReader.debugDir = context.cacheDir
-                        val read = TitleReader.readDigits(b, raw.map { v ->
-                            TitleReader.DigitCandidate(FloatArray(4) { v[it] * f }, v[4].toInt(), v[8].toInt(), v[5], v[6], v.size < 10 || v[9] > 0f)
-                        })
-                        lines = lines + read.map { it.copy(l = it.l / f, t = it.t / f, r = it.r / f, b = it.b / f) }
-                        android.util.Log.d("VomBlatt", "Fingersätze aus Bild ${b.width} px (Faktor %.2f)".format(f))
-                        b.recycle()
-                    }
-                    digitsFile.delete()
-                }.onFailure { android.util.Log.w("VomBlatt", "Fingersätze", it) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { android.util.Log.w("VomBlatt", "Text", e); null }
             }
-            lap("Fingersätze")
-            android.util.Log.d("VomBlatt", "Zeit je Schritt: $times gesamt %.1f s".format((android.os.SystemClock.elapsedRealtime() - tStart) / 1000f))
-            android.util.Log.d("VomBlatt", "Modelle: ${OrtBridge.timings()} (Einstellung ${OrtBridge.conf.ifEmpty { mapOf("xnn" to "alle") }})")
-            Recognition(xml, head?.title, head?.tempo, sink.json, sink.pedals, sink.hairpins, lines, notes, notesScale)
+            val xml = try {
+                val module = loading.await()
+                module.callAttr("recognize", photo.absolutePath, "asset:models", sink, inheritedTime, original.absolutePath, withNotes).toString()
+            } finally { overlay.complete(null); sink.signs.complete(null) }
+            clock.lap("Noten")
+            val p = page.await()
+            ensureActive()
+            val systems = overlay.await()?.systems().orEmpty()
+            val lines = p?.lines.orEmpty()
+            result.complete(Recognition(xml, p?.head?.title, p?.head?.tempo, sink.json, sink.pedals, sink.hairpins, lines, later = later))
+            android.util.Log.d("VomBlatt", "Zeit bis zum Stück: $clock")
+            // Danach Fingersätze und Bleistiftnotizen
+            val rest = try { readRest(photo, original, workWidth, lines, systems, loading.await(), out, withNotes, clock) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { android.util.Log.w("VomBlatt", "Fingersätze und Notizen", e); null }
+            android.util.Log.d("VomBlatt", "Zeit je Schritt: $clock")
+            later.complete(rest)
         } catch (e: PyException) {
             // abgebrochen: keine Fehlermeldung, die Erkennung endet einfach
             if (isCancelled()) throw kotlinx.coroutines.CancellationException("abgebrochen")
             android.util.Log.e("VomBlatt", "homr", e)
             throw RecognitionException(explain(e.message ?: ""), e)
         } finally {
-            File(photo.parentFile, photo.name + ".orig").delete()
-            if (!OrtBridge.keepOpen) OrtBridge.closeAll()
+            later.complete(null)
+            // beendet noch laufende Nebenarbeiten und wartet auf sie
+            withContext(kotlinx.coroutines.NonCancellable) {
+                runCatching { loading.await().callAttr("page_done") }.onFailure { android.util.Log.w("VomBlatt", "page_done", it) }
+            }
+            original.delete()
             System.gc() // Bitmaps und Tensor-Puffer der Seite freigeben, bevor die nächste beginnt
-            OrtBridge.cancelled = { false }
         }
     }
 
+    /** Zeit je Schritt fürs Protokoll: Dauer und Ende seit Beginn (die Schritte laufen teils gleichzeitig). */
+    private class Clock {
+        private val start = android.os.SystemClock.elapsedRealtime()
+        private val text = StringBuilder()
+
+        @Synchronized
+        fun lap(name: String, from: Long = start) {
+            val n = android.os.SystemClock.elapsedRealtime()
+            text.append("$name %.1f s (bis %.1f), ".format((n - from) / 1000f, (n - start) / 1000f))
+        }
+
+        inline fun <T> run(name: String, block: () -> T): T { val t = android.os.SystemClock.elapsedRealtime(); try { return block() } finally { lap(name, t) } }
+        @Synchronized
+        override fun toString() = text.toString() + "gesamt %.1f s".format((android.os.SystemClock.elapsedRealtime() - start) / 1000f)
+    }
+
+    /** Titel, Tempo und Text einer Seite. */
+    private class Page(val head: TitleReader.Head?, val lines: List<OcrText>)
+
+    /** Titel, Tempo, Akkorde, Anweisungen und Liedtext einer Seite. */
+    private suspend fun readText(sheet: TitleReader.Sheet, ov: Overlay, sink: ProgressSink, clock: Clock): Page = coroutineScope {
+        val systems = ov.systems()
+        val head = clock.run("Titel") {
+            TitleReader.read(
+                sheet, ov.staffBoxes.minOfOrNull { it.top }, systems.minByOrNull { it.top0 }?.ls,
+                ov.staffBoxes.takeIf { it.isNotEmpty() }?.let { bx ->
+                    val l = bx.minOf { it.left }; val r = bx.maxOf { it.right }; val m = (r - l) * 0.08f
+                    (l - m)..(r + m)
+                },
+            )
+        }
+        ensureActive()
+        // Text um die Systeme gründlich lesen (auch vergrößert) – für Akkordsymbole und um Druck von Notizen zu trennen
+        var lines = sheet.lines
+        val b = sheet.bmp
+        runCatching {
+            clock.run("Text") {
+                lines = TitleReader.linesWithBands(b, 1f, Overlay.bands(systems), lines)
+                lines = TitleReader.names(b, 1f, Overlay.names(systems), lines)
+            }
+            ensureActive()
+            clock.run("Liedtext/Akkorde") {
+                lines = lines + TitleReader.lyrics(b, 1f, systems, lines)
+                val eye = runCatching { ChordEye(context.assets.open("chords.bin").use { it.readBytes() }) }.onFailure { android.util.Log.w("VomBlatt", "Akkordbild", it) }.getOrNull()
+                if (eye != null) lines = TitleReader.looks(b, 1f, lines, eye)
+                lines = lines + TitleReader.chords(b, 1f, systems, lines, eye)
+            }
+            b.recycle()
+        }.onFailure { android.util.Log.w("VomBlatt", "Text", it) }
+        ensureActive()
+        if (BuildConfig.DEBUG) lines.chunked(40).forEach { part ->
+            android.util.Log.d("VomBlatt", "Text: " + part.joinToString(" | ") { "%s@%.0f,%.0f".format(it.text, it.cx, it.cy) })
+        }
+        // Segno/Coda als Grafik gefunden: wie gelesene Wörter weiterreichen (Zuordnung zum Takt, Druck-Rahmen,
+        // mehrere Seiten – alles wie bei Text)
+        Page(head, lines + signWords(sink.signs.await()))
+    }
+
+    /** Fingersätze und Notiz-Ebene; Python hat damit schon begonnen (vomblatt_omr._nachher) und braucht dafür den gelesenen Text. */
+    private suspend fun readRest(
+        photo: File, original: File, workWidth: Int, lines: List<OcrText>, systems: List<SystemGeom>, module: PyObject, out: File, withNotes: Boolean, clock: Clock,
+    ): Recognition.Later = coroutineScope {
+        val printed = PhotoMarks.printBoxes(lines, systems)
+        android.util.Log.d("VomBlatt", "Liedtext-Zeilen je System: " + PhotoMarks.lyricRows(lines, systems).map { it.second.size })
+        val boxes = org.json.JSONArray(printed.map { org.json.JSONArray(it.toList()) }).toString()
+        val full = if (original.exists()) original.absolutePath else ""
+        val digits = clock.run("Ziffern suchen") {
+            runCatching { module.callAttr("find_digits", photo.absolutePath, boxes, full).toString() }.onFailure { android.util.Log.w("VomBlatt", "Ziffern", it) }.getOrDefault("[]")
+        }
+        ensureActive()
+        // Kleine gedruckte Ziffern (Fingersätze), die die Texterkennung übersehen hat, gezielt nachlesen
+        val fingers = async { clock.run("Fingersätze") { runCatching { readFingers(digits, photo, original, workWidth) }.onFailure { android.util.Log.w("VomBlatt", "Fingersätze", it) }.getOrDefault(emptyList()) } }
+        val scale = if (!withNotes) -1f else clock.run("Notizen") {
+            runCatching { module.callAttr("extract_notes", photo.absolutePath, boxes, out.absolutePath, full, true).toFloat() }
+                .onFailure { android.util.Log.w("VomBlatt", "Notizen", it) }.getOrDefault(-1f)
+        }
+        val notes = out.takeIf { scale > 0 && it.exists() }
+        File(out.absolutePath.removeSuffix(".png") + ".digits.json").delete()
+        Recognition.Later(fingers.await(), notes, if (notes != null) scale else 1f)
+    }
+
+    /** Fingersatz-Kandidaten aus Python ([json]) mit der Texterkennung abgleichen; Ergebnis in Koordinaten des Arbeitsfotos. */
+    private fun readFingers(json: String, photo: File, original: File, workWidth: Int): List<OcrText> {
+        val arr = org.json.JSONArray(json)
+        // [x0, y0, x1, y1, ziffer, wert, abstand, an_linie, beste_ziffer, größe_passt]; nur ziffernähnliche Stücke lesen
+        val raw = (0 until arr.length()).map { i -> arr.getJSONArray(i).let { a -> FloatArray(a.length()) { a.getDouble(it).toFloat() } } }
+            .filter { it.size >= 9 && (it[4] > 0f || it[5] >= 0.75f) }
+        if (raw.isEmpty()) return emptyList()
+        // aus dem Original lesen (größer), Ergebnis zurück auf das Arbeitsfoto umrechnen
+        val b = runCatching { if (original.exists()) Library.decodeUpright(original, 4200) else null }.getOrNull()
+            ?: BitmapFactory.decodeFile(photo.absolutePath) ?: return emptyList()
+        val f = b.width.toFloat() / workWidth
+        if (BuildConfig.DEBUG) TitleReader.debugDir = context.cacheDir
+        val read = TitleReader.readDigits(b, raw.map { v ->
+            TitleReader.DigitCandidate(FloatArray(4) { v[it] * f }, v[4].toInt(), v[8].toInt(), v[5], v[6], v.size < 10 || v[9] > 0f)
+        })
+        android.util.Log.d("VomBlatt", "Fingersätze aus Bild ${b.width} px (Faktor %.2f)".format(f))
+        b.recycle()
+        return read.map { it.copy(l = it.l / f, t = it.t / f, r = it.r / f, b = it.b / f) }
+    }
+
     /** Gefundene Sprungzeichen als Text „Segno“/„Coda“ (WordKind.of erkennt beide; gezeichnet wird das Zeichen). */
-    private fun signWords(json: String?): List<com.nicedevelopments.vomblatt.model.OcrText> = runCatching {
+    private fun signWords(json: String?): List<OcrText> = runCatching {
         val a = org.json.JSONArray(json ?: return emptyList())
         (0 until a.length()).mapNotNull { i ->
             val o = a.getJSONObject(i)
             val text = when (o.optString("type")) { "segno" -> "Segno"; "coda" -> "Coda"; else -> return@mapNotNull null }
-            com.nicedevelopments.vomblatt.model.OcrText(
+            OcrText(
                 text, o.getDouble("l").toFloat(), o.getDouble("t").toFloat(), o.getDouble("r").toFloat(), o.getDouble("b").toFloat(),
             )
         }.also { if (it.isNotEmpty()) android.util.Log.d("VomBlatt", "Sprungzeichen: ${it.map { w -> w.text }}") }
     }.getOrElse { android.util.Log.w("VomBlatt", "Sprungzeichen", it); emptyList() }
 
     private fun explain(msg: String): String = when {
-        "No noteheads or clefs" in msg -> context.getString(com.nicedevelopments.vomblatt.R.string.err_no_notes)
-        "staff" in msg.lowercase() -> context.getString(com.nicedevelopments.vomblatt.R.string.err_staff)
-        "MemoryError" in msg || "OutOfMemory" in msg -> context.getString(com.nicedevelopments.vomblatt.R.string.err_memory)
+        "No noteheads or clefs" in msg -> context.getString(R.string.err_no_notes)
+        "staff" in msg.lowercase() -> context.getString(R.string.err_staff)
+        "MemoryError" in msg || "OutOfMemory" in msg -> context.getString(R.string.err_memory)
         // technische Einzelheiten stehen im Protokoll, nicht in der Meldung
-        else -> context.getString(com.nicedevelopments.vomblatt.R.string.err_generic)
+        else -> context.getString(R.string.err_generic)
     }
 
     companion object {

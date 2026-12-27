@@ -144,8 +144,8 @@
         <item quantity="other">%1$d noteheads found in %2$d lines</item>
     </plurals>
     <string name="progress_of">%1$d of %2$d</string>
-    <string name="rec_hint">Takes about a minute on current phones, possibly longer on older ones. Everything stays on your phone.</string>
-    <string name="rec_hint_pages">Takes about a minute per page on current phones, possibly longer on older ones. Everything stays on your phone.</string>
+    <string name="rec_hint">Takes about 10 seconds on current phones, possibly longer on older ones. Everything stays on your phone.</string>
+    <string name="rec_hint_pages">Takes about 10 seconds per page on current phones, possibly longer on older ones. Everything stays on your phone.</string>
     <string name="phase_prepare">Preparing the photo</string>
     <string name="phase_segment">Finding staff lines and symbols</string>
     <string name="phase_staffs">Ordering the staves</string>
