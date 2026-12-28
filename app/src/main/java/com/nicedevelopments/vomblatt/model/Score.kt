@@ -284,9 +284,9 @@ data class PedalMark(val measure: Int, val tick: Int, val type: PedalType, val s
 /** Lautstärkezeichen („p“, „mf“, „sfz“ …) oder Zusatz („dolce“, „più“) an einer Taktstelle. */
 data class DynamicMark(val measure: Int, val tick: Int, val staff: Int, val text: String) {
     /** Grundlautstärke (Anschlagstärke), die ab hier gilt – null bei reinen Akzenten und Zusätzen. */
-    val level: Int? get() = LEVELS[text] ?: when (text) { "fp" -> LEVELS["p"]; "sfp" -> LEVELS["p"]; else -> null }
+    val level: Int? get() = LEVELS[text] ?: when (text) { "fp", "sfp", "ffp" -> LEVELS["p"]; "sfpp", "fpp" -> LEVELS["pp"]; "pf" -> LEVELS["mf"]; "ppppp" -> 22; "fffff" -> 118; else -> null }
     /** Einmaliger Nachdruck auf dem Ton an dieser Stelle (sf, sfz, fz, fp …). */
-    val punch: Int get() = when (text) { "sf", "sfz", "fz", "rf", "rfz" -> 24; "sffz" -> 32; "fp" -> 32; "sfp" -> 38; else -> 0 }
+    val punch: Int get() = when (text) { "sf", "sfz", "fz", "rf", "rfz" -> 24; "sffz" -> 32; "fp", "fpp" -> 32; "sfp", "sfpp", "ffp" -> 38; else -> 0 }
     val isLetters: Boolean get() = text.all { it in "pmfrszn" }
 
     companion object {

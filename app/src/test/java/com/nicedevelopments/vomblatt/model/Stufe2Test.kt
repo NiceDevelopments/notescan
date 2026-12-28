@@ -92,6 +92,24 @@ class Stufe2Test {
         assertEquals((0..7).toList() + (2..5).toList() + (8..11).toList(), Performance.order(ds2))
     }
 
+    /** Liederbuch: „D.S. al 𝄌1“, danach „D.S. al 𝄌2“ zum zweiten Segno. */
+    @Test fun zwei_spruenge_mit_nummern() {
+        val ms = s.measures.take(12).map { it.copy(repeatStart = false, repeatEnd = false, volta = 0) }
+        val words = listOf(
+            WordMark(1, 0, 0, "Segno", WordKind.SEGNO), WordMark(2, 72.t, 0, "Coda 1", WordKind.CODA), WordMark(3, 0, 0, "Segno 2", WordKind.SEGNO),
+            WordMark(5, 0, 0, "Coda 2", WordKind.CODA), WordMark(6, 72.t, 0, "D.S. al Coda 1", WordKind.DS_AL_CODA), WordMark(7, 0, 0, "Coda 1", WordKind.CODA),
+            WordMark(8, 72.t, 0, "D.S. al Coda 2", WordKind.DS_AL_CODA), WordMark(9, 0, 0, "Coda 2", WordKind.CODA),
+        )
+        val soll = (0..6).toList() + (1..2) + (7..8) + (3..4) + (9..11)
+        assertEquals(soll, Performance.order(s.copy(measures = ms, words = words)))
+        // Nummern nicht gelesen: der Reihe nach
+        assertEquals(soll, Performance.order(s.copy(measures = ms, words = words.map { it.copy(text = it.text.dropLastWhile { c -> c.isDigit() }.trim()) })))
+        assertEquals(WordKind.DS_AL_CODA, WordKind.of("D.S.al 2")); assertEquals(WordKind.DS_AL_CODA, WordKind.of("D.S. al 01"))
+        assertEquals("D.S. al Coda 2", WordKind.tidy("D.S.al 2")); assertEquals(WordKind.DS, WordKind.of("D.S. al Fine")); assertEquals(WordKind.DS, WordKind.of("D.S."))
+        assertEquals("D.S. al Coda", WordKind.tidy("D.S. al Coda")); assertEquals("dolce", WordKind.tidy("dolce")); assertEquals(WordKind.CODA, WordKind.of("Coda 1"))
+        assertEquals(1, WordKind.jumpNumber("D.S. al Coda 1"))
+    }
+
     /** Echtes Erkennungsergebnis (Mate 9, 29.11.) des Prüfblatts tools/make_sign_test.py „ds“ als Foto. */
     @Test fun ds_al_coda_vom_foto() {
         val sc = ScoreJson.read(File("src/test/resources/signs/ds_mate9.json").readText())

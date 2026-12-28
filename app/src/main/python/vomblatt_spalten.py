@@ -57,6 +57,33 @@ def grenze(z, w, h):
     return bester[1:] if bester[0] > ZEILEN else None
 
 
+def _freier(g, z, p, q, w, h):
+    """[p] im freien Raum zwischen den Spalten dorthin rücken, wo die Linie am wenigsten Druck durchschneidet (Coda-Zeichen und Zahlen ragen links über die Zeilen hinaus)"""
+    import cv2
+
+    ink = cv2.adaptiveThreshold(g, 1, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 25, 10)
+    links, rechts = [], []
+    for x0, x1, y0, y1 in z:
+        if (x0 + x1) / 2 < p + q * ((y0 + y1) / 2 - h / 2):
+            links.append(x1 - q * (y1 - h / 2))
+        else:
+            rechts.append(x0 - q * (y0 - h / 2))
+    a = max(links) if links else p - 0.03 * w
+    b = min(rechts) if rechts else p + 0.03 * w
+    if b - a < 6:
+        return p
+    ys = np.arange(h)
+    ps = np.arange(int(np.ceil(a)) + 2, int(b) - 1)
+    druck = []
+    for c in ps:
+        x = np.round(c + q * (ys - h / 2)).astype(int)
+        gut = (x >= 2) & (x < w - 2)
+        druck.append(int((ink[ys[gut], x[gut] - 2] | ink[ys[gut], x[gut]] | ink[ys[gut], x[gut] + 2]).sum()))
+    druck = np.array(druck)
+    frei = ps[druck <= druck.min() + 0.004 * h]
+    return float(frei[np.argmin(np.abs(frei - (a + b) / 2))])
+
+
 def _haelften(z, p, q, w, h):
     """Welche Hälften Noten tragen; None, wenn es eher eine angeschnittene Nachbarseite ist"""
     links = [t for t in z if (t[0] + t[1]) / 2 < p + q * ((t[2] + t[3]) / 2 - h / 2)]
@@ -94,6 +121,7 @@ def teilen(pfad, ziel_links, ziel_rechts):
     if noten is None or not any(noten):
         return ""
     p, q = pq
+    p = _freier(g, z, p, q, w, h)
     x = np.clip(np.round((p + q * (np.arange(H) * s - h / 2)) / s), 0, W).astype(int)
     papier = np.median(bild[::16, ::16].reshape(-1, 3), axis=0).astype(np.uint8)
     for links, ziel in ((True, ziel_links), (False, ziel_rechts)):

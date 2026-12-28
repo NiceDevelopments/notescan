@@ -159,7 +159,7 @@ SCHRIFT = ("kreuz", "be", "aufloes", "zahl5", "zahl6", "zahl7", "zahl9")   # nur
 # übliche Größe der Zeichen in Linienabständen: (Breite von, bis, Höhe von, bis)
 GROESSE = {
     "ped": (2, 7, 1.2, 4), "sost": (3, 9, 1.2, 4), "stern": (0.9, 2.8, 0.9, 2.8), "kreis": (0.8, 2.2, 1.1, 2.4),
-    "segno": (1.4, 5, 2.2, 5.5), "coda": (1.8, 5.5, 2, 5.5),
+    "segno": (1.4, 5, 1.9, 5.5), "coda": (1.8, 5.5, 2, 5.5),
     "doppelschlag": (1.2, 3.5, 0.5, 1.7), "doppelschlag_um": (1.2, 3.5, 0.5, 1.7), "doppelschlag_strich": (1.2, 3.5, 0.8, 3),
     "prall": (1.2, 4, 0.5, 1.8), "mordent": (1.2, 4, 0.7, 2.4), "prall_lang": (2, 7, 0.5, 2), "triller": (1.3, 4, 1.1, 3),
     "zaesur": (0.7, 3, 1.2, 3.5), "fermate": (1.5, 4, 0.9, 2.6), "fermate_kurz": (1.3, 4, 0.9, 3), "fermate_lang": (1.5, 4, 0.8, 2.6),

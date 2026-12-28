@@ -25,7 +25,14 @@ enum class WordKind {
         // kursives „cresc.“ liest sie gern als „CTesc.“
         private val CRESC_MISREAD = Regex("(?<![a-zäöü])[cgo][tcfil]?esc(?=endo|[^a-zäöü]|$)")
         /** Text fürs Notenbild: eindeutig Verlesenes so, wie es gedruckt ist. */
-        fun tidy(text: String): String = CRESC_MISREAD.find(text.lowercase())?.let { text.replaceRange(it.range, "cresc") } ?: text
+        fun tidy(text: String): String = CRESC_MISREAD.find(text.lowercase())?.let { text.replaceRange(it.range, "cresc") }
+            ?: if (AL_SIGN.containsMatchIn(norm(text)) && of(text) in setOf(DC_AL_CODA, DS_AL_CODA)) (if (of(text) == DC_AL_CODA) "D.C." else "D.S.") + " al Coda" + (jumpNumber(text)?.let { " $it" } ?: "") else text
+
+        /** „D.S. al 𝄌2“: Das Zeichen selbst liest die Texterkennung als 0, O oder gar nicht. */
+        private val AL_SIGN = Regex("(?<=^d ?[sc] ?|segno |capo )al ?(?!f)[^ ]{0,2} ?[1-9]?$(?<!al)")
+        private val NUMBERED = Regex("(coda|segno)( ?[1-9])?")
+        /** Nummer eines Sprungzeichens („Coda 2“, „D.S. al Coda 2“); null = keine. */
+        fun jumpNumber(text: String): Int? = Regex("(?:coda|segno|al)[^a-z1-9]*([1-9])$").find(norm(text))?.groupValues?.get(1)?.toInt()
 
         private fun norm(s: String) = s.lowercase().replace(CRESC_MISREAD, "cresc").replace(ZERO, "o").replace('ß', 's').replace("ss", "s").replace(Regex("[\\s.,:;()\\-–—_…]+"), " ").trim()
         private fun words(s: String) = s.split('|').map { norm(it) }.filter { it.isNotEmpty() }
@@ -74,17 +81,17 @@ enum class WordKind {
         private val EXPRESSIONS = words("dolce|dolcissimo|dolciss|cantabile|cantab|cantando|espressivo|espress|espr|molto espressivo|legato|legatissimo|sempre legato|leggiero|leggero|legg|leggierissimo|sostenuto|sosten|sost|maestoso|marcato|marc|ben marcato|" +
             "marcatissimo|agitato|animato|appassionato|con brio|con fuoco|con moto|con anima|con espressione|con sentimento|con grazia|con forza|con tutta forza|con spirito|con dolore|con tenerezza|con delicatezza|con bravura|con passione|" +
             "grazioso|giocoso|scherzando|scherzoso|semplice|tranquillo|misterioso|mesto|dolente|doloroso|lacrimoso|lugubre|teneramente|tenero|delicato|risoluto|deciso|energico|brillante|pesante|staccato|sempre staccato|non legato|portato|portamento|" +
-            "mezza voce|sotto voce|a mezza voce|calmo|calmato|sereno|pastorale|religioso|nobile|marziale|alla marcia|eroico|trionfante|furioso|impetuoso|veloce|volante|parlando|recitativo|recit|quasi recitativo|liberamente|capriccioso|" +
+            "mezza voce|sotto voce|a mezza voce|g p|gp|generalpause|grand pause|general pause|lunga|lunga pausa|pausa|attacca|attacca subito|segue|volti subito|v s|tacet|tacent|niente|quasi niente|a niente|poco|un poco|assai|subito piano|subito forte|½ ped|1/2 ped|half pedal|halbes pedal|sost ped|sostenuto ped|sostenuto pedal|s p|due pedali|calmo|calmato|sereno|pastorale|religioso|nobile|marziale|alla marcia|eroico|trionfante|furioso|impetuoso|veloce|volante|parlando|recitativo|recit|quasi recitativo|liberamente|capriccioso|" +
             "ten|tenuto|subito|sub|poco a poco|sempre|molto|più|meno|loco|solo|tutti|melodia|il canto|la melodia|ben cantando|cantabile e legato|dolce e legato|dolce cantabile|dolce espressivo|legato e cantabile|" +
             "zart|innig|mit ausdruck|ausdrucksvoll|gesangvoll|sehr zart|mit empfindung|kräftig|feierlich|anmutig|leicht|gebunden|weich|mit humor|einfach|betont|hervortretend|" +
             "doux|très doux|expressif|très expressif|chanté|en dehors|avec expression|légèrement|léger|lié|soutenu|gracieux|tendrement|sans rigueur|mystérieux|lointain|" +
             "expressively|with expression|with feeling|gently flowing|smoothly|sweetly|tenderly|softly|lightly|singing|with energy|majestically|mysteriously|sweet|cantabile ed espressivo|warmly|boldly|playfully|detached").toSet()
         /** Ausdruckswörter, die auch in Liedtexten oder als Name vorkommen: nur als eigene kursive Zeile glaubhaft, nie als einzelnes Wort daraus. */
-        private val TOO_COMMON = words("sempre|molto|più|meno|solo|sub|ten|sost|marc|legg|espr|leicht|einfach|sweet|softly|singing|weich|zart|lié|doux|loco|tutti").toSet()
+        private val TOO_COMMON = words("sempre|molto|più|meno|poco|assai|pausa|segue|solo|sub|ten|sost|marc|legg|espr|leicht|einfach|sweet|softly|singing|weich|zart|lié|doux|tutti").toSet()
 
         private val TECHNIQUES = words("pizz|pizzicato|arco|col legno|sul tasto|sul pont|sul ponticello|ord|ordinario|nat|naturale|modo ordinario|con sord|con sordino|con sordini|senza sord|senza sordino|senza sordini|mit dämpfer|ohne dämpfer|mute|muted|with mute|open|" +
             "no mute|straight mute|harmon mute|cup mute|sourdine|avec sourdine|ôtez la sourdine|sans sourdine|div|divisi|unis|unisono|spiccato|sautillé|martelé|détaché|ricochet|flz|flutter tongue|flatterzunge|frullato|trem|tremolo|let ring|p m|palm mute|" +
-            "m d|m s|m g|r h|l h|r h only|mano destra|mano sinistra|main droite|main gauche|rechte hand|linke hand|gestopft|bouché|offen|vibrato|non vibrato|senza vibrato|molto vibrato|gliss|glissando|arp|arpeggio|arpeggiato|non arpeggio|l v|laissez vibrer|tasto solo|solo violin").toSet()
+            "m d|m s|m g|r h|l h|md|mg|rh|lh|r h only|l h only|r h over|l h over|l h under|r h under|mano destra|mano sinistra|main droite|main gauche|rechte hand|linke hand|gestopft|bouché|offen|vibrato|non vibrato|senza vibrato|molto vibrato|gliss|glissando|arp|arpeggio|arpeggiato|non arpeggio|l v|laissez vibrer|tasto solo|solo violin").toSet()
 
         private val PED = Regex("(^| )(ped|pedal|pedale|pedals)( |$)|^(senza|sans|ohne|without) \\wed$")   // geschwungenes „Ped.“ liest ML Kit auch als „Sed.“
 
@@ -98,13 +105,12 @@ enum class WordKind {
             fun has(vararg w: String) = w.any { t == it || t.startsWith("$it ") || t.endsWith(" $it") || t.contains(" $it ") }
             return when {
                 t.startsWith("d c") || t.startsWith("dc ") || t == "dc" || t.startsWith("da capo") ->
-                    if (t.contains("coda")) DC_AL_CODA else DC
+                    if (t.contains("coda") || AL_SIGN.containsMatchIn(t)) DC_AL_CODA else DC
                 t.startsWith("d s") || t.startsWith("ds ") || t == "ds" || t.startsWith("dal segno") ->
-                    if (t.contains("coda")) DS_AL_CODA else DS
+                    if (t.contains("coda") || AL_SIGN.containsMatchIn(t)) DS_AL_CODA else DS
                 t == "fine" -> FINE
                 has("to coda", "al coda") && !t.startsWith("d") -> TO_CODA
-                t == "coda" -> CODA
-                t == "segno" -> SEGNO
+                NUMBERED.matches(t) -> if (t.startsWith("coda")) CODA else SEGNO
                 has(*BACK) -> A_TEMPO
                 RELATIVE.containsKey(t) -> TEMPO
                 has(*RITS) -> RIT
@@ -140,6 +146,22 @@ enum class WordKind {
                 t.split(' ').let { w -> w.size in 2..5 && w.all { it in EXPRESSIONS || it in JOIN } && w.any { it in EXPRESSIONS && it !in TOO_COMMON } } -> EXPR
                 else -> null
             }
+        }
+
+        private val LEVEL = Regex("p{1,5}|f{1,5}|mp|mf|sfpp|sffz|sfz|sfp|ffp|fpp|pf")
+        private val LEVEL_WORDS = words("poco|un poco|più|piu|meno|sempre|molto|subito|sub|quasi|ma|assai|ancora").flatMap { it.split(' ') }.toSet()
+
+        /**
+         * „più p“, „sempre pp“, „p subito“, „pppp“: Zusatz und Lautstärke aus gelesenem Text (die Texterkennung schreibt „PPPp“ und „piùp“).
+         * Einfache Zeichen ohne Zusatz liest homr sicherer, dafür null.
+         */
+        fun dynamicOf(text: String): Pair<String, String>? {
+            val w = text.trim().replace(Regex("(?i)^(più|piu|poco|sempre|meno|molto)(?=[pf]{1,4}$)"), "$1 ").split(Regex("[\\s.,]+")).filter { it.isNotEmpty() }
+            val at = w.indices.filter { LEVEL.matches(w[it].lowercase()) }
+            if (at.size != 1 || w.size > 4) return null
+            val level = w[at[0]].lowercase(); val rest = w.filterIndexed { i, _ -> i != at[0] }
+            if (rest.any { it.lowercase() !in LEVEL_WORDS } || rest.isEmpty() && level.length < 4) return null
+            return rest.joinToString(" ").replace(Regex("(?i)\\bpiu\\b"), "più") to level
         }
 
         private val JOIN = words("e|ed|et|und|and|con|un poco|un|poco|assai|ma|non|troppo|quasi|il|la|basso|ben|sempre|molto|più").flatMap { it.split(' ') }.toSet()

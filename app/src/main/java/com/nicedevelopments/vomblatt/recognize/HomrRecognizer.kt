@@ -308,7 +308,8 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
             val o = a.getJSONObject(i)
             var beat: Float? = null
             val text = when (o.optString("type")) {
-                "segno" -> "Segno"; "coda" -> "Coda"
+                "segno" -> "Segno"; "schlange" -> "Segno 2"
+                "coda" -> "Coda" + (signNumber(o, lines)?.let { " $it" } ?: "")
                 "strich" -> PhotoMarks.DASHES; "swing" -> PhotoMarks.SWING_SIGN
                 "gleich" -> {
                     // „♩. = ♩“: beide Notenwerte im Bild ansehen; steht rechts eine Zahl, ist es eine gewöhnliche Metronomangabe
@@ -325,6 +326,14 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
             )
         }.also { if (it.isNotEmpty()) android.util.Log.d("VomBlatt", "Sprungzeichen: ${it.map { w -> w.text }}") }
     }.getOrElse { android.util.Log.w("VomBlatt", "Sprungzeichen", it); emptyList() }
+
+    /** „𝄌1“, „𝄌2“: kleine Zahl gleich rechts neben dem Coda-Zeichen. Oft liest ML Kit das Zeichen als 0 davor („01“) oder den Akkord dahinter mit („2 E“). */
+    private fun signNumber(o: org.json.JSONObject, lines: List<OcrText>): Int? {
+        val (l, t, r, b) = listOf("l", "t", "r", "b").map { o.getDouble(it).toFloat() }
+        val h = b - t
+        return lines.flatMap { it.words.ifEmpty { listOf(it) } }.filter { it.cy in t..b + 0.2f * h && it.b - it.t < 1.1f * h && it.l > l - 0.3f * h && it.l < r + 0.6f * h && it.r > r }
+            .firstNotNullOfOrNull { Regex("^[0OoQ@DΦφ⊕©]?\\s*([1-4])(?![0-9.,:])").find(it.text.trim())?.groupValues?.get(1)?.toInt() }
+    }
 
     private fun explain(msg: String): String = when {
         "No noteheads or clefs" in msg -> context.getString(R.string.err_no_notes)

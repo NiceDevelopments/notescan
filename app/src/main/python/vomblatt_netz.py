@@ -65,7 +65,7 @@ def lib():
             b = C.CDLL("libnetz.so")
             p, i, l64 = C.c_void_p, C.c_int, C.c_int64
             for name, res, args in (
-                ("netz_open", p, [i, l64, l64, i, i]), ("netz_close", None, [p]), ("netz_halb", i, [p]), ("netz_kacheln", i, [i, i]),
+                ("netz_open", p, [i, l64, l64, i, i, i]), ("netz_close", None, [p]), ("netz_halb", i, [p]), ("netz_kacheln", i, [i, i]),
                 ("netz_segment", i, [p, p, i, i, p, i, i]), ("netz_merge", None, [p, i, i, p]), ("netz_encode", i, [p, p, p]),
                 ("netz_klein", i, [p, i, p, p, i, i, i, p]), ("netz_decode", i, [p, i, p, i, i, i, p, p, p, p, p]),
                 ("bild_morph", None, [p, p, i, i, p, i, i]), ("bild_weich", None, [p, p, i, i, p, i, p, i]),
@@ -142,7 +142,11 @@ def _netz_(name):
                         fd, start, laenge = os.open(pfad, os.O_RDONLY), 0, os.path.getsize(pfad)
                     try:
                         with _Uhr("laden"):
-                            z = b.netz_open(fd, start, laenge, 1 if name == "decoder" else min(4, os.cpu_count() or 2), 1 if _genau(name) else 0)
+                            kerne = os.cpu_count() or 2
+                            # Ältere Prozessoren (Mate 9) haben vier gleich schnelle Kerne: Dort lesen drei Fäden je einen Teil der Zeilen,
+                            # und beim Segmentieren helfen auch die kleinen Kerne mit
+                            alt = {"decoder": 3 if kerne >= 8 else 2, "segnet": kerne}.get(name, 0)
+                            z = b.netz_open(fd, start, laenge, 1 if name == "decoder" else min(4, kerne), alt, 1 if _genau(name) else 0)
                     finally:
                         os.close(fd)
                 except Exception as e:

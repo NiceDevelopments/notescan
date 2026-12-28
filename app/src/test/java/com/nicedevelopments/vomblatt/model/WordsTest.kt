@@ -34,6 +34,10 @@ class WordsTest {
         for (t in listOf("lent", "slow", "bright", "frei", "marsch")) assertNull(t, WordKind.word(t))
         assertNull(WordKind.phrase("ten", single = true)); assertEquals(WordKind.EXPR, WordKind.phrase("ten."))
         assertEquals(WordKind.TEMPO, WordKind.of("Slow"))
+        for (t in listOf("G.P.", "attacca", "tacet", "loco", "½ Ped.", "Sost. Ped.", "lunga")) assertEquals(t, WordKind.EXPR, WordKind.phrase(t))
+        assertEquals(WordKind.TECHNIQUE, WordKind.phrase("LH."))
+        assertEquals("più" to "p", WordKind.dynamicOf("piùp")); assertEquals("sempre" to "pp", WordKind.dynamicOf("sempre pp")); assertEquals("" to "pppp", WordKind.dynamicOf("PPPp"))
+        for (t in listOf("p", "FF", "pop", "ma", "poco", "Philipp p", "f Moll")) assertNull(t, WordKind.dynamicOf(t))
         for (t in listOf("Bright eyes burning", "night", "calm", "Ped.")) assertNull(t, WordKind.phrase(t))
     }
 

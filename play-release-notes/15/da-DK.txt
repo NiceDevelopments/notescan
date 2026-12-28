@@ -1,0 +1,5 @@
+• Flere tegn: flere spring med segno og coda, duoler og kvartoler, anvisninger som “G.P.”, “attacca”, “più p” og “pppp”.
+• Færre takter, hvor nodeværdierne ikke går op.
+• Hurtigere genkendelse på ældre telefoner.
+
+Gælder nyligt fotograferede sider. Gemte stykker beholder deres noder.

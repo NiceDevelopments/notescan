@@ -503,6 +503,31 @@ def _dreien(feld, sy, ist_oben, j):
     return out
 
 
+def ziffer_mitten(feld, sy, x0, x1, zahl):
+    """Steht über oder unter dem System mitten zwischen x0 und x1 eine freie Ziffer [zahl] (1–5), aufrecht oder kursiv?"""
+    import cv2
+    from vomblatt_digits import classify
+
+    b, ls = feld.blatt, feld.blatt.ls
+    m, spiel = (x0 + x1) / 2, max(0.7 * ls, 0.15 * (x1 - x0))
+    for oben, unten in ((sy.y(m, 0) - 7 * ls, sy.y(m, 0) + 0.5 * ls), (sy.y(m, 4) - 0.5 * ls, sy.y(m, 4) + 7 * ls)):
+        ink, l0, _ = _ohne_linien(b, m - spiel - 3 * ls, oben, m + spiel + 3 * ls, unten)
+        for bild in (ink, None if ink is None else _ohne_klammer(ink, ls)):
+            if bild is None:
+                continue
+            n, lab, st, _ = cv2.connectedComponentsWithStats(bild, connectivity=8)
+            for i in range(1, n):
+                l, t, w, h, a = (int(v) for v in st[i])
+                if not (0.8 * ls < h < 2.2 * ls and 0.4 * ls < w < 1.8 * ls and a < 0.75 * w * h) or abs(l0 + l + w / 2 - m) > spiel:
+                    continue
+                z = 255 * (lab[t:t + h, l:l + w] == i).astype(np.uint8)
+                for schraeg in (0.0, 0.2, 0.3):
+                    q = cv2.warpAffine(np.pad(z, ((0, 0), (h, h))), np.float32([[1, schraeg, -schraeg * h / 2], [0, 1, 0]]), (w + 2 * h, h))
+                    if classify(q)[0] == zahl:
+                        return True
+    return False
+
+
 def _am_selben_hals(feld, a, b):
     """Verbindet ein durchgehender senkrechter Strich links oder rechts die beiden Köpfe?"""
     ls, ink = feld.blatt.ls, feld.blatt.ink
@@ -674,8 +699,16 @@ def loesen(voices, feld, geerbt=None, figuren=None):
     return zahl + (_loesen(voices, feld, geerbt, True) if feld.muster else 0)
 
 
+def _kreuzkoepfe(gruppen, feld):
+    """steht der Takt in einem System voller Kreuzköpfe? (einzelne Treffer sind oft nur enge Akkorde)"""
+    systeme = [s.lage.system for g in gruppen for s in g if _note(s) and getattr(s, "lage", None) is not None]
+    return any(sum(f[4] is sy for f in getattr(feld, "formen", None) or ()) >= 5 for sy in {id(q): q for q in systeme}.values())
+
+
 def _loesen(voices, feld, geerbt, nur_genau=False):
     """[nur_genau]: zweiter Durchgang mit den Figuren der Seite; was die einfache Suche nicht fand, findet sie auch jetzt nicht"""
+    from vomblatt_nachtrag import _tonart, nachtragen
+
     zahl = 0
     for seq in voices:
         gruppen = [[seq[i] for i in g] for g in _gruppen(seq)]
@@ -687,6 +720,12 @@ def _loesen(voices, feld, geerbt, nur_genau=False):
         echt = [_echte_laenge(gruppen[a:e]) for a, e in takte]
         ersatz = {}
         solls = _solls(gruppen, takte, geerbt)
+        if not geerbt and not any(s.rhythm.startswith("timeSignature") for g in gruppen for s in g):
+            # Folgeseite für sich fotografiert, keine Taktart: Es gilt die häufigste sinnvolle Taktlänge der Seite
+            zaehlt = [l for l in echt if l]
+            ueblich = max(set(zaehlt), key=lambda l: (zaehlt.count(l), l), default=None)
+            if ueblich and zaehlt.count(ueblich) >= max(4, len(zaehlt) / 4) and ueblich % (EINHEIT // 8) == 0:
+                solls = [ueblich] * len(takte)
         for k, (a, e) in enumerate(takte):
             nachbarn = sorted(l for j, l in enumerate(echt) if l and j != k and abs(j - k) <= 6 and solls[j] == solls[k])
             if not echt[k]:
@@ -710,8 +749,9 @@ def _loesen(voices, feld, geerbt, nur_genau=False):
                 continue
             if k in (0, len(takte) - 1) and echt[k] < soll:   # Auftakt, unvollständiger Schluss
                 continue
-            neu = None if nur_genau else _suche(gruppen[a:e], soll, feld)
-            if neu is None and soll == solls[k]:   # genauer hinsehen lohnt nur, wenn die Taktlänge gedruckt ist
+            neu = None if nur_genau else nachtragen(gruppen[a:e], soll, feld, _tonart(gruppen, a + 1)) or _suche(gruppen[a:e], soll, feld)
+            # genauer hinsehen lohnt nur, wenn die Taktlänge gedruckt ist; Kreuzköpfe übersieht homr zu oft, da ginge auch Falsches auf
+            if neu is None and soll == solls[k] and not _kreuzkoepfe(gruppen[a:e], feld):
                 neu = _genauer(gruppen[a:e], soll, feld, nur_genau)
             if neu is not None:
                 was, ersatz[k] = neu
@@ -837,6 +877,29 @@ def _onsets(gruppen):
     return out
 
 
+def _zusammenlegen(teile, soll):
+    """Hände nach der Zeit zusammenlegen; Zeichen ohne Dauer bleiben vor der Gruppe, vor der sie standen"""
+    zeilen_ = []
+    for h, teil in enumerate(teile):
+        vor = []
+        for g, t in zip(teil, _onsets(teil)):
+            if t is None:
+                vor.append(g)
+            else:
+                zeilen_.append((t, h, vor, g)); vor = []
+        if vor:
+            zeilen_.append((soll, h, vor, []))
+    neu = []
+    for t in sorted({z[0] for z in zeilen_}):
+        hier = [z for z in zeilen_ if z[0] == t]
+        for z in hier:
+            neu += z[2]
+        g = [s for z in hier for s in z[3]]
+        if g:
+            neu.append(g)
+    return neu
+
+
 def _je_hand(gruppen, soll, feld):
     """
     Jede Hand für sich: In dichter Musik verschiebt ein einziger Lesefehler links auch alles rechts, zusammen findet die Suche dann nichts. Gehen
@@ -886,25 +949,7 @@ def _je_hand(gruppen, soll, feld):
             zurueck()
             return None
         teile.append(neu)
-    # nach der Zeit zusammenlegen; Zeichen ohne Dauer bleiben vor der Gruppe, vor der sie standen
-    zeilen_ = []
-    for h, teil in enumerate(teile):
-        vor = []
-        for g, t in zip(teil, _onsets(teil)):
-            if t is None:
-                vor.append(g)
-            else:
-                zeilen_.append((t, h, vor, g)); vor = []
-        if vor:
-            zeilen_.append((soll, h, vor, []))
-    neu = []
-    for t in sorted({z[0] for z in zeilen_}):
-        hier = [z for z in zeilen_ if z[0] == t]
-        for z in hier:
-            neu += z[2]
-        g = [s for z in hier for s in z[3]]
-        if g:
-            neu.append(g)
+    neu = _zusammenlegen(teile, soll)
     if _echte_laenge(neu) != soll:
         zurueck()
         return None

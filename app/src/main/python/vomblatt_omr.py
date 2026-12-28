@@ -1822,12 +1822,15 @@ def _signs_bestaetigt(found, blatt, zeichen) -> list:
         p, q = M @ (np.array([s["l"], s["t"]]) - a), M @ (np.array([s["r"], s["b"]]) - a)
         bild = blatt.patch((p[0], p[1], q[0], q[1]))
         art, sicher, alle = vomblatt_eye.lesen("frei", [bild])[0] if bild is not None else ("nichts", 0, {})
-        if alle.get("segno", 0) + alle.get("coda", 0) >= 0.05 or sicher < 0.6 or s["type"] == "coda":
+        if alle.get("segno", 0) + alle.get("coda", 0) >= 0.05 or sicher < 0.6 or s["type"] in ("coda", "schlange"):
             out.append(s)
         elif _debug():
             print("Zeichen verworfen:", s, art, sicher, file=sys.stderr)
     for z in zeichen:
         if z["art"] in ("segno", "coda") and z["p"] >= 0.97 and z["zwischen"] == 0:
+            # sehr kleine Segnos stehen nur am Zeilenende („hier zurückspringen“)
+            if z["b"] - z["t"] < 2.2 * blatt.ls and z["r"] < blatt.rows[z["zeile"]][0].xs[-1] - 4 * blatt.lsx:
+                continue
             l, t = blatt.foto(z["l"], z["t"])
             r_, b_ = blatt.foto(z["r"], z["b"])
             if not any(min(r_, s["r"]) > max(l, s["l"]) and min(b_, s["b"]) > max(t, s["t"]) for s in out):
@@ -3442,6 +3445,7 @@ def _correct(result_staffs, multi_staffs, to_input_image, blatt=None, funde=None
     fein("Unsinnige Zeichen", lambda: vomblatt_takt.aufraeumen(result_staffs, feld))
     fein("Ganztaktpausen", lambda: vomblatt_takt.ganze_pausen(result_staffs, geerbt))
     fein("n-Tolen", lambda: vomblatt_fein.ntolen(result_staffs))
+    fein("Duolen", lambda: vomblatt_fein.duolen(result_staffs, feld))
     fein("Takte nachgerechnet", lambda: vomblatt_takt.loesen(result_staffs, feld, geerbt, _geerbt.setdefault("figuren", set())))
 
 

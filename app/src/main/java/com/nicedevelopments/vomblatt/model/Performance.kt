@@ -134,28 +134,8 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
         fun order(score: Score): List<Int> {
             val n = score.measures.size
             fun kindsAt(i: Int) = score.words.filter { it.measure == i }.map { it.kind }.toSet()
-            val jumpAt = (0 until n).firstOrNull { i -> kindsAt(i).any { it in setOf(WordKind.DC, WordKind.DC_AL_CODA, WordKind.DS, WordKind.DS_AL_CODA) } }
-            val jumpKind = jumpAt?.let { i -> kindsAt(i).first { it in setOf(WordKind.DC, WordKind.DC_AL_CODA, WordKind.DS, WordKind.DS_AL_CODA) } }
-            val segno = score.words.firstOrNull { it.kind == WordKind.SEGNO }?.measure
-            val jumpTarget = when (jumpKind) {
-                WordKind.DC, WordKind.DC_AL_CODA -> 0
-                WordKind.DS, WordKind.DS_AL_CODA -> segno
-                else -> null
-            }
             val fine = score.words.firstOrNull { it.kind == WordKind.FINE }?.measure
-            // Absprung zur Coda: „To Coda“ als Wort, sonst das erste von zwei Coda-Zeichen (das zweite steht über der
-            // Coda selbst). Ein Zeichen genau am Taktanfang gehört zum Taktstrich davor.
-            val codaMarks = score.words.filter { it.kind == WordKind.CODA }.sortedWith(compareBy({ it.measure }, { it.tick }))
-            fun endOf(w: WordMark) = if (w.tick == 0 && w.measure > 0) w.measure - 1 else w.measure
-            // „To Coda“ als Text ragt oft über den Taktstrich und landet am Anfang des Folgetakts – das Zeichen selbst
-            // sitzt genauer über dem letzten Schlag und gilt, wenn beide nicht weiter als einen Takt auseinander liegen
-            val toCodaWord = score.words.firstOrNull { it.kind == WordKind.TO_CODA }?.measure
-            val toCodaSign = codaMarks.takeIf { cm -> cm.map { it.measure }.distinct().size >= 2 }?.first()?.let(::endOf)
-            val toCoda = when {
-                toCodaSign != null && (toCodaWord == null || kotlin.math.abs(toCodaSign - toCodaWord) <= 1) -> toCodaSign
-                else -> toCodaWord
-            }
-            val coda = codaMarks.lastOrNull { toCoda == null || it.measure > toCoda }?.measure
+            val jumps = jumps(score, fine)
 
             /** So viele Durchgänge hat der Abschnitt, dessen Wiederholungszeichen am Ende von Takt [end] steht. */
             fun passes(end: Int): Int {
@@ -178,6 +158,8 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
             var pass = 1
             var passUntil = -1
             var jumped = false
+            var next = 0                    // so viele Sprünge sind schon gemacht
+            var active: Jump? = null        // Sprung, dessen Ende (Fine, Coda) noch aussteht
             // Klammergruppe, deren Wiederholung vor dem Sprung schon gespielt wurde
             fun oldVolta(i: Int) = old.any { r -> score.measures[r].volta != 0 && kotlin.math.abs(r - i) < 8 }
             while (i < n) {
@@ -194,9 +176,10 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 out.add(i)
                 if (out.size > 4000) break
                 // Nach dem Sprung: bis Fine bzw. zur Coda
-                if (jumped && fine != null && i == fine && jumpKind in setOf(WordKind.DC, WordKind.DS)) break
-                if (jumped && toCoda != null && coda != null && i == toCoda && jumpKind in setOf(WordKind.DC_AL_CODA, WordKind.DS_AL_CODA)) {
-                    i = coda; continue
+                val back = active
+                if (back != null && !back.alCoda && fine != null && i == fine) break
+                if (back != null && back.alCoda && back.toCoda != null && back.coda != null && i == back.toCoda) {
+                    active = null; i = back.coda; continue
                 }
                 // Schon gespielte Wiederholungen nach dem Sprung nicht noch einmal – neue (z. B. in der Coda, die erst nach dem
                 // Sprung erreicht wird) schon, sonst wären ihre Zeichen sinnlos (Summer Reggae T. 10–11)
@@ -207,16 +190,73 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                     continue
                 }
                 if (m.repeatEnd) sectionStart = i + 1
-                if (!jumped && jumpAt != null && i == jumpAt && jumpTarget != null) {
-                    jumped = true
+                val jump = jumps.getOrNull(next)
+                if (jump != null && i == jump.at) {
+                    next++; active = jump; jumped = true
                     old = repeated.toSet(); oldStarts = repeatedStarts.toSet()
                     pass = 1; passUntil = -1
-                    i = jumpTarget
+                    i = jump.target
                     continue
                 }
                 i++
             }
             return out
+        }
+
+        /** Sprung D.C./D.S. am Ende von Takt [at]; mit Coda geht es von [toCoda] nach [coda]. */
+        private class Jump(val at: Int, val target: Int, val alCoda: Boolean, val toCoda: Int?, val coda: Int?)
+
+        /**
+         * Die Sprünge eines Stücks der Reihe nach. Bei mehreren („D.S. al 𝄌1“, später „D.S. al 𝄌2“) gehört zu jedem sein eigenes Coda-Paar:
+         * gleiche Nummer, ohne Nummern der Reihe nach (Ziel ist das erste Coda-Zeichen hinter dem Sprung).
+         */
+        private fun jumps(score: Score, fine: Int?): List<Jump> {
+            val kinds = setOf(WordKind.DC, WordKind.DC_AL_CODA, WordKind.DS, WordKind.DS_AL_CODA)
+            val words = score.words.sortedWith(compareBy({ it.measure }, { it.tick }))
+            // je Takt einer; „al Coda“ sagt mehr als ein zweites, unvollständig gelesenes „D.S.“
+            val marks = words.filter { it.kind in kinds }.groupBy { it.measure }.values.map { l -> l.firstOrNull { it.kind == WordKind.DS_AL_CODA || it.kind == WordKind.DC_AL_CODA } ?: l[0] }
+            if (marks.isEmpty()) return emptyList()
+            val segnos = words.filter { it.kind == WordKind.SEGNO }
+            val codas = words.filter { it.kind == WordKind.CODA }
+            // Absprung zur Coda: „To Coda“ als Wort, sonst das Coda-Zeichen (das andere steht über der Coda selbst). Ein Zeichen genau am
+            // Taktanfang gehört zum Taktstrich davor.
+            fun endOf(w: WordMark) = if (w.tick == 0 && w.measure > 0) w.measure - 1 else w.measure
+            fun segnoOf(k: Int): Int? {
+                if (marks[k].kind == WordKind.DC || marks[k].kind == WordKind.DC_AL_CODA) return 0
+                val no = WordKind.jumpNumber(marks[k].text)
+                val before = segnos.filter { it.measure <= marks[k].measure }
+                if (no != null) before.firstOrNull { (WordKind.jumpNumber(it.text) ?: 1) == no }?.let { return it.measure }
+                val nth = (0 until k).count { marks[it].kind == WordKind.DS || marks[it].kind == WordKind.DS_AL_CODA }
+                return (before.getOrNull(nth) ?: before.lastOrNull() ?: segnos.firstOrNull())?.measure
+            }
+            if (marks.size == 1) {
+                val m = marks[0]
+                val toCodaWord = words.firstOrNull { it.kind == WordKind.TO_CODA }?.measure
+                // „To Coda“ als Text ragt oft über den Taktstrich und landet am Anfang des Folgetakts – das Zeichen selbst
+                // sitzt genauer über dem letzten Schlag und gilt, wenn beide nicht weiter als einen Takt auseinander liegen
+                val toCodaSign = codas.takeIf { cm -> cm.map { it.measure }.distinct().size >= 2 }?.first()?.let(::endOf)
+                val toCoda = if (toCodaSign != null && (toCodaWord == null || kotlin.math.abs(toCodaSign - toCodaWord) <= 1)) toCodaSign else toCodaWord
+                val coda = codas.lastOrNull { toCoda == null || it.measure > toCoda }?.measure
+                val target = (if (m.kind == WordKind.DS || m.kind == WordKind.DS_AL_CODA) segnos.firstOrNull()?.measure else 0) ?: return emptyList()
+                // „D.S. al“ ohne gelesenes Zeichen: Gibt es kein Fine, aber Absprung und Coda, ist die Coda gemeint
+                val al = m.kind == WordKind.DS_AL_CODA || m.kind == WordKind.DC_AL_CODA || fine == null && toCoda != null && coda != null && coda > m.measure
+                return listOf(Jump(m.measure, target, al, toCoda, coda))
+            }
+            val goals = marks.mapIndexed { k, m ->
+                val until = marks.getOrNull(k + 1)?.measure ?: Int.MAX_VALUE
+                val after = codas.filter { it.measure > m.measure }
+                WordKind.jumpNumber(m.text)?.let { no -> after.firstOrNull { WordKind.jumpNumber(it.text) == no } } ?: after.firstOrNull { it.measure <= until }
+            }
+            val leave = (codas.filter { it !in goals } + words.filter { it.kind == WordKind.TO_CODA && codas.none { c -> c !in goals && kotlin.math.abs(endOf(c) - it.measure) <= 1 } }).sortedWith(compareBy({ it.measure }, { it.tick }))
+            return marks.indices.mapNotNull { k ->
+                val target = segnoOf(k) ?: return@mapNotNull null
+                val goal = goals[k]
+                val no = WordKind.jumpNumber(marks[k].text) ?: goal?.let { WordKind.jumpNumber(it.text) }
+                val open = leave.filter { it.measure >= target && it.measure <= marks[k].measure }
+                val from = open.firstOrNull { no != null && WordKind.jumpNumber(it.text) == no } ?: open.getOrNull(if (open.size >= marks.size) k else 0)
+                val al = marks[k].kind == WordKind.DS_AL_CODA || marks[k].kind == WordKind.DC_AL_CODA || fine == null && from != null && goal != null
+                Jump(marks[k].measure, target, al, from?.let { if (it.kind == WordKind.TO_CODA) it.measure else endOf(it) }, goal?.measure)
+            }
         }
 
         /** Tonabstand beim Tremolo: jeder Schrägbalken (und jeder Balken der Note selbst) halbiert, ab Vierteln gerechnet. */

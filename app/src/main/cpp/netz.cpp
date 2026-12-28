@@ -23,8 +23,10 @@ static bool kannHalb() {
 
 API void netz_close(Netz* z) { delete z; }
 
-// Gewichte aus einer geöffneten Datei (Asset in der APK: Anfang und Länge); genau: float32 erzwingen
-API Netz* netz_open(int fd, int64_t start, int64_t len, int faeden, int genau) {
+// Gewichte aus einer geöffneten Datei (Asset in der APK: Anfang und Länge); genau: float32 erzwingen; faeden: Zahl für neue
+// Prozessoren, alt: für solche ohne Halbgenauigkeit und Skalarprodukt (0 = dieselbe)
+API Netz* netz_open(int fd, int64_t start, int64_t len, int faeden, int alt, int genau) {
+    if (alt > 0 && !kannHalb()) faeden = alt;
     const long pg = sysconf(_SC_PAGESIZE); const int64_t a = start / pg * pg; const size_t n = (size_t)(len + start - a);
     void* m = mmap(nullptr, n, PROT_READ, MAP_PRIVATE, fd, a); if (m == MAP_FAILED) return nullptr;
     const uint8_t* p = (const uint8_t*)m + (start - a); Netz* z = new Netz(std::max(1, faeden));

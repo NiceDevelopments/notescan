@@ -230,13 +230,15 @@ object PhotoMarks {
             val s = over ?: systems.minByOrNull { g -> kotlin.math.abs(line.cy - (g.top0 + g.bot1) / 2) } ?: continue
             val above = over != null
             if ('=' in line.text || WordKind.phrase(line.text, single = !line.text.trim().endsWith('.')) != null) { add(line); continue }
+            val between = systems.any { g -> val y = line.cy - g.shiftAt(line.cx); g.top1 - g.bot0 > 0.5f * g.ls && y > g.bot0 && y < g.top1 }
+            if (!above && WordKind.dynamicOf(line.text) != null) { add(line); continue }
             for (w in line.words.ifEmpty { listOf(line) }) {
                 val txt = w.text.trim()
                 val h = w.b - w.t
                 when {
                     txt.isEmpty() -> {}
                     txt.all { it.isDigit() || it in "()[].," } && h <= 1.9f * s.ls -> add(w)          // Fingersatz, Takt-, Seitenzahl
-                    WordKind.word(txt) != null -> add(w)
+                    WordKind.word(txt) != null || between && WordKind.phrase(txt) != null -> add(w)
                     above && chordOf(txt.trim('[', ']', '|')) != null -> addChord(w, s.ls)              // Akkordsymbol
                     above && REHEARSAL.matches(txt) -> add(w)                                          // Formteil
                     // Akkordzeile: kurze Wörter in Druckhöhe sind falsch gelesene Akkorde („FIG“ = F/G)
@@ -428,6 +430,7 @@ object PhotoMarks {
         fun nearest(si: Int, x: Float): Anchor? = bySystem[si]?.minByOrNull { abs(it.x - x) }
 
         val words = mutableListOf<WordMark>()
+        val levels = mutableListOf<DynamicMark>()
         val read = mutableListOf<Triple<Anchor, String, ChordLook?>>()
         val spots = mutableListOf<Pair<Int, OcrText>>() // zu [read]: System und Rahmen
 
@@ -469,11 +472,17 @@ object PhotoMarks {
             return last.measure to (m.chords.map { it.start }.filter { it > last.tick }.minOrNull() ?: m.length)
         }
 
+        val lateSegnos = mutableListOf<WordMark>()
         fun addWord(t: OcrText, kind: WordKind, si: Int, zone: Int) {
             val s = systems[si]
             val a = nearest(si, t.l + s.ls * 0.4f) ?: return
             val staff = if (score.ensemble != null && kind == WordKind.TECHNIQUE) a.staff else if (zone == 2) 1 else 0
             // „Fine“, „D.C.“ stehen am Taktende: der Takt, in dem der Text endet
+            // kleines Segno am Zeilenende, hinter der letzten Note: nicht das Ziel, sondern die Stelle, an der zurückgesprungen wird
+            // (Liederbücher schreiben „D.S. al 𝄌“ klein unter den Text, dort fehlt es oft)
+            if (kind == WordKind.SEGNO && bySystem[si]?.none { it.x >= t.cx - s.ls } == true) {
+                lateSegnos.add(WordMark(a.measure, a.tick, 0, "D.S.", WordKind.DS, place = -1)); return
+            }
             val anchor = when (kind) {
                 WordKind.FINE, WordKind.DC, WordKind.DC_AL_CODA, WordKind.DS, WordKind.DS_AL_CODA, WordKind.TO_CODA ->
                     // letzte Note links von der Textmitte: „To Coda“ steht mittig über dem letzten Schlag und ragt oft
@@ -540,13 +549,22 @@ object PhotoMarks {
             val (si, zone) = locate(line, whole == WordKind.TEMPO) ?: continue
             val s = systems[si]
             if (whole != null && !(whole == WordKind.TEMPO && zone != 0)) { addWord(line, whole, si, zone); continue }
+            // „più p“, „pppp“: das Wort als Anweisung, die Lautstärke als Zeichen (homr liest höchstens „ppp“ und den Zusatz gar nicht)
+            val level = if (zone == 0) null else WordKind.dynamicOf(line.text)
+            if (level != null) {
+                val a = nearest(si, line.cx) ?: continue
+                val staff = if (score.ensemble != null) a.staff else if (zone == 2 && s.top1 - s.bot0 > 0.5f * s.ls) 1 else 0
+                if (level.first.isNotEmpty()) words.add(WordMark(a.measure, a.tick, staff, level.first, WordKind.EXPR, place = zone))
+                levels.add(DynamicMark(a.measure, a.tick, staff, level.second))
+                continue
+            }
             for (w in line.words.ifEmpty { listOf(line) }) {
                 if (w in sungWords) continue
                 val txt = w.text.trim().trim('[', ']', '|', '(', ')')
                 if (txt.isEmpty() || txt.all { it.isDigit() || it in ".,()" }) continue // Fingersätze, Zahlen
                 if (isInitial(w, line)) continue
                 // zwischen den Klaviersystemen steht kein Liedtext: dort auch einzelne Ausdruckswörter („dolce  rit.“)
-                val kind = WordKind.word(txt) ?: if (zone == 1 && s.top1 - s.bot0 > 0.5f * s.ls) WordKind.phrase(txt, single = true) else null
+                val kind = WordKind.word(txt) ?: if (zone == 1 && s.top1 - s.bot0 > 0.5f * s.ls) WordKind.phrase(txt) else null
                 if (kind != null && kind != WordKind.TEMPO) { addWord(w, kind, si, zone); continue }
                 if (zone != 0 && !(zone == 2 && si in lowest)) continue
                 val firstX = bySystem[si]?.minOfOrNull { it.x } ?: continue
@@ -607,12 +625,27 @@ object PhotoMarks {
         // bei transponierenden Stimmen stehen die Köpfe woanders, als die klingende Tonhöhe sagt
         val fingered = if (score.written !== score) score else fingerings(score, texts, systems)
 
+        for (w in lateSegnos) {
+            val before = words.any { it.kind == WordKind.SEGNO && it.measure < w.measure }
+            if (!before) { words.add(w.copy(text = "Segno", kind = WordKind.SEGNO)); continue }
+            if (words.any { it.kind in setOf(WordKind.DS, WordKind.DS_AL_CODA) && it.measure in w.measure - 1..w.measure + 1 }) continue
+            val coda = words.filter { it.kind == WordKind.CODA && it.measure > w.measure }.minByOrNull { it.measure }
+            words.add(if (coda == null) w else w.copy(text = "D.S. al ${coda.text}", kind = WordKind.DS_AL_CODA))
+        }
+        // Die Coda beginnt oft mitten in der Zeile hinter dem „D.S. al Coda“: Ihr Zeichen steht vor dem neuen Schlüssel und damit näher am Takt davor
+        for (i in words.indices) {
+            val c = words[i]
+            if (c.kind != WordKind.CODA || c.measure + 1 >= score.measures.size) continue
+            if (words.any { it.kind in setOf(WordKind.DS_AL_CODA, WordKind.DC_AL_CODA) && it.measure == c.measure && it.tick <= c.tick }) words[i] = c.copy(measure = c.measure + 1, tick = 0)
+        }
         val dedupWords = merged(words.distinctBy { Triple(it.measure, it.kind, it.text.lowercase() + (it.bpm ?: "")) })
         val tempoWord = dedupWords.firstOrNull { it.kind == WordKind.TEMPO && it.measure == 0 }
         return fingered.copy(
             words = dedupWords.sortedWith(compareBy({ it.measure }, { it.tick })),
             chordSymbols = chords.sortedWith(compareBy({ it.measure }, { it.tick })),
             hairpins = hairpins.distinct(),
+            // die von homr gelesene Fassung desselben Zeichens weicht
+            dynamics = if (levels.isEmpty()) score.dynamics else (score.dynamics.filter { d -> levels.none { it.measure == d.measure && abs(it.tick - d.tick) <= TPQ && d.text.isNotEmpty() && d.text[0] in it.text } } + levels).sortedWith(compareBy({ it.measure }, { it.tick })),
             lyrics = PhotoLyrics.place(score, texts, systems),
         ).let { repeats(it, texts, systems, bySystem.mapValues { (_, l) -> l.map { a -> a.measure to a.x } }) }.let { PartNames.place(it, texts, systems) }.let { sc -> if (tempoWord != null && !hasSheetTempo) WordKind.tempoOf(tempoWord.text)?.let { sc.copy(tempo = it) } ?: sc else sc }
     }

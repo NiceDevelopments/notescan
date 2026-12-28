@@ -1,0 +1,5 @@
+• More signs: several segno and coda jumps, duplets and quadruplets, markings such as “G.P.”, “attacca”, “più p” and “pppp”.
+• Fewer bars where the note values do not add up.
+• Faster recognition on older phones.
+
+This applies to newly photographed pages. Saved pieces keep their notes.

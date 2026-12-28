@@ -6,6 +6,7 @@
 // und Werte der Bildstellen passend abgelegt sind und weil die Bildaufmerksamkeit für die Fotoposition nicht doppelt gerechnet wird.
 #pragma once
 #include "netz_kern.h"
+#include <mutex>
 
 namespace NETZ_NS {
 #if defined(__aarch64__)
@@ -243,17 +244,24 @@ struct Decoder {
 
     // Alle Zeilen: ctx je 1280×512; tok je Zeile [LMAX][6], ort je Zeile [LMAX][2], len je Zeile. weiter() → false bricht ab.
     // bereit(): so viele Zeilen liegen in ctx schon vor; neue steigen beim nächsten Zeichen mit ein (jede Zeile rechnet für sich).
+    // Hat [pool] mehrere Fäden (ältere Prozessoren), liest jeder für sich einen Teil der Zeilen; das Ergebnis ist dasselbe.
     bool lies(int n, const float* ctx, int start, int leer, int ende, int32_t* tok, float* ort, int32_t* len, const std::function<bool()>& weiter, const std::function<int()>& bereit, Pool& pool) const {
-        std::vector<Zeile> platz(std::min(n, (int)SLOTS)); std::vector<Zeile*> z, frei; int naechste = 0;
+        const int teile = std::max(1, std::min(pool.size(), n)); std::mutex m; int naechste = 0; std::atomic<bool> ok{true};
+        pool.run(teile, [&](int) { if (!liesTeil(n, std::min((n + teile - 1) / teile, (int)SLOTS), m, naechste, ctx, start, leer, ende, tok, ort, len, weiter, bereit)) ok = false; });
+        return ok;
+    }
+
+    bool liesTeil(int n, int plaetze, std::mutex& m, int& naechste, const float* ctx, int start, int leer, int ende, int32_t* tok, float* ort, int32_t* len, const std::function<bool()>& weiter, const std::function<int()>& bereit) const {
+        Pool pool(1); std::vector<Zeile> platz(plaetze); std::vector<Zeile*> z, frei; bool alle = false;
         auto lade = [&](Zeile& y) {
-            if (naechste >= n || naechste >= bereit()) return false;
-            y.nr = naechste++; y.t = 0; y.tok[0] = start; for (int k = 1; k < 5; k++) y.tok[k] = leer; len[y.nr] = 0; bild(y, ctx + (size_t)y.nr * ORT * D, pool); return true;
+            { std::lock_guard<std::mutex> l(m); alle = naechste >= n; if (alle || naechste >= bereit()) return false; y.nr = naechste++; }
+            y.t = 0; y.tok[0] = start; for (int k = 1; k < 5; k++) y.tok[k] = leer; len[y.nr] = 0; bild(y, ctx + (size_t)y.nr * ORT * D, pool); return true;
         };
         for (auto& y : platz) frei.push_back(&y);
-        while (naechste < n || !z.empty()) {
+        while (!alle || !z.empty()) {
             if (!weiter()) return false;
             while (!frei.empty() && lade(*frei.back())) { z.push_back(frei.back()); frei.pop_back(); }
-            if (z.empty()) { std::this_thread::sleep_for(std::chrono::milliseconds(2)); continue; }
+            if (z.empty()) { if (!alle) std::this_thread::sleep_for(std::chrono::milliseconds(2)); continue; }
             schritt(z.data(), (int)z.size(), pool);
             for (size_t i = 0; i < z.size();) {
                 Zeile& y = *z[i]; int r[6];

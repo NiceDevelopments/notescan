@@ -1,0 +1,5 @@
+• Lisää merkkejä: useita segno- ja coda-hyppyjä, duoleja ja kvartoleja sekä merkintöjä kuten ”G.P.”, ”attacca”, ”più p” ja ”pppp”.
+• Vähemmän tahteja, joissa nuottien kestot eivät täsmää.
+• Nopeampi tunnistus vanhemmissa puhelimissa.
+
+Koskee uudelleen kuvattuja sivuja. Tallennettujen kappaleiden nuotit eivät muutu.

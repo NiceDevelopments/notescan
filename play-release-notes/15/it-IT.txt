@@ -1,0 +1,5 @@
+• Più segni: diversi salti con segno e coda, duine e quartine, indicazioni come “G.P.”, “attacca”, “più p” e “pppp”.
+• Meno battute in cui i valori delle note non tornano.
+• Riconoscimento più veloce sugli smartphone meno recenti.
+
+Vale per le pagine fotografate di nuovo. I brani salvati mantengono le loro note.

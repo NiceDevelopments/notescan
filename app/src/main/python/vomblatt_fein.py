@@ -689,7 +689,7 @@ def fehlende_striche(voices, zeilen_, feld, balken):
     from homr.transformer.vocabulary import EncodedSymbol
 
     blatt, zahl = feld.blatt, 0
-    striche = _striche(blatt, balken)
+    striche = feld.striche = _striche(blatt, balken)
 
     def takte(seq):
         out, takt = [], []
@@ -747,16 +747,21 @@ def fehlende_striche(voices, zeilen_, feld, balken):
                 system = next((s for s in z.systeme if s is not None), None)
                 if not rechts or system is None or any(seq[g[0]].rhythm == "newline" for g in t[max(seit, n - 1):n]):
                     continue
-                a, b = max(links) + 0.6 * blatt.lsx, min(rechts) - 0.6 * blatt.lsx
+                # eine Pause verortet homr ungenau, oft schon auf dem Taktstrich davor
+                spiel = -0.4 if all(seq[i].rhythm.startswith("rest") for i in t[n] if ort(seq[i]) == min(rechts)) else 0.6
+                a, b = max(links) + 0.6 * blatt.lsx, min(rechts) - spiel * blatt.lsx
                 if b <= a:
                     continue
                 row = [s for s in z.systeme if s is not None]
                 wert, wo = max(((_senkrecht(blatt, row, x), x) for x in np.arange(a, b, 1.0)), default=(0, 0))
                 gesehen = any(a < x < b for x in striche[system.row][1:-1])
-                gut = wert >= (0.7 if vor == soll else 0.93) or gesehen and vor == soll
+                # bleibt danach nur ein Rest, ist es eher ein blasser Hals in einem Takt mit ungelesener Tole
+                gut = wert >= (0.7 if vor == soll and rest >= soll / 2 else 0.93) or gesehen and vor == soll
                 if _debug():
                     print(f"Taktstrich? Takt {k + 1} nach {vor} von {soll}: {wert:.2f} homr {gesehen} -> {gut}", file=sys.stderr)
-                if gut:
+                if gut and vor > soll and n - 1 > seit and laenge(seq, t[seit:n - 1]) == soll:
+                    neu.append(t[n - 1][0]); seit = n - 1   # voll war der Takt schon eine Note früher: homr hat sie zu weit links verortet
+                elif gut:
                     neu.append(t[n][0]); seit = n
         for i in sorted(set(neu), reverse=True):
             seq.insert(i, EncodedSymbol("barline"))
@@ -1012,6 +1017,73 @@ def ntolen(voices):
     return zahl
 
 
+def duolen(voices, feld):
+    """
+    Duole und Quartole im Dreiertakt: zwei bzw. vier gleiche Noten im Raum von drei bzw. sechs. homr liest gewöhnliche Achtel, der Takt ist genau
+    um die Hälfte der Gruppe zu kurz. Das gilt nur mit der gedruckten 2 oder 4 über dem Balken – sonst fehlt eher eine übersehene Note.
+    """
+    from vomblatt_takt import ziffer_mitten
+
+    zahl = 0
+    for seq in voices:
+        takte, takt = [], []
+        for g in _gruppen(seq):
+            if _ist_strich(seq[g[0]]):
+                takte.append(takt); takt = []
+            else:
+                takt.append(g)
+        takte.append(takt)
+        laenge = lambda t: _laenge([[seq[i] for i in g] for g in t])
+        laengen = [laenge(t) for t in takte]
+        for k, t in enumerate(takte):
+            nachbarn = sorted(l for j, l in enumerate(laengen) if l and j != k and abs(j - k) <= 6)
+            if not laengen[k] or len(nachbarn) < 2:
+                continue
+            soll = max(set(nachbarn), key=nachbarn.count)
+            if laengen[k] >= soll or (soll / Fraction(3, 8)).denominator != 1:
+                continue
+            for h in ("upper", "lower", "upper2", "lower2"):
+                lauf = None
+                for g in t:
+                    ss = [seq[i] for i in g if seq[i].position == h and _note(seq[i])]
+                    if not ss:
+                        continue
+                    if any("beamStart" in s.slur for s in ss):
+                        lauf = []
+                    if lauf is None:
+                        continue
+                    lauf.append(ss)
+                    if not any("beamStop" in s.slur for s in ss):
+                        continue
+                    gruppe, lauf = lauf, None
+                    n = len(gruppe)
+                    alle = [s for ss_ in gruppe for s in ss_]
+                    # die Quartole kommt auch als „Triole und eine Achtel“
+                    werte = {s.rhythm for s in alle}
+                    gerade = [w for w in werte if w in ("note_8", "note_16")]
+                    if n not in (2, 4) or len(gerade) != 1 or any(w not in (gerade[0], f"note_{int(gerade[0][5:]) * 3 // 2}") for w in werte):
+                        continue
+                    lagen = [getattr(ss_[0], "lage", None) for ss_ in (gruppe[0], gruppe[-1])]
+                    if None in lagen:
+                        continue
+                    if not ziffer_mitten(feld, lagen[0].system, lagen[0].x, lagen[1].x, n):
+                        continue
+                    alt = [(s, s.rhythm) for s in alle]
+                    for s in alle:
+                        s.rhythm, s._duration = gerade[0] + ".", None
+                    neu = laenge(t)
+                    if neu > soll:
+                        for s, r in alt:
+                            s.rhythm, s._duration = r, None
+                        continue
+                    laengen[k] = neu
+                    for s in alle:
+                        s.duole = n
+                    print(f"{n} im Raum von {n * 3 // 2} in Takt {k + 1}", file=sys.stderr)
+                    zahl += 1
+    return zahl
+
+
 # --- ins MusicXML ---------------------------------------------------------------------------------------------------------------------
 
 def _patch_erzeuger():
@@ -1028,6 +1100,12 @@ def _patch_erzeuger():
     def build_note_or_rest(s, *a, **k):
         x = note(s, *a, **k)
         merken(s, x)
+        if getattr(s, "duole", None) and x.find("dot") is not None:
+            # gerechnet als punktierte Note, geschrieben als Tole
+            x.remove(x.find("dot"))
+            t = ET.Element("time-modification")
+            ET.SubElement(t, "actual-notes").text, ET.SubElement(t, "normal-notes").text = str(s.duole), str(s.duole * 3 // 2)
+            x.insert(next((i for i, c in enumerate(x) if c.tag == "voice"), len(x)), t)
         return x
 
     def build_measure_rest(s, *a, **k):

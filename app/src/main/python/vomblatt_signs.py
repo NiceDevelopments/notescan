@@ -8,6 +8,7 @@ Erkennung über die Form (kein Vorlagen-Abgleich – die Zeichen sehen je Notens
 ist aber immer gleich):
   Coda  – Ring (Kreis/Oval) mit Kreuz, dessen Arme über den Ring hinausragen: 3–4 Löcher in verschiedenen Vierteln,
           dünne Arme oben, unten, links und rechts.
+  Schlange – zweites Segno („§§“, drei ineinandergehängte S): hoch und schmal, zwei schräge Löcher übereinander, oben rechts und unten links offen.
   Segno – S mit Schrägstrich von links unten nach rechts oben, dazu zwei gefüllte Punkte (links tiefer, rechts höher).
 Gesucht wird nur über dem obersten Notensystem jeder Zeile (dort stehen beide Zeichen), bis 6,5 Linienabstände hoch.
 """
@@ -70,6 +71,29 @@ def _is_coda(mask, ls, dbg=None):
     if left > 0.4 * h or right > 0.4 * h:
         return False
     return True
+
+
+def _is_schlange(mask, ls):
+    import numpy as np
+
+    h, w = mask.shape
+    if not (3.2 * ls <= h <= 7 * ls and 1.7 <= h / w <= 3.6):
+        return False
+    holes = sorted((o for o in _holes(mask) if o[4] >= 0.02 * h * w), key=lambda o: o[1])
+    if len(holes) != 2:
+        return False
+    # beide Löcher in der Mitte übereinander, fast gleich groß, zusammen das mittlere Drittel
+    if any(abs(o[0] + o[2] / 2 - w / 2) > 0.2 * w or o[2] < 0.35 * w for o in holes) or not 0.5 <= holes[0][4] / holes[1][4] <= 2:
+        return False
+    if holes[0][1] < 0.15 * h or holes[1][1] + holes[1][3] > 0.85 * h:
+        return False
+    c = int(w / 2)
+    col = mask[:, max(0, c - 1):c + 2].any(axis=1).astype(np.int8)
+    if int((np.diff(np.concatenate([[0], col])) == 1).sum()) != 5:
+        return False
+    # Bögen: oben nach rechts offen, unten nach links
+    r, l = mask[int(0.15 * h):int(0.35 * h), int(0.6 * w):], mask[int(0.65 * h):int(0.85 * h), :int(0.4 * w)]
+    return bool((~r.any(axis=1)).any() and (~l.any(axis=1)).any())
 
 
 def _is_segno(mask, dots, ls, dbg=None, gap=0.0):
@@ -168,6 +192,8 @@ def detect(gray, systems, to_input_image, debug=False):
             kind = None
             if _is_coda(sub, ls, info):
                 kind = "coda"
+            elif _is_schlange(sub, ls):
+                kind = "schlange"
             else:
                 near = [((dx - x) * f, dy - y) for j, dx, dy in dots
                         if x - 0.6 * ls <= dx <= x + cw + 0.6 * ls and y - 0.3 * ls <= dy <= y + ch + 0.3 * ls]

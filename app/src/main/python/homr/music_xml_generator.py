@@ -461,7 +461,10 @@ def build_measures(
         if inherited_time is not None:
             beats_text, beat_type = inherited_time
         else:
-            beats_text, beat_type = str(max(int(first_length * 4), 1)), "4"  # vomblatt: not the length of the last section
+            # vomblatt: not the length of the last section; 3/8, 5/8, 7/8 aren't a whole number of quarters
+            length = Fraction(first_length).limit_denominator(64)
+            beat = 8 if (length * 4).denominator == 2 else 4
+            beats_text, beat_type = str(max(int(length * beat), 1)), str(beat)
         ET.SubElement(time_el, "beats").text = beats_text
         ET.SubElement(time_el, "beat-type").text = beat_type
     return measures
@@ -1539,6 +1542,12 @@ def find_division_and_time_signature_nominators(
     for segment in reversed(segments):
         if segment:
             following = np.median(segment)  # type: ignore
+            # vomblatt: a page with many misread measures has a meaningless median (7/16); the most
+            # frequent sensible length is the better guess
+            if len(segment) >= 4 and (following * 8).denominator != 1:
+                usual = max(set(segment), key=lambda d: (segment.count(d), d))
+                if segment.count(usual) * 4 >= len(segment) and (usual * 8).denominator == 1:
+                    following = usual
         nominators.append(following)
     nominators.reverse()
 

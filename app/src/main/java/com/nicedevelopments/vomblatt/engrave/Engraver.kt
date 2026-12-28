@@ -65,6 +65,7 @@ object G {
     const val MARCATO_BELOW = "\uE4AD"
     const val SEGNO = "\uE047"
     const val CODA = "\uE048"
+    const val SEGNO_SNAKE = "\uE04A"
     const val PED = "\uE650"
     const val PED_UP = "\uE655"
     const val FERMATA_ABOVE = "\uE4C0"
@@ -1173,7 +1174,8 @@ class Engraver(
                 if (c.tuplet == 0) { flush(); continue }
                 if (group.isNotEmpty() && group.last().tuplet != c.tuplet) flush()
                 group.add(c); sum += c.duration
-                if (sum % beat == 0 && sum > 0) flush()
+                // vier im Raum von sechs: schon zwei davon füllen Achtel, die Gruppe ist aber erst mit der vierten voll
+                if (sum % beat == 0 && sum > 0 && (c.tuplet != 2 && c.tuplet != 4 || group.size >= c.tuplet)) flush()
             }
             flush()
         }
@@ -1347,8 +1349,14 @@ class Engraver(
                 val beat = if (m.beatType == 8 && m.beats % 3 == 0) TPQ * 3 / 2 else if (m.beatType == 4 && m.beats == 4) TPQ * 2 else TPQ * 4 / m.beatType
                 var cur = mutableListOf<Placed>()
                 var curBeat = -1
+                // Quartole (vier gleiche Werte über mehrere Schläge): ein gemeinsamer Balken
+                val fours = HashMap<Placed, Int>()
+                for ((i, p) in sorted.withIndex()) if (p !in fours && p.chord.tuplet == 4) {
+                    val run = sorted.subList(i, minOf(i + 4, sorted.size))
+                    if (run.size == 4 && run.all { it.chord.tuplet == 4 && it.chord.type == p.chord.type }) run.forEach { fours[it] = -2 - i }
+                }
                 for (p in sorted) {
-                    val b = p.chord.start / beat
+                    val b = fours[p] ?: (p.chord.start / beat)
                     val ok = p.chord.type.beams > 0
                     if (!ok || b != curBeat) { if (cur.size >= 2) groups.add(cur); cur = mutableListOf() }
                     if (ok) { cur.add(p); curBeat = b }
@@ -1730,7 +1738,7 @@ class Engraver(
             val above = (score.words.filter { it.measure in range && it.above && !it.hidden && it !in own } + times).sortedBy { it.measure * 100_000L + it.tick }
             if (above.isNotEmpty()) {
                 var free = Float.NEGATIVE_INFINITY // so weit ist die Zeile belegt
-                for (w in above) {
+                for ((k, w) in above.withIndex()) {
                     val style = when (w.kind) {
                         com.nicedevelopments.vomblatt.model.WordKind.TEMPO, com.nicedevelopments.vomblatt.model.WordKind.SWING, com.nicedevelopments.vomblatt.model.WordKind.STRAIGHT, com.nicedevelopments.vomblatt.model.WordKind.REHEARSAL -> TextStyle.BOLD
                         com.nicedevelopments.vomblatt.model.WordKind.TECHNIQUE -> TextStyle.PLAIN
@@ -1751,8 +1759,13 @@ class Engraver(
                     var x = xAt(slotMap, w.measure, w.tick) ?: continue
                     // Segno und Coda als Zeichen (Bravura), nicht als Wort
                     if (w.kind == com.nicedevelopments.vomblatt.model.WordKind.SEGNO || w.kind == com.nicedevelopments.vomblatt.model.WordKind.CODA) {
-                        val g = if (w.kind == com.nicedevelopments.vomblatt.model.WordKind.SEGNO) G.SEGNO else G.CODA
+                        val no = com.nicedevelopments.vomblatt.model.WordKind.jumpNumber(w.text)
+                        val g = if (w.kind == com.nicedevelopments.vomblatt.model.WordKind.CODA) G.CODA else if (no == 2) G.SEGNO_SNAKE else G.SEGNO
+                        // Absprung zur Coda und Segno am selben Taktstrich: Die Coda gehört davor
+                        val follow = above.getOrNull(k + 1)?.takeIf { w.kind == com.nicedevelopments.vomblatt.model.WordKind.CODA && it.kind == com.nicedevelopments.vomblatt.model.WordKind.SEGNO }?.let { xAt(slotMap, it.measure, it.tick) }
+                        if (follow != null) x = min(x, follow - sp * (if (no != null) 5.6f else 4.4f))
                         ops.add(Op.Glyph(g, x - sp * 0.2f, base, 1.0f))
+                        if (no != null && w.kind == com.nicedevelopments.vomblatt.model.WordKind.CODA) ops.add(Op.Label("$no", x + sp * 3.7f, base, wordSize, style = TextStyle.BOLD))
                         continue
                     }
                     val tw = measureText(w.text, wordSize, style)
