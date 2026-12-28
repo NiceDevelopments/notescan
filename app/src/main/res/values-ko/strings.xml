@@ -87,6 +87,9 @@
     <string name="note_eighth">8분음표</string>
     <string name="note_sixteenth">16분음표</string>
     <string name="note_32nd">32분음표</string>
+    <string name="note_64th">64분음표</string>
+    <string name="note_128th">128분음표</string>
+    <string name="note_breve">겹온음표</string>
     <plurals name="chord_notes">
         <item quantity="other">%d음 화음</item>
     </plurals>

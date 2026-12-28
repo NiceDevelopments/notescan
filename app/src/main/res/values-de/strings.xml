@@ -94,6 +94,9 @@
     <string name="note_eighth">Achtel</string>
     <string name="note_sixteenth">Sechzehntel</string>
     <string name="note_32nd">Zweiunddreißigstel</string>
+    <string name="note_64th">Vierundsechzigstel</string>
+    <string name="note_128th">Hundertachtundzwanzigstel</string>
+    <string name="note_breve">Doppelganze</string>
     <plurals name="chord_notes">
         <item quantity="one">Akkord mit %d Ton</item>
         <item quantity="other">Akkord mit %d Tönen</item>

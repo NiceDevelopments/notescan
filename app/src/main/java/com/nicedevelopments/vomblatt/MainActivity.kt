@@ -173,13 +173,13 @@ class MainActivity : ComponentActivity() {
                     // solange mindestens eine Seite Noten hat
                     val results = ArrayList<Pair<File, com.nicedevelopments.vomblatt.recognize.Recognition>>()
                     val skipped = ArrayList<Int>()
+                    var second: Pair<File, com.nicedevelopments.vomblatt.recognize.Recognition>? = null
                     var lastError: Throwable? = null
                     // Alle Seiten anmelden (die Kamera hat das schon beim Auslösen getan), dann der Reihe nach abholen
                     val pages = photos.mapIndexed { i, photo -> app.reader.start(photo, photos.getOrNull(i - 1)) }
                     for ((i, page) in pages.withIndex()) {
                         progress = null; overlay = null
-                        screen = Screen.Recognize(page.photo, i + 1, photos.size)
-                        val shown = launch { launch { page.progress.collect { progress = it } }; page.overlay.collect { overlay = it } }
+                        val shown = launch { launch { page.showing.collect { screen = Screen.Recognize(it, i + 1, photos.size) } }; launch { page.progress.collect { progress = it } }; page.overlay.collect { overlay = it } }
                         // eine Seite: Das Stück öffnet, sobald Noten und Text da sind; Fingersätze und Notizen folgen
                         val r = try { page.result.await().let { if (photos.size > 1) it.whole() else it } }
                         catch (e: com.nicedevelopments.vomblatt.recognize.RecognitionException) {
@@ -189,6 +189,8 @@ class MainActivity : ComponentActivity() {
                             continue
                         } finally { shown.cancel() }
                         results.add(page.photo to r)
+                        // Blatt mit zwei Liedern nebeneinander: einzeln fotografiert werden es zwei Stücke, zwischen anderen Seiten geht es der Reihe nach weiter
+                        page.second?.let { (f, s) -> if (photos.size > 1) results.add(f to s.whole()) else second = f to s }
                     }
                     app.reader.clear()
                     app.recognizer.release()
@@ -203,13 +205,14 @@ class MainActivity : ComponentActivity() {
                         com.nicedevelopments.vomblatt.data.PageMerge.merge(results, File(cacheDir, "capture").apply { mkdirs() })
                     }
                     if (results.size > 1) android.util.Log.d("VomBlatt", "Seiten zusammengefügt in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
-                    val info = withContext(Dispatchers.IO) { app.library.create(
+                    fun create(photo: File, result: com.nicedevelopments.vomblatt.recognize.Recognition) = app.library.create(
                         result.musicXml, photo,
                         result.title ?: getString(R.string.untitled_fmt, java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "dMMM"), java.util.Locale.getDefault()).format(java.util.Date())),
                         tempo = result.tempo, overlayJson = result.overlayJson, pedalsJson = result.pedalsJson,
                         hairpinsJson = result.hairpinsJson, text = result.text,
                         notesPng = result.notesPng, notesScale = result.notesScale,
-                    ).also { app.library.completeLater(it, result) } }
+                    ).also { app.library.completeLater(it, result) }
+                    val info = withContext(Dispatchers.IO) { second?.let { (f, s) -> create(f, s) }; create(photo, result) }
                     refresh()
                     android.util.Log.d("VomBlatt", "Stück angelegt in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
                     screen = Screen.Piece(info)
@@ -410,6 +413,8 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(Unit) {
             if (BuildConfig.DEBUG) intent?.getStringExtra("pages")?.split(",")?.map { File(it) }?.filter { it.exists() }
                 ?.takeIf { it.isNotEmpty() }?.let { lastPhotos = it; startRecognition(it) }
+            // … und eine MusicXML-Datei aus dem App-Speicher öffnen (--es open "/pfad/a.musicxml")
+            if (BuildConfig.DEBUG) intent?.getStringExtra("open")?.let { File(it) }?.takeIf { it.exists() }?.let { openMusicXml(Uri.fromFile(it)) }
         }
         val libVersion by app.libraryVersion.collectAsState()
         LaunchedEffect(libVersion) { refresh() }

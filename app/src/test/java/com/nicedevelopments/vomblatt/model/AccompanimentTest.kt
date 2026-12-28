@@ -54,7 +54,7 @@ class AccompanimentTest {
         assertEquals(band.sortedBy { it.tick }, band)
         val bass = band.filter { it.staff == Sounds.BAND_BASS }
         // Grundton auf der Eins, Quinte auf der zweiten Takthälfte
-        assertEquals(listOf(36, 43), bass.filter { it.tick < 36 * 2 }.map { it.midi }.take(2).map { it })
+        assertEquals(listOf(36, 43), bass.filter { it.tick < 72.t }.map { it.midi }.take(2).map { it })
         assertTrue(bass.all { it.midi in 28..52 })
         assertTrue(band.filter { it.staff == Sounds.BAND_CHORDS }.all { it.midi in 40..76 })
         assertTrue(band.all { it.tick + it.length <= p.totalTicks })
@@ -81,7 +81,7 @@ class AccompanimentTest {
                 assertTrue("$name Takt ${pm.measureIndex + 1}: $at", at.size >= if (full && inst.held) 1 else if (full && inst != Instrument.STEEL && inst != Instrument.ELECTRIC) 2 else 4)
             }
             // die Begleitung reißt nie ab, spielt nie mehr als sechs Töne zugleich und nichts außerhalb des Umfangs
-            for (t in 0 until p.totalTicks step 6) assertTrue(name, chords.count { it.tick <= t && it.tick + it.length > t } in 1..6)
+            for (t in 0 until p.totalTicks step 6.t) assertTrue(name, chords.count { it.tick <= t && it.tick + it.length > t } in 1..6)
             assertTrue(name, band.all { it.length > 0 } && chords.all { it.midi in inst.low..inst.high })
             if (!full) assertTrue("$name zerlegt: höchstens zwei Töne zugleich", chords.filter { it.tick < p.timeline.last().tick }.groupBy { it.tick }.values.all { it.size <= 2 })
             for (c in s.chordSymbols) {
@@ -106,9 +106,9 @@ class AccompanimentTest {
     @Test fun bass_spielt_eine_linie_und_nichts_ausserhalb_des_umfangs() {
         // linke Hand: Dreiklang in Mittellage, dann ein gehaltener Grundton mit Nachschlägen
         val notes = listOf(
-            PlayNote(0, 23, 48, 70, 1, 1), PlayNote(0, 23, 52, 70, 1, 1), PlayNote(0, 23, 55, 70, 1, 1),
-            PlayNote(24, 46, 41, 70, 1, 2), PlayNote(36, 11, 57, 70, 1, 3), PlayNote(48, 11, 60, 70, 1, 4),
-            PlayNote(72, 24, 60, 70, 1, 5), PlayNote(0, 24, 90, 70, 0, 6), PlayNote(24, 24, 30, 70, 0, 7),
+            PlayNote(0.t, 23.t, 48, 70, 1, 1), PlayNote(0.t, 23.t, 52, 70, 1, 1), PlayNote(0.t, 23.t, 55, 70, 1, 1),
+            PlayNote(24.t, 46.t, 41, 70, 1, 2), PlayNote(36.t, 11.t, 57, 70, 1, 3), PlayNote(48.t, 11.t, 60, 70, 1, 4),
+            PlayNote(72.t, 24.t, 60, 70, 1, 5), PlayNote(0.t, 24.t, 90, 70, 0, 6), PlayNote(24.t, 24.t, 30, 70, 0, 7),
         )
         val v = Sounds(right = Instrument.STEEL, left = Instrument.BASS).voicing(notes)
         assertEquals(listOf(-1, -1, -1), listOf(v[1], v[2], v[4]))
@@ -138,7 +138,7 @@ class AccompanimentTest {
     }
 
     @Test fun zu_tiefe_stimme_wandert_als_ganzes() {
-        fun line(vararg midi: Int) = midi.mapIndexed { k, m -> PlayNote(k * 12, 11, m, 70, 0, k.toLong()) }
+        fun line(vararg midi: Int) = midi.mapIndexed { k, m -> PlayNote(k * 12.t, 11.t, m, 70, 0, k.toLong()) }
         // Melodie um das eingestrichene C: auf dem Glockenspiel eine Oktave höher, die Tonschritte bleiben
         assertEquals(listOf(72, 76, 79, 84, 81), Sounds(right = Instrument.GLOCKENSPIEL).voicing(line(60, 64, 67, 72, 69)).toList())
         // ein einzelner zu tiefer Ton verlegt nicht das ganze Stück
@@ -148,8 +148,8 @@ class AccompanimentTest {
 
     @Test fun begleitung_richtet_sich_nach_der_melodie() {
         val snd = Sounds(band = Instrument.STEEL)
-        fun melody(voices: Int, velocity: Int) = (0 until 32).flatMap { k -> (0 until voices).map { PlayNote(k * 24, 23, 60 + 4 * it, velocity, 0, k.toLong()) } }
-        val band = (0 until 32).flatMap { k -> listOf(PlayNote(k * 24, 24, 55, 70, Sounds.BAND_CHORDS, -1), PlayNote(k * 24, 22, 40, 70, Sounds.BAND_BASS, -1)) }
+        fun melody(voices: Int, velocity: Int) = (0 until 32).flatMap { k -> (0 until voices).map { PlayNote(k * 24.t, 23.t, 60 + 4 * it, velocity, 0, k.toLong()) } }
+        val band = (0 until 32).flatMap { k -> listOf(PlayNote(k * 24.t, 24.t, 55, 70, Sounds.BAND_CHORDS, -1), PlayNote(k * 24.t, 22.t, 40, 70, Sounds.BAND_BASS, -1)) }
         val (chords, bass) = snd.bandMix(melody(2, 70), band, 90)
         assertTrue("$chords $bass", chords in 0.1f..0.9f && bass > chords)
         // dünne oder leise Melodie: Begleitung im selben Maß leiser; doppelt so viele Töne sind 3 dB

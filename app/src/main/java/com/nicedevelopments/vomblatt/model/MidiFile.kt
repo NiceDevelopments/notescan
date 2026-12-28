@@ -12,8 +12,9 @@ import java.io.ByteArrayOutputStream
  */
 object MidiFile {
     /** MIDI-Ticks je Viertel. */
-    const val PPQ = 480
-    private const val K = PPQ / TPQ
+    const val PPQ = 960   // Sextolen gehen genau auf, Quintolen und 64stel ebenso; Septolen auf einen Tick genau
+
+    private fun ppq(ticks: Int): Int = Math.round(ticks.toDouble() * PPQ / TPQ).toInt()
 
     /** Reihenfolge bei gleicher Zeit: Metadaten, Ton aus, Pedal, Ton an. */
     private class Ev(val tick: Int, val order: Int, val data: ByteArray)
@@ -21,14 +22,14 @@ object MidiFile {
     fun write(score: Score, perf: Performance, tempo: Int): ByteArray {
         val starts = IntArray(perf.timeline.size + 1)
         perf.timeline.forEachIndexed { i, pm -> starts[i + 1] = starts[i] + pm.notatedLength }
-        val end = starts.last() * K
+        val end = ppq(starts.last())
 
         /** Gespielte Zeit → MIDI-Zeit im notierten Raster. */
         fun midiTick(t: Int): Int {
             var lo = 0; var hi = perf.timeline.size - 1
             while (lo < hi) { val mid = (lo + hi + 1) / 2; if (perf.timeline[mid].tick <= t) lo = mid else hi = mid - 1 }
             val pm = perf.timeline[lo]
-            return ((starts[lo] + pm.notatedAt(t - pm.tick)) * K).coerceIn(0, end)
+            return ppq(starts[lo] + pm.notatedAt(t - pm.tick)).coerceIn(0, end)
         }
 
         val tracks = ArrayList<List<Ev>>()
@@ -59,7 +60,7 @@ object MidiFile {
                 val spans = same.map { Triple(midiTick(it.tick), midiTick(it.tick + it.length), it.velocity) }
                     .groupBy { it.first }.map { (_, g) -> g.maxBy { it.second } }.sortedBy { it.first }
                 spans.forEachIndexed { i, (s, e, v) ->
-                    val stop = minOf(maxOf(e, s + K), spans.getOrNull(i + 1)?.first ?: Int.MAX_VALUE)
+                    val stop = minOf(maxOf(e, s + PPQ / 24), spans.getOrNull(i + 1)?.first ?: Int.MAX_VALUE)
                     evs.add(Ev(s, 3, byteArrayOf((0x90 or ch).toByte(), midi.toByte(), v.coerceIn(1, 127).toByte())))
                     evs.add(Ev(stop, 1, byteArrayOf((0x80 or ch).toByte(), midi.toByte(), 64)))
                 }
@@ -98,18 +99,18 @@ object MidiFile {
             if (time != beats to type) {
                 time = beats to type
                 val pow = Integer.numberOfTrailingZeros(type)
-                evs.add(Ev(starts[i] * K, 0, meta(0x58, byteArrayOf(beats.toByte(), pow.toByte(), (96 / type).coerceAtLeast(1).toByte(), 8))))
+                evs.add(Ev(ppq(starts[i]), 0, meta(0x58, byteArrayOf(beats.toByte(), pow.toByte(), (96 / type).coerceAtLeast(1).toByte(), 8))))
             }
             if (key != m.fifths) {
                 key = m.fifths
                 val minor = score.minor && m.fifths == score.measures.first().fifths
-                evs.add(Ev(starts[i] * K, 0, meta(0x59, byteArrayOf(m.fifths.toByte(), if (minor) 1 else 0))))
+                evs.add(Ev(ppq(starts[i]), 0, meta(0x59, byteArrayOf(m.fifths.toByte(), if (minor) 1 else 0))))
             }
             for ((at, stretch) in pm.stretches()) {
                 val u = Math.round(60_000_000.0 / tempo.coerceAtLeast(1) * stretch).toInt().coerceIn(1, 0xFFFFFF)
                 if (u != us) {
                     us = u
-                    evs.add(Ev((starts[i] + at) * K, 0, meta(0x51, byteArrayOf((u shr 16).toByte(), (u shr 8).toByte(), u.toByte()))))
+                    evs.add(Ev(ppq(starts[i] + at), 0, meta(0x51, byteArrayOf((u shr 16).toByte(), (u shr 8).toByte(), u.toByte()))))
                 }
             }
         }

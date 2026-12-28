@@ -93,6 +93,9 @@
     <string name="note_eighth">восьмая</string>
     <string name="note_sixteenth">шестнадцатая</string>
     <string name="note_32nd">тридцать вторая</string>
+    <string name="note_64th">шестьдесят четвёртая</string>
+    <string name="note_128th">сто двадцать восьмая</string>
+    <string name="note_breve">бревис</string>
     <plurals name="chord_notes">
         <item quantity="one">аккорд из %d ноты</item>
         <item quantity="few">аккорд из %d нот</item>

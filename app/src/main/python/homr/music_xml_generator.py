@@ -313,6 +313,7 @@ def build_measures(
         state.nominator = inherited_length
     else:
         inherited_time = None
+    first_length = state.nominator
     # vomblatt: with measures before the first time signature, nominators[0] belongs to them
     time_signature_count = sum(
         1 for g in groups if g.symbols and g.symbols[0].rhythm.startswith("timeSignature")
@@ -460,7 +461,7 @@ def build_measures(
         if inherited_time is not None:
             beats_text, beat_type = inherited_time
         else:
-            beats_text, beat_type = str(max(int(state.nominator * 4), 1)), "4"
+            beats_text, beat_type = str(max(int(first_length * 4), 1)), "4"  # vomblatt: not the length of the last section
         ET.SubElement(time_el, "beats").text = beats_text
         ET.SubElement(time_el, "beat-type").text = beat_type
     return measures

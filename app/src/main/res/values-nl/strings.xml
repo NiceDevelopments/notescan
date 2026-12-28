@@ -89,6 +89,9 @@
     <string name="note_eighth">achtste noot</string>
     <string name="note_sixteenth">zestiende noot</string>
     <string name="note_32nd">tweeëndertigste noot</string>
+    <string name="note_64th">vierenzestigste noot</string>
+    <string name="note_128th">honderdachtentwintigste noot</string>
+    <string name="note_breve">dubbele hele noot</string>
     <plurals name="chord_notes">
         <item quantity="one">akkoord met %d noot</item>
         <item quantity="other">akkoord met %d noten</item>

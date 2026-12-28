@@ -105,6 +105,24 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         try { return result.await() } catch (e: kotlinx.coroutines.CancellationException) { job.cancel(); throw e }
     }
 
+    override suspend fun split(photo: File): Recognizer.Halves? = withContext(Dispatchers.Default) {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(photo.absolutePath, o)
+        if (minOf(o.outWidth, o.outHeight) <= 0) return@withContext null
+        val (left, right) = listOf("links", "rechts").map { File(photo.parentFile, "${photo.nameWithoutExtension}_$it.jpg") }
+        runCatching {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val json = busy.withLock { load().callAttr("teilen", photo.absolutePath, left.absolutePath, right.absolutePath).toString() }
+            android.util.Log.d("VomBlatt", "Zwei Hälften: ${json.ifEmpty { "nein" }} (${android.os.SystemClock.elapsedRealtime() - t0} ms)")
+            if (json.isEmpty()) null else org.json.JSONObject(json).let { Recognizer.Halves(left, right, it.getBoolean("links"), it.getBoolean("rechts")) }
+        }.onFailure { android.util.Log.w("VomBlatt", "Teilen", it) }.getOrNull()
+    }
+
+    override suspend fun title(photo: File): TitleReader.Head? = withContext(Dispatchers.Default) {
+        runCatching { TitleReader.open(photo)?.let { s -> TitleReader.heading(s).also { s.bmp.recycle() } } }
+            .onFailure { android.util.Log.w("VomBlatt", "Titel", it) }.getOrNull()
+    }
+
     /** Legt das Ergebnis in [result] ab, sobald Noten und Text gelesen sind, und liest danach Fingersätze und Notizen. */
     private suspend fun recognizeLocked(
         photo: File, onProgress: (Progress) -> Unit, onOverlay: (Overlay) -> Unit, inheritedTime: String?, result: CompletableDeferred<Recognition>,
@@ -154,10 +172,10 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
             ensureActive()
             val systems = overlay.await()?.systems().orEmpty()
             val lines = p?.lines.orEmpty()
-            result.complete(Recognition(xml, p?.head?.title, p?.head?.tempo, sink.json, sink.pedals, sink.hairpins, lines, later = later))
+            result.complete(Recognition(xml, p?.head?.title, p?.head?.tempo, sink.json, sink.pedals, sink.hairpins, lines, later = later, titleSize = p?.head?.size ?: 0f, titleAbove = p?.head?.above ?: 0f))
             android.util.Log.d("VomBlatt", "Zeit bis zum Stück: $clock")
             // Danach Fingersätze und Bleistiftnotizen
-            val rest = try { readRest(photo, original, workWidth, lines, systems, loading.await(), out, withNotes, clock) }
+            val rest = try { readRest(photo, original, workWidth, lines, p?.head?.title, systems, loading.await(), out, withNotes, clock) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (e: Exception) { android.util.Log.w("VomBlatt", "Fingersätze und Notizen", e); null }
             android.util.Log.d("VomBlatt", "Zeit je Schritt: $clock")
@@ -212,6 +230,7 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         ensureActive()
         // Text um die Systeme gründlich lesen (auch vergrößert) – für Akkordsymbole und um Druck von Notizen zu trennen
         var lines = sheet.lines
+        var signs = emptyList<OcrText>()
         val b = sheet.bmp
         runCatching {
             clock.run("Text") {
@@ -224,7 +243,9 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
                 val eye = runCatching { ChordEye(context.assets.open("chords.bin").use { it.readBytes() }) }.onFailure { android.util.Log.w("VomBlatt", "Akkordbild", it) }.getOrNull()
                 if (eye != null) lines = TitleReader.looks(b, 1f, lines, eye)
                 lines = lines + TitleReader.chords(b, 1f, systems, lines, eye)
+                lines = TitleReader.beats(b, lines)
             }
+            signs = signWords(sink.signs.await(), b, lines)
             b.recycle()
         }.onFailure { android.util.Log.w("VomBlatt", "Text", it) }
         ensureActive()
@@ -233,16 +254,17 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         }
         // Segno/Coda als Grafik gefunden: wie gelesene Wörter weiterreichen (Zuordnung zum Takt, Druck-Rahmen,
         // mehrere Seiten – alles wie bei Text)
-        Page(head, lines + signWords(sink.signs.await()))
+        Page(head, lines + signs)
     }
 
     /** Fingersätze und Notiz-Ebene; Python hat damit schon begonnen (vomblatt_omr._nachher) und braucht dafür den gelesenen Text. */
     private suspend fun readRest(
-        photo: File, original: File, workWidth: Int, lines: List<OcrText>, systems: List<SystemGeom>, module: PyObject, out: File, withNotes: Boolean, clock: Clock,
+        photo: File, original: File, workWidth: Int, lines: List<OcrText>, title: String?, systems: List<SystemGeom>, module: PyObject, out: File, withNotes: Boolean, clock: Clock,
     ): Recognition.Later = coroutineScope {
-        val printed = PhotoMarks.printBoxes(lines, systems)
+        val printed = PhotoMarks.printBoxes(lines, systems) + PhotoMarks.titleBoxes(lines, title, systems)
         android.util.Log.d("VomBlatt", "Liedtext-Zeilen je System: " + PhotoMarks.lyricRows(lines, systems).map { it.second.size })
         val boxes = org.json.JSONArray(printed.map { org.json.JSONArray(it.toList()) }).toString()
+        val unread = org.json.JSONArray(PhotoMarks.unreadText(lines, systems).map { org.json.JSONArray(it.toList()) }).toString()
         val full = if (original.exists()) original.absolutePath else ""
         val digits = clock.run("Ziffern suchen") {
             runCatching { module.callAttr("find_digits", photo.absolutePath, boxes, full).toString() }.onFailure { android.util.Log.w("VomBlatt", "Ziffern", it) }.getOrDefault("[]")
@@ -250,8 +272,8 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         ensureActive()
         // Kleine gedruckte Ziffern (Fingersätze), die die Texterkennung übersehen hat, gezielt nachlesen
         val fingers = async { clock.run("Fingersätze") { runCatching { readFingers(digits, photo, original, workWidth) }.onFailure { android.util.Log.w("VomBlatt", "Fingersätze", it) }.getOrDefault(emptyList()) } }
-        val scale = if (!withNotes) -1f else clock.run("Notizen") {
-            runCatching { module.callAttr("extract_notes", photo.absolutePath, boxes, out.absolutePath, full, true).toFloat() }
+        val scale = clock.run("Notizen") {
+            runCatching { module.callAttr("extract_notes", photo.absolutePath, boxes, out.absolutePath, full, withNotes, unread).toFloat() }
                 .onFailure { android.util.Log.w("VomBlatt", "Notizen", it) }.getOrDefault(-1f)
         }
         val notes = out.takeIf { scale > 0 && it.exists() }
@@ -280,13 +302,26 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
     }
 
     /** Gefundene Sprungzeichen als Text „Segno“/„Coda“ (WordKind.of erkennt beide; gezeichnet wird das Zeichen). */
-    private fun signWords(json: String?): List<OcrText> = runCatching {
+    private fun signWords(json: String?, bmp: android.graphics.Bitmap, lines: List<OcrText>): List<OcrText> = runCatching {
         val a = org.json.JSONArray(json ?: return emptyList())
         (0 until a.length()).mapNotNull { i ->
             val o = a.getJSONObject(i)
-            val text = when (o.optString("type")) { "segno" -> "Segno"; "coda" -> "Coda"; else -> return@mapNotNull null }
+            var beat: Float? = null
+            val text = when (o.optString("type")) {
+                "segno" -> "Segno"; "coda" -> "Coda"
+                "strich" -> PhotoMarks.DASHES; "swing" -> PhotoMarks.SWING_SIGN
+                "gleich" -> {
+                    // „♩. = ♩“: beide Notenwerte im Bild ansehen; steht rechts eine Zahl, ist es eine gewöhnliche Metronomangabe
+                    val (l, r) = listOf("links", "rechts").map { k -> o.getJSONArray(k).let { q -> TitleReader.valueAt(bmp, q.getDouble(0).toFloat(), q.getDouble(1).toFloat(), q.getDouble(2).toFloat(), q.getDouble(3).toFloat()) } }
+                    val e = o.getJSONArray("mitte").let { q -> (q.getDouble(0) + q.getDouble(2)).toFloat() / 2 to (q.getDouble(1) + q.getDouble(3)).toFloat() / 2 }
+                    if (l == null || r == null || lines.any { PhotoMarks.metronome(it.text) != null && e.first in it.l..it.r && e.second in it.t..it.b }) return@mapNotNull null
+                    beat = l
+                    PhotoMarks.EQUATION + r
+                }
+                else -> return@mapNotNull null
+            }
             OcrText(
-                text, o.getDouble("l").toFloat(), o.getDouble("t").toFloat(), o.getDouble("r").toFloat(), o.getDouble("b").toFloat(),
+                text, o.getDouble("l").toFloat(), o.getDouble("t").toFloat(), o.getDouble("r").toFloat(), o.getDouble("b").toFloat(), beat = beat,
             )
         }.also { if (it.isNotEmpty()) android.util.Log.d("VomBlatt", "Sprungzeichen: ${it.map { w -> w.text }}") }
     }.getOrElse { android.util.Log.w("VomBlatt", "Sprungzeichen", it); emptyList() }

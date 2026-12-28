@@ -97,6 +97,9 @@
     <string name="note_eighth">كروش</string>
     <string name="note_sixteenth">دوبل كروش</string>
     <string name="note_32nd">تريبل كروش</string>
+    <string name="note_64th">كوادريبل كروش</string>
+    <string name="note_128th">كوينتبل كروش</string>
+    <string name="note_breve">مربعة</string>
     <plurals name="chord_notes">
         <item quantity="zero">تآلف من %d نغمة</item>
         <item quantity="one">تآلف من نغمة واحدة</item>

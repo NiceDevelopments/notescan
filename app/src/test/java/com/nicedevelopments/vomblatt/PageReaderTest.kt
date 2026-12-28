@@ -16,6 +16,9 @@ class PageReaderTest {
         val cancelled = ConcurrentHashMap.newKeySet<String>()
         val gates = ConcurrentHashMap<String, CompletableDeferred<Recognition>>()
         fun gate(f: String) = gates.getOrPut(f) { CompletableDeferred() }
+        val halves = ConcurrentHashMap<String, Recognizer.Halves>()
+        override suspend fun split(photo: File) = halves[photo.name]
+        override suspend fun title(photo: File) = TitleReader.Head("Titel von ${photo.name}", null, 2f, 5f)
         override suspend fun recognize(photo: File, onProgress: (Progress) -> Unit, onOverlay: (Overlay) -> Unit, inheritedTime: String?): Recognition {
             started.merge(photo.name, 1, Int::plus)
             times[photo.name] = inheritedTime ?: "-"
@@ -46,6 +49,43 @@ class PageReaderTest {
         rec.gate("c").complete(page(null))
         last.result.await()
         assertEquals(listOf("-", "5/4", "5/4"), listOf("a", "b", "c").map { rec.times[it] })
+    }
+
+    private val l = File("l"); private val q = File("r")
+    private fun song(title: String?, above: Float, xml: String = "<x/>") = Recognition(xml, title, null, null, titleSize = 2f, titleAbove = above)
+
+    /** Querformat-Blatt, Lied läuft über beide Hälften: ein Stück, Taktart geht mit nach rechts. */
+    @Test fun zwei_haelften_werden_ein_stueck() = runBlocking {
+        val rec = Fake(); rec.halves["a"] = Recognizer.Halves(l, q, true, true)
+        val r = PageReader(rec) { p, _ -> File("zusammen") to Recognition(p.joinToString("+") { it.first.name }, p[0].second.title, null, null) }
+        rec.gate("l").complete(song("Spanish Train", 5f, "<beats>3</beats><beat-type>4</beat-type>")); rec.gate("r").complete(song("Am C7", 1f))
+        val p = r.start(a)
+        assertEquals("l+r", p.result.await().musicXml)
+        assertEquals("zusammen", p.photo.name)
+        assertEquals("3/4", rec.times["r"])
+        assertNull(p.second)
+    }
+
+    @Test fun textseite_links_gibt_nur_den_titel() = runBlocking {
+        val rec = Fake(); rec.halves["a"] = Recognizer.Halves(l, q, false, true)
+        rec.gate("r").complete(song("Slower", 1f))
+        val p = PageReader(rec).start(a)
+        assertEquals("Titel von l", p.result.await().title)
+        assertEquals("r", p.photo.name)
+        assertNull(rec.started["l"])
+    }
+
+    @Test fun zwei_eigene_titel_sind_zwei_stuecke() = runBlocking {
+        val rec = Fake(); rec.halves["a"] = Recognizer.Halves(l, q, true, true)
+        rec.gate("l").complete(song("Silent Night", 6f)); rec.gate("r").complete(song("Stille Nacht", 6f))
+        val p = PageReader(rec).start(a)
+        assertEquals("Silent Night", p.result.await().title)
+        assertEquals("Stille Nacht", p.second?.second?.title)
+        // derselbe Titel als Kopfzeile auf beiden Hälften ist ein Lied
+        assertFalse(PageReader.twoSongs(song("Silent Night", 6f), song("SILENT NIGHT", 6f)))
+        // Schrift einer anderen Seite, die weiter oben ins Bild ragt
+        assertFalse(PageReader.twoSongs(song("Stan", 6f), Recognition("<x/>", "NELS", null, null, titleSize = 2f, titleAbove = 20f)))
+        assertFalse(PageReader.twoSongs(song("Stan", 6f), song("Refrain", 6f)))
     }
 
     @Test fun nochmal_bricht_nur_dieses_foto_ab() = runBlocking {

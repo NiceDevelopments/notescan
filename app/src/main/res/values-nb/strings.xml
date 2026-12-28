@@ -89,6 +89,9 @@
     <string name="note_eighth">åttedelsnote</string>
     <string name="note_sixteenth">sekstendelsnote</string>
     <string name="note_32nd">trettitodelsnote</string>
+    <string name="note_64th">sekstifiredelsnote</string>
+    <string name="note_128th">hundreogtjueåttedelsnote</string>
+    <string name="note_breve">brevis</string>
     <plurals name="chord_notes">
         <item quantity="one">akkord med %d tone</item>
         <item quantity="other">akkord med %d toner</item>

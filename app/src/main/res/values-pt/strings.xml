@@ -91,6 +91,9 @@
     <string name="note_eighth">colcheia</string>
     <string name="note_sixteenth">semicolcheia</string>
     <string name="note_32nd">fusa</string>
+    <string name="note_64th">semifusa</string>
+    <string name="note_128th">quartifusa</string>
+    <string name="note_breve">breve</string>
     <plurals name="chord_notes">
         <item quantity="one">acorde de %d nota</item>
         <item quantity="many">acorde de %d notas</item>

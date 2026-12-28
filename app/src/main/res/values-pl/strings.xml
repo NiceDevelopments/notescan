@@ -93,6 +93,9 @@
     <string name="note_eighth">ósemka</string>
     <string name="note_sixteenth">szesnastka</string>
     <string name="note_32nd">trzydziestodwójka</string>
+    <string name="note_64th">sześćdziesięcioczwórka</string>
+    <string name="note_128th">studwudziestoósemka</string>
+    <string name="note_breve">brevis</string>
     <plurals name="chord_notes">
         <item quantity="one">akord z %d dźwiękiem</item>
         <item quantity="few">akord z %d dźwiękami</item>

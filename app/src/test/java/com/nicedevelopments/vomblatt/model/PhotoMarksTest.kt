@@ -23,8 +23,8 @@ class PhotoMarksTest {
             id, staff, 1, start, NoteType.HALF, 0,
             listOf(Note(Pitch(0, if (staff == 0) 5 else 3, 0), imgX = x, imgY = if (staff == 0) 120f else 220f)),
         )
-        val m1 = Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), listOf(c(1, 0, 100f), c(2, 48, 200f), c(3, 0, 100f, 1)))
-        val m2 = Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), listOf(c(4, 0, 300f), c(5, 48, 400f), c(6, 0, 300f, 1)))
+        val m1 = Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), listOf(c(1, 0, 100f), c(2, 48.t, 200f), c(3, 0, 100f, 1)))
+        val m2 = Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), listOf(c(4, 0, 300f), c(5, 48.t, 400f), c(6, 0, 300f, 1)))
         return Score("T", 100, listOf(m1, m2))
     }
 
@@ -36,11 +36,37 @@ class PhotoMarksTest {
         val left = t("F", 98f, 75f); val right = t("G", 142f, 75f); val again = t("G", 141f, 75f)
         for (order in listOf(listOf(left, right), listOf(right, left), listOf(again, right, left))) {
             val c = PhotoMarks.place(score(), order, emptyList(), sys).chordSymbols
-            assertEquals(listOf(Triple(0, 0, "F"), Triple(0, 48, "G")), c.map { Triple(it.measure, it.tick, it.text) }.sortedBy { it.second })
+            assertEquals(listOf(Triple(0, 0, "F"), Triple(0, 48.t, "G")), c.map { Triple(it.measure, it.tick, it.text) }.sortedBy { it.second })
         }
         // Ist die nächste Note schon vergeben, bleibt der Akkord dort, wo er gelesen wurde
         val c = PhotoMarks.place(score(), listOf(left, right, t("C", 198f, 75f)), emptyList(), sys).chordSymbols
         assertEquals(listOf("F", "C"), c.sortedBy { it.tick }.map { it.text })
+    }
+
+    /** Skrjabin, 6. Sonate: Tempowort hoch über der ersten Zeile, verlesenes „cresc.“, Initiale des Komponisten */
+    @Test fun kopfzeile_gedruckter_noten() {
+        val name = OcrText("A. Skrjabin", 200f, 60f, 310f, 72f, listOf(OcrText("A.", 200f, 60f, 215f, 72f), OcrText("Skrjabin", 220f, 60f, 310f, 72f)))
+        val s = PhotoMarks.place(score(), listOf(t("Modéré.", 95f, 25f), t("CTesc. poco", 195f, 160f), name), emptyList(), sys)
+        assertEquals(listOf(WordKind.TEMPO, WordKind.CRESC), s.words.map { it.kind })
+        assertEquals("cresc. poco", s.words[1].text)
+        assertTrue(s.chordSymbols.isEmpty())
+        // ein Akkord mit Punkt bleibt einer, ein Name so weit oben wird keine Anweisung
+        val chords = OcrText("A. Dmaj7", 95f, 75f, 240f, 87f, listOf(OcrText("A.", 95f, 75f, 110f, 87f), OcrText("Dmaj7", 200f, 75f, 240f, 87f)))
+        assertEquals(2, PhotoMarks.place(score(), listOf(chords), emptyList(), sys).chordSymbols.size)
+        assertNull(WordKind.of("geschwind")); assertNull(WordKind.of("desc"))
+    }
+
+    @Test fun klammertext_und_dreimal() {
+        assertEquals(listOf(1, 2), PhotoMarks.voltasOf("1., 2."))
+        assertEquals(listOf(1, 2), PhotoMarks.voltasOf("1. 2."))
+        assertEquals(listOf(1, 2, 3), PhotoMarks.voltasOf("1.-3."))
+        assertEquals(listOf(3), PhotoMarks.voltasOf("3."))
+        assertTrue(PhotoMarks.voltasOf("12").isEmpty() && PhotoMarks.voltasOf("5 3 1").isEmpty())
+        assertEquals(listOf(3, 3, 4, 3, null, null), listOf("3x", "(3×)", "play 4 times", "3 mal", "13", "x").map { PhotoMarks.timesOf(it) })
+        val s = score().let { s -> s.copy(measures = listOf(s.measures[0].copy(volta = 1, voltaClosed = true, repeatEnd = true), s.measures[1].copy(volta = 2, voltaClosed = true))) }
+        assertEquals(listOf(listOf(1, 2), listOf(3)), PhotoMarks.place(s, listOf(t("1., 2.", 92f, 60f)), emptyList(), sys).measures.map { it.voltas })
+        assertEquals(listOf(listOf(1), listOf(2)), PhotoMarks.place(s, listOf(t("1.", 92f, 60f), t("2.", 285f, 60f)), emptyList(), sys).measures.map { it.voltas })
+        assertEquals(3, PhotoMarks.place(s, listOf(t("3x", 240f, 60f)), emptyList(), sys).measures[0].times)
     }
 
     @Test fun fingersaetze_werden_den_noten_zugeordnet() {
@@ -56,6 +82,24 @@ class PhotoMarksTest {
         assertEquals(listOf(1, 3, 5), fs) // C=1, E=3, G=5
         assertEquals(2, out.measures[0].chords.first { it.id == 2L }.notes.single().finger)
         assertEquals(out, ScoreJson.read(ScoreJson.write(out)))
+    }
+
+    /** „5 1“ dicht nebeneinander über einer Note ist ein Fingerwechsel; über zwei Noten sind es zwei Fingersätze */
+    @Test fun fingerwechsel() {
+        fun d(t: String, x: Float, y: Float) = OcrText(t, x - 3, y - 5, x + 3, y + 5)
+        val out = PhotoMarks.fingerings(score(), listOf(d("5", 95f, 85f), d("1", 104f, 85f), d("3", 200f, 85f)), sys)
+        val ns = out.measures[0].chords.associate { it.id to it.notes[0] }
+        assertEquals(listOf(5 to 1, 3 to null), listOf(ns[1L]!!, ns[2L]!!).map { it.finger to it.finger2 })
+        assertEquals(out, ScoreJson.read(ScoreJson.write(out)))
+    }
+
+    @Test fun unbekannte_anweisung_fuer_das_sicherheitsnetz() {
+        val two = sys + SystemGeom(400f, 440f, 500f, 540f, 20f, 500f, 10f)
+        fun l(s: String, y: Float) = OcrText(s, 60f, y, 260f, y + 14f, s.split(" ").mapIndexed { i, w -> OcrText(w, 60f + 40 * i, y, 95f + 40 * i, y + 14f) })
+        val hit = l("the melody well marked", 163f)
+        assertEquals(1, PhotoMarks.unreadText(listOf(hit), two).size)
+        // Titel über der ersten Zeile, Akkorde, bekannte Wörter und Fußzeile nicht
+        assertEquals(0, PhotoMarks.unreadText(listOf(l("Lied ohne Worte", 60f), l("Am7 Dm7 G7", 370f), l("poco a poco cresc.", 163f), l("Copyright by somebody", 580f)), two).size)
     }
 
     private fun word(s: String, look: ChordLook?) = OcrText(s, 0f, 0f, 20f, 12f, look = look)
@@ -93,7 +137,7 @@ class PhotoMarksTest {
         val flat = bar(0, Pitch(6, 2, -1), Pitch(1, 3, 0), Pitch(3, 3, 0)) // B♭ D F
         val plain = bar(0, Pitch(6, 2, 0), Pitch(3, 3, 1), Pitch(5, 3, 0)) // B D♯ A
         val none = bar(0, Pitch(0, 3, 0), Pitch(4, 3, 0))
-        fun check(read: String, k: ChordLook?, m: Measure) = PhotoMarks.checked(read, k, m, 0, 96)
+        fun check(read: String, k: ChordLook?, m: Measure) = PhotoMarks.checked(read, k, m, 0, 96.t)
         assertEquals("Bb", check("B", look('B', 0.95f), none)) // klar im Bild
         assertEquals("Bb", check("B", null, flat)) // B♭ im Bass, kein B: kann kein B-Dur sein
         assertEquals("Bb7", check("B7", look('B', 0.2f), flat))
@@ -115,19 +159,19 @@ class PhotoMarksTest {
     /** Auf unscharfen Fotos verschmilzt „E♭“ zu „B“. */
     @Test fun es_als_b_gelesen() {
         val es = Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), listOf(Chord(1, 1, 1, 0, NoteType.WHOLE, 0, listOf(Note(Pitch(2, 3, -1)), Note(Pitch(4, 3, 0)), Note(Pitch(6, 3, -1))))))
-        assertEquals("Eb7", PhotoMarks.checked("B7", look('E', 0.7f), es, 0, 96))
+        assertEquals("Eb7", PhotoMarks.checked("B7", look('E', 0.7f), es, 0, 96.t))
         // die Quinte B♭ klingt hier länger als der Grundton
         val melody = Measure(4, 4, -1, listOf(Clef.TREBLE, Clef.BASS), es.chords + Chord(2, 0, 0, 0, NoteType.WHOLE, 0, listOf(Note(Pitch(6, 4, -1)))))
-        assertEquals("Eb", PhotoMarks.checked("B", look('E', 0.999f), melody, 0, 96))
+        assertEquals("Eb", PhotoMarks.checked("B", look('E', 0.999f), melody, 0, 96.t))
         val b = Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), listOf(Chord(1, 1, 1, 0, NoteType.WHOLE, 0, listOf(Note(Pitch(6, 2, 0)), Note(Pitch(3, 3, 1))))))
-        assertEquals("B7", PhotoMarks.checked("B7", look('E', 0.7f), b, 0, 96))
+        assertEquals("B7", PhotoMarks.checked("B7", look('E', 0.7f), b, 0, 96.t))
         // „F“ und „D“ statt „E♭“: nur mit klarem ♭ im Bild und passenden Noten
-        assertEquals("Eb", PhotoMarks.checked("F", look('E', 0.999f), es, 0, 96))
-        assertEquals("F", PhotoMarks.checked("F", look('E', 0.6f), es, 0, 96))
-        assertEquals("Dm", PhotoMarks.checked("Dm", ChordLook('B', 0.954f, 0.976f, 0f), es, 0, 96))
+        assertEquals("Eb", PhotoMarks.checked("F", look('E', 0.999f), es, 0, 96.t))
+        assertEquals("F", PhotoMarks.checked("F", look('E', 0.6f), es, 0, 96.t))
+        assertEquals("Dm", PhotoMarks.checked("Dm", ChordLook('B', 0.954f, 0.976f, 0f), es, 0, 96.t))
         val f = Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), listOf(Chord(1, 1, 1, 0, NoteType.WHOLE, 0, listOf(Note(Pitch(3, 3, 0)), Note(Pitch(5, 3, 0)), Note(Pitch(0, 4, 0))))))
-        assertEquals("F", PhotoMarks.checked("F", look('E', 0.999f), f, 0, 96))
-        assertEquals("F", PhotoMarks.checked("F", look('H', 0.999f), es, 0, 96))
+        assertEquals("F", PhotoMarks.checked("F", look('E', 0.999f), f, 0, 96.t))
+        assertEquals("F", PhotoMarks.checked("F", look('H', 0.999f), es, 0, 96.t))
     }
 
     /** Gideon zu „Stay Together“ (27.12.): „C(sus4)“ blieb als Zeichnung stehen. Lesungen vom Pixel und übliche Schreibweisen anderer Verlage. */
@@ -154,16 +198,16 @@ class PhotoMarksTest {
         val c = Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), listOf(Chord(1, 1, 1, 0, NoteType.WHOLE, 0, listOf(Note(Pitch(0, 3, 0)), Note(Pitch(2, 3, 0)), Note(Pitch(4, 3, 0))))))
         for (read in 'A'..'H') for (seen in 'A'..'H') for (bass in 'A'..'H') for (kind in listOf("", "m", "dim", "7")) for (sign in listOf("", "b", "#")) for ((flat, sharp) in listOf(0f to 0f, 0.95f to 0f, 0f to 0.95f, 0.5f to 0.5f)) {
             val k = look(seen, flat, sharp, look(seen, flat, sharp))
-            for (text in listOf("$read$sign$kind", "$read$sign$kind/$bass")) assertTrue(PhotoMarks.checked(text, k, c, 0, 96).isNotEmpty())
+            for (text in listOf("$read$sign$kind", "$read$sign$kind/$bass")) assertTrue(PhotoMarks.checked(text, k, c, 0, 96.t).isNotEmpty())
         }
     }
 
     /** Achtel im Abstand von 2,5 Linienabständen: Breite Akkorde treffen nur, wenn die App merkt, ob sie mittig oder linksbündig stehen. */
     @Test fun breite_akkorde_mittig_oder_linksbuendig() {
-        val eighths = (0 until 8).map { i -> Chord(i + 1L, 0, 1, i * 12, NoteType.EIGHTH, 0, listOf(Note(Pitch(0, 5, 0), imgX = 100f + 25 * i, imgY = 120f))) }
+        val eighths = (0 until 8).map { i -> Chord(i + 1L, 0, 1, i * 12.t, NoteType.EIGHTH, 0, listOf(Note(Pitch(0, 5, 0), imgX = 100f + 25 * i, imgY = 120f))) }
         val s = Score("T", 100, listOf(Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), eighths)))
-        val want = listOf(ChordSymbol(0, 12, "Am/G"), ChordSymbol(0, 48, "Em/B"), ChordSymbol(0, 84, "Dm/C"))
-        fun at(c: ChordSymbol) = 100f + 25 * (c.tick / 12)
+        val want = listOf(ChordSymbol(0, 12.t, "Am/G"), ChordSymbol(0, 48.t, "Em/B"), ChordSymbol(0, 84.t, "Dm/C"))
+        fun at(c: ChordSymbol) = 100f + 25 * (c.tick / 12.t)
         assertEquals(want, PhotoMarks.place(s, want.map { t(it.text, at(it) - 20, 75f) }, emptyList(), sys).chordSymbols)
         assertEquals(want, PhotoMarks.place(s, want.map { t(it.text, at(it) - 5, 75f) }, emptyList(), sys).chordSymbols)
     }
@@ -188,7 +232,7 @@ class PhotoMarksTest {
         )
         assertEquals(1, s.words.first { it.kind == WordKind.UNA_CORDA }.staff)
         assertEquals(80, s.tempo) // Andante, weil keine Metronomzahl vom Blatt
-        assertEquals(listOf(Hairpin(0, 0, 0, 96, true)), s.hairpins)
+        assertEquals(listOf(Hairpin(0, 0, 0, 96.t, true)), s.hairpins)
         assertEquals(100, PhotoMarks.place(score(), texts, pins, sys, hasSheetTempo = true).tempo)
         // F-Dur: „B“ ohne ♭ gelesen ist der B♭-Akkord; „Bb“ bleibt, in C-Dur bleibt „B“
         val f = score().let { sc -> sc.copy(measures = sc.measures.map { it.copy(fifths = -1) }) }

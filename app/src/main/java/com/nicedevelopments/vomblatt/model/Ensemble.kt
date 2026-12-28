@@ -172,7 +172,7 @@ object PartNames {
                     return shifts[staff]?.sounding(w, key) ?: w
                 }
                 m.copy(fifths = key, chords = m.chords.map { c ->
-                    c.copy(notes = c.notes.map { it.copy(pitch = move(it.pitch, c.staff)) }, graces = c.graces.map { move(it, c.staff) })
+                    c.copy(notes = c.notes.map { it.copy(pitch = move(it.pitch, c.staff)) }, graces = c.graces.map { g -> g.map { move(it, c.staff) } })
                 })
             },
         )

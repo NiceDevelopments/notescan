@@ -1,33 +1,52 @@
 package com.nicedevelopments.vomblatt.model
 
-/** Zeiteinheit im ganzen Modell: Ticks pro Viertelnote. Teilbar durch 2, 3, 4, 8 – reicht für Triolen. */
-const val TPQ = 24
+/** Zeiteinheit im ganzen Modell: Ticks pro Viertelnote. Teilbar durch 32, 3, 5 und 7 – Triolen, Quintolen, Septolen und 128stel gehen genau auf. */
+const val TPQ = 3360
 
-/** Notenschlüssel; [bottom]: Stammtonnummer der untersten Notenlinie. TREBLE_8 = Violinschlüssel mit 8 darunter (Tenor im Chor). */
-enum class Clef(val bottom: Int, val sign: String, val line: Int) {
-    TREBLE(30, "G", 2), BASS(18, "F", 4), ALTO(24, "C", 3), TENOR(22, "C", 4), TREBLE_8(23, "G", 2);
+/**
+ * Notenschlüssel; [bottom]: Stammtonnummer der untersten Notenlinie, [octave]: kleine 8 darunter (−1) oder darüber (+1).
+ * TREBLE_8 = Violinschlüssel mit 8 darunter (Tenor im Chor).
+ */
+enum class Clef(val bottom: Int, val sign: String, val line: Int, val octave: Int = 0) {
+    TREBLE(30, "G", 2), BASS(18, "F", 4), ALTO(24, "C", 3), TENOR(22, "C", 4), TREBLE_8(23, "G", 2, -1),
+    TREBLE_UP(37, "G", 2, 1), BASS_8(11, "F", 4, -1), BASS_UP(25, "F", 4, 1), FRENCH(32, "G", 1),
+    SOPRANO(28, "C", 1), MEZZO(26, "C", 2), BARITONE(20, "F", 3), SUBBASS(16, "F", 5), PERCUSSION(30, "percussion", 3);
 
-    /** Versatz der Vorzeichen gegenüber dem Violinschlüssel, in Stammtönen. */
-    val keyShift: Int get() = when (this) { TREBLE -> 0; BASS -> -14; ALTO, TENOR, TREBLE_8 -> -7 }
+    /** Versatz der Vorzeichen gegenüber dem Violinschlüssel, in Stammtönen (ganze Oktaven, sodass sie im System stehen). */
+    val keyShift: Int get() = -7 * Math.floorDiv(30 - bottom - 1 + 6, 7)
 
     companion object {
         fun of(sign: String?, line: Int?, octave: Int): Clef = when (sign?.trim()?.uppercase()) {
-            "F" -> BASS
-            "C" -> if (line == 4) TENOR else ALTO
-            else -> if (octave < 0) TREBLE_8 else TREBLE
+            "F" -> when { line == 3 -> BARITONE; line == 5 -> SUBBASS; octave < 0 -> BASS_8; octave > 0 -> BASS_UP; else -> BASS }
+            "C" -> when (line) { 1 -> SOPRANO; 2 -> MEZZO; 4 -> TENOR; 5 -> BARITONE; else -> ALTO }
+            "PERCUSSION" -> PERCUSSION
+            else -> when { octave < 0 -> TREBLE_8; octave > 0 -> TREBLE_UP; line == 1 -> FRENCH; else -> TREBLE }
         }
     }
 }
 
-enum class NoteType(val ticks: Int, val xml: String, val label: String) {
-    WHOLE(96, "whole", "Ganze"),
-    HALF(48, "half", "Halbe"),
-    QUARTER(24, "quarter", "Viertel"),
-    EIGHTH(12, "eighth", "Achtel"),
-    SIXTEENTH(6, "16th", "Sechzehntel"),
-    THIRTY_SECOND(3, "32nd", "Zweiunddreißigstel");
+/** Gedruckte Form des Taktstrichs am Ende eines Takts (Wiederholung und Schluss stehen für sich in [Measure]). */
+enum class BarStyle(val xml: String) {
+    NORMAL("regular"), DOUBLE("light-light"), DASHED("dashed"), DOTTED("dotted"), HEAVY("heavy"), TICK("tick"), SHORT("short"), NONE("none");
 
-    val beams: Int get() = when (this) { EIGHTH -> 1; SIXTEENTH -> 2; THIRTY_SECOND -> 3; else -> 0 }
+    companion object { fun of(s: String?): BarStyle = entries.firstOrNull { it.xml == s?.trim() } ?: NORMAL }
+}
+
+enum class NoteType(val ticks: Int, val xml: String, val label: String) {
+    BREVE(TPQ * 8, "breve", "Doppelganze"),
+    WHOLE(TPQ * 4, "whole", "Ganze"),
+    HALF(TPQ * 2, "half", "Halbe"),
+    QUARTER(TPQ, "quarter", "Viertel"),
+    EIGHTH(TPQ / 2, "eighth", "Achtel"),
+    SIXTEENTH(TPQ / 4, "16th", "Sechzehntel"),
+    THIRTY_SECOND(TPQ / 8, "32nd", "Zweiunddreißigstel"),
+    SIXTY_FOURTH(TPQ / 16, "64th", "Vierundsechzigstel"),
+    HUNDRED_28TH(TPQ / 32, "128th", "Hundertachtundzwanzigstel");
+
+    val beams: Int get() = when (this) { EIGHTH -> 1; SIXTEENTH -> 2; THIRTY_SECOND -> 3; SIXTY_FOURTH -> 4; HUNDRED_28TH -> 5; else -> 0 }
+
+    /** Ganze und Doppelganze haben keinen Hals. */
+    val stemless: Boolean get() = this == WHOLE || this == BREVE
 
     companion object {
         fun fromXml(s: String?): NoteType? = entries.firstOrNull { it.xml == s }
@@ -38,7 +57,7 @@ enum class NoteType(val ticks: Int, val xml: String, val label: String) {
                 if (t == n.ticks * 3 / 2) return n to 1
                 if (t == n.ticks * 7 / 4) return n to 2
             }
-            return (entries.firstOrNull { it.ticks <= t } ?: THIRTY_SECOND) to 0
+            return (entries.firstOrNull { it.ticks <= t } ?: HUNDRED_28TH) to 0
         }
     }
 }
@@ -95,7 +114,30 @@ data class Note(
      *  (im Original-Layout steht er dann genau dort, z. B. in einem Bleistiftkreis). */
     val fingerDx: Float? = null,
     val fingerDy: Float? = null,
+    /** Stummer Fingerwechsel: der Finger, der danach auf der Taste liegt („4–5“). */
+    val finger2: Int? = null,
+    val head: Head = Head.NORMAL,
+    /** Nur auf Blättern mit [Sheet]: Vorzeichen gedruckt, Kopfmitte ab Taktanfang in Linienabständen. */
+    val printed: Boolean = false,
+    val at: Float? = null,
 )
+
+/** Kopfform: Kreuz (Geräusch, Sprechgesang), Raute (Flageolett), Dreieck, Schrägstrich (Rhythmus), Klammern (Ton nur angedeutet) … */
+enum class Head { NORMAL, CROSS, CIRCLE_X, DIAMOND, TRIANGLE, SLASH, SQUARE, PAREN }
+
+/**
+ * Vorschlag vor einem Akkord (oder Nachschlag dahinter, [after]). [slash]: durchgestrichen = ganz kurz vor dem Schlag;
+ * ohne Strich nimmt ein einzelner Vorschlag der Hauptnote seinen Wert [type] weg.
+ */
+data class Grace(val notes: List<Pitch>, val slash: Boolean = true, val type: NoteType = NoteType.EIGHTH, val after: Boolean = false,
+    /** Nur auf Blättern mit [Sheet]: Lage, System je Ton, Köpfe. */
+    val place: Place? = null, val staves: List<Int> = emptyList(), val heads: List<Note> = emptyList()) {
+    fun map(f: (Pitch) -> Pitch) = copy(notes = notes.map(f))
+}
+
+/** Zeichen von einem Akkord bis zu einem anderen: Trillerlinie, Glissando (Tastenlauf), Portamento (Schleifer der Stimme), Klang ausklingen lassen. */
+enum class SpanKind { TRILL, GLISSANDO, SLIDE }
+data class Span(val from: Long, val to: Long, val kind: SpanKind)
 
 enum class Beam { NONE, BEGIN, CONTINUE, END }
 
@@ -103,7 +145,20 @@ enum class Beam { NONE, BEGIN, CONTINUE, END }
  * Zeichen an einem Akkord, die über Akzent und Staccato hinausgehen.
  * MORDENT = Pralltriller nach unten (MusicXML „mordent“), PRALL = nach oben („inverted-mordent“).
  */
-enum class Orn { TENUTO, STACCATISSIMO, MARCATO, FERMATA, TRILL, MORDENT, PRALL, TURN, TURN_INV, ARPEGGIO, TREMOLO, BREATH }
+enum class Orn {
+    TENUTO, STACCATISSIMO, MARCATO, FERMATA, TRILL, MORDENT, PRALL, TURN, TURN_INV, ARPEGGIO, TREMOLO, BREATH,
+    /** Zusätze zu FERMATA (eckig = lang, spitz = kurz), ARPEGGIO (von oben nach unten) und PRALL bzw. MORDENT (mehr Wechsel). */
+    FERMATA_SHORT, FERMATA_LONG, ARPEGGIO_DOWN, PRALL_LONG,
+    /** Eckige Klammer: ausdrücklich nicht brechen. */
+    NON_ARPEGGIO,
+    CAESURA,
+    /** Tremolo zwischen zwei Akkorden: erster und zweiter. */
+    TREMOLO_TO, TREMOLO_FROM,
+    SCHLEIFER,
+    // Spielanweisungen für Streicher, Bläser, Orgel
+    DOWN_BOW, UP_BOW, HARMONIC, OPEN, STOPPED, SNAP_PIZZ, LH_PIZZ, THUMB, TOE, HEEL, TOE_LEFT, HEEL_LEFT, DOUBLE_TONGUE, TRIPLE_TONGUE,
+    FALL, DOIT, SCOOP, PLOP, LET_RING,
+}
 
 /** Ein Ereignis einer Stimme: Einzelton, Akkord oder (ohne Noten) Pause. */
 data class Chord(
@@ -123,10 +178,18 @@ data class Chord(
     val orn: Set<Orn> = emptySet(),
     /** Triole, Quintole …: Zahl der „tatsächlichen“ Noten (3 bei einer Triole), 0 = keine. */
     val tuplet: Int = 0,
-    /** Vorschläge (kurz, vor dem Schlag) direkt vor diesem Akkord. */
-    val graces: List<Pitch> = emptyList(),
-    /** Oktavierung: +1 = 8va (klingt eine Oktave höher als notiert), −1 = 8vb. Tonhöhen sind klingend. */
+    /** Vorschläge direkt vor diesem Akkord, Nachschläge direkt dahinter. */
+    val graces: List<Grace> = emptyList(),
+    /** Oktavierung: +1 = 8va (klingt eine Oktave höher als notiert), −1 = 8vb, ±2 = 15ma/15mb. Tonhöhen sind klingend. */
     val ottava: Int = 0,
+    /** Zahl der Schrägbalken beim Tremolo (1 = Achtel, 2 = Sechzehntel, 3 = Zweiunddreißigstel). */
+    val strokes: Int = 3,
+    /** Vorzeichen über bzw. unter einer Verzierung: Halbtöne für den oberen bzw. unteren Nebenton, null = nach der Tonart. */
+    val ornAbove: Int? = null,
+    val ornBelow: Int? = null,
+    /** Nur auf Blättern mit [Sheet]: Anschlagstärke nach dem Lautstärkezeichen dieser Stimme (0 = keine Angabe) und gedruckte Lage. */
+    val level: Int = 0,
+    val place: Place? = null,
 ) {
     val isRest: Boolean get() = notes.isEmpty()
     val end: Int get() = start + duration
@@ -152,7 +215,29 @@ data class Measure(
     val clefChanges: List<ClefChange> = emptyList(),
     /** Wirkliche Länge in Ticks bei unvollständigen Takten (Auftakt, geteilter Takt – siehe [Upbeat]), 0 = voller Takt. */
     val actual: Int = 0,
+    /** Weitere Nummern derselben Volta-Klammer: „1., 2.“ → [volta] 1, hier 2. */
+    val voltaMore: List<Int> = emptyList(),
+    /** So oft wird der Abschnitt gespielt, der hier endet („3×“); 0 = wie üblich zweimal. */
+    val times: Int = 0,
+    /** Faulenzer 𝄎: System → so viele Takte zurück steht das Vorbild. Die Töne stehen als Kopie in [chords] – siehe [SameBars]. */
+    val same: Map<Int, Int> = emptyMap(),
+    /** Form des Taktstrichs dahinter. */
+    val bar: BarStyle = BarStyle.NORMAL,
+    /** Taktart als Zeichen gedruckt: 1 = C, 2 = ₵, 0 = Zahlen. */
+    val timeSign: Int = 0,
+    /** Fermate über dem Taktstrich: kurze Stille nach dem Takt. */
+    val barFermata: Boolean = false,
+    /** Gedruckte Systeme und Zeichen, wenn sich das Blatt nicht auf zwei Systeme bringen lässt. */
+    val sheet: Sheet? = null,
 ) {
+    /** Durchgänge, in denen dieser Schluss gespielt wird (leer = keine Klammer). */
+    val voltas: List<Int> get() = if (volta == 0) emptyList() else listOf(volta) + voltaMore
+
+    /** Beschriftung der Klammer: „1.“, „1., 2.“, „1.–3.“ */
+    val voltaLabel: String get() = voltas.sorted().let { v ->
+        if (v.size > 2 && v.last() - v.first() == v.size - 1) "${v.first()}.–${v.last()}." else v.joinToString(", ") { "$it." }
+    }
+
     /** Länge nach der Taktart. */
     val full: Int get() = beats * TPQ * 4 / beatType
 
@@ -169,12 +254,15 @@ data class Measure(
      * den Rest füllt die andere. Lücken zählen nur, wenn eine Stimme vor dem Taktende aufhört.
      */
     fun imbalance(staff: Int): Int {
+        if (sheet != null) return 0      // dort füllen alle Systeme zusammen den Takt
         val here = chords.filter { it.staff == staff && !it.wholeMeasureRest }
         if (here.isEmpty()) return 0
         val over = here.maxOf { it.end } - length
         if (over > 0) return -over
         if (chords.any { it.staff == staff && it.wholeMeasureRest }) return 0
         if (here.groupBy { it.voice }.values.all { v -> v.maxOf { it.end } == length }) return 0
+        // Balken wandern zwischen den Händen: Was hier fehlt, steht im anderen System
+        if (staff < 2 && here.count { it.beam == Beam.BEGIN } != here.count { it.beam == Beam.END }) return 0
         var at = 0
         var gap = 0
         for (c in here.sortedBy { it.start }) {
@@ -190,8 +278,8 @@ data class Measure(
 
 enum class PedalType { DOWN, CHANGE, UP }
 
-/** Haltepedal an einer Stelle: Takt (Index) und Ticks ab Taktbeginn. */
-data class PedalMark(val measure: Int, val tick: Int, val type: PedalType)
+/** Haltepedal an einer Stelle: Takt (Index) und Ticks ab Taktbeginn. [sign]: als Zeichen gedruckt („Ped.“ bzw. ✽), sonst als Linie. */
+data class PedalMark(val measure: Int, val tick: Int, val type: PedalType, val sign: Boolean = false)
 
 /** Lautstärkezeichen („p“, „mf“, „sfz“ …) oder Zusatz („dolce“, „più“) an einer Taktstelle. */
 data class DynamicMark(val measure: Int, val tick: Int, val staff: Int, val text: String) {
@@ -208,72 +296,6 @@ data class DynamicMark(val measure: Int, val tick: Int, val staff: Int, val text
 
 /** Bindebogen (Legato) vom einen zum anderen Akkord derselben Hand. */
 data class Slur(val from: Long, val to: Long)
-
-/** Bedeutung einer Spielanweisung in Worten. */
-enum class WordKind {
-    TEMPO, RIT, ACCEL, A_TEMPO, CRESC, DIM, SIM, UNA_CORDA, TRE_CORDE,
-    FINE, DC, DC_AL_CODA, DS, DS_AL_CODA, TO_CODA, CODA, SEGNO, REHEARSAL;
-
-    /** Steht über dem System (sonst zwischen bzw. unter den Systemen). */
-    val above: Boolean get() = this !in setOf(CRESC, DIM, SIM, UNA_CORDA, TRE_CORDE)
-
-    companion object {
-        private fun norm(s: String) = s.lowercase().replace(Regex("[\\s.]+"), " ").trim()
-
-        /** Tempowörter mit ungefährer Metronomzahl (Mitte des üblichen Bereichs). */
-        val TEMPO_BPM = linkedMapOf(
-            "prestissimo" to 200, "presto" to 176, "vivacissimo" to 172, "vivace" to 156, "vivo" to 156,
-            "allegro molto" to 152, "allegro moderato" to 118, "allegretto" to 112, "allegro" to 132,
-            "moderato" to 108, "andantino" to 92, "andante" to 80, "adagietto" to 72, "adagio" to 66,
-            "larghetto" to 60, "lento" to 56, "largo" to 50, "grave" to 40,
-            "sehr schnell" to 176, "schnell" to 144, "lebhaft" to 138, "frisch" to 126, "bewegt" to 112,
-            "mäßig" to 100, "gemächlich" to 88, "ruhig" to 76, "langsam" to 60, "sehr langsam" to 48,
-        )
-
-        /** Tempowörter ohne eigene Zahl; sie stehen nur im Notenbild. */
-        private val FEEL = setOf("slower", "faster", "slowly", "langsamer", "schneller", "ruhiger", "swing", "shuffle", "rubato", "freely", "frei", "ballad", "meno mosso", "più mosso", "piu mosso")
-
-        /** Formteile, auch mit Nummer („Verse 2“). */
-        private val SECTION = Regex("(intro|verse|vers|strophe|chorus|refrain|pre-?chorus|bridge|interlude|outro|ending|solo|vorspiel|zwischenspiel|nachspiel|schluss|couplet|estribillo|estrofa|ritornello|strofa)( ?\\d)?:?")
-
-        /** Erkennt eine Anweisung (Groß-/Kleinschreibung und Punkte egal); null = keine bekannte. */
-        fun of(text: String): WordKind? {
-            val t = norm(text)
-            if (t.isEmpty()) return null
-            fun has(vararg w: String) = w.any { t == it || t.startsWith("$it ") || t.endsWith(" $it") || t.contains(" $it ") }
-            return when {
-                t.startsWith("d c") || t.startsWith("dc ") || t == "dc" || t.startsWith("da capo") ->
-                    if (t.contains("coda")) DC_AL_CODA else DC
-                t.startsWith("d s") || t.startsWith("ds ") || t == "ds" || t.startsWith("dal segno") ->
-                    if (t.contains("coda")) DS_AL_CODA else DS
-                t == "fine" -> FINE
-                has("to coda", "al coda") && !t.startsWith("d") -> TO_CODA
-                t == "coda" -> CODA
-                t == "segno" -> SEGNO
-                has("a tempo", "tempo i", "tempo primo", "tempo 1") -> A_TEMPO
-                has("rit", "ritard", "ritardando", "rall", "rallentando", "riten", "ritenuto", "allarg", "allargando", "rallent") -> RIT
-                has("accel", "accelerando", "string", "stringendo") -> ACCEL
-                has("cresc", "crescendo") -> CRESC
-                has("dim", "decresc", "diminuendo", "decrescendo", "morendo", "smorz", "smorzando") -> DIM
-                has("sim", "simile") -> SIM
-                has("una corda", "u c") -> UNA_CORDA
-                has("tre corde", "tutte le corde", "t c") -> TRE_CORDE
-                t in FEEL -> TEMPO
-                SECTION.matches(t) -> REHEARSAL
-                TEMPO_BPM.keys.any { t == it || t.startsWith("$it ") } -> TEMPO
-                else -> null
-            }
-        }
-
-        fun tempoOf(text: String): Int? {
-            val t = norm(text)
-            return TEMPO_BPM.entries.firstOrNull { t == it.key || t.startsWith(it.key + " ") }?.value
-        }
-    }
-}
-
-/** Spielanweisung in Worten an einer Taktstelle (Text wie auf dem Blatt). */
-data class WordMark(val measure: Int, val tick: Int, val staff: Int, val text: String, val kind: WordKind)
 
 /** Akkordsymbol über dem System („C“, „Am“, „F/G“, „B♭“). */
 data class ChordSymbol(val measure: Int, val tick: Int, val text: String)
@@ -305,15 +327,21 @@ data class Score(
     val below: Below? = null,
     /** Mehrstimmiger Satz mit eigenen Namen, Klammern und transponierenden Instrumenten – null: Klavier, höchstens mit einer weiteren Stimme. */
     val ensemble: Ensemble? = null,
+    val spans: List<Span> = emptyList(),
 ) {
+    /** Klaviersatz über mehr als zwei Systeme ([Sheet]): gerade Systeme rechte Hand, ungerade linke. */
+    val grand: Boolean by lazy { measures.any { it.sheet != null } }
+
     /** Notenzeilen von oben nach unten, wie sie auf dem Blatt stehen. */
     val rows: List<Int> by lazy {
+        if (grand) return@lazy Sheet.ORDER.filter { it in staves }
         ensemble?.lines?.map { it.staff }?.filter { it in staves }?.let { r -> r + (staves - r.toSet()) }
             ?: (staves.filter { it >= 2 && it != below?.staff } + staves.filter { it < 2 } + listOfNotNull(below?.staff?.takeIf { it in staves }))
     }
 
     /** Systeme, deren tiefster Ton als Bass zählt (Akkorde, Tonart). */
     val bassStaves: Set<Int> by lazy {
+        if (grand) return@lazy setOf(1, 3)
         if (ensemble == null) setOfNotNull(1, below?.staff)
         else if (1 in rows) rows.drop(rows.indexOf(1)).toSet() else setOfNotNull(rows.lastOrNull())
     }
@@ -333,7 +361,7 @@ data class Score(
         if (shifts.isEmpty()) this else copy(measures = measures.map { m ->
             m.copy(chords = m.chords.map { c ->
                 val s = shifts[c.staff] ?: return@map c
-                c.copy(notes = c.notes.map { it.copy(pitch = s.written(it.pitch, m.fifths)) }, graces = c.graces.map { s.written(it, m.fifths) })
+                c.copy(notes = c.notes.map { it.copy(pitch = s.written(it.pitch, m.fifths)) }, graces = c.graces.map { g -> g.map { s.written(it, m.fifths) } })
             })
         })
     }
@@ -365,11 +393,20 @@ data class Score(
     /** Als was der dritte Knopf gilt (null: nur Klavier). Stehen Stimmen über einer Orgel, gehört deren Pedal zur linken Hand. */
     val third: Third? by lazy {
         when {
-            ensemble != null -> null
+            ensemble != null || grand -> null
             staves.any { it >= 2 && it != below?.staff } -> if (lyrics.isNotEmpty()) Third.SONG else Third.MELODY
             below == null -> null
             else -> if (below.pedal) Third.PEDAL else Third.BASS
         }
+    }
+
+    /** System, unter dem der Liedtext steht: das oberste, in dem zu (fast) jeder Silbe eine Note beginnt; über einem Klavier die Singstimme. */
+    val sungStaff: Int by lazy {
+        val at = lyrics.map { it.measure to it.tick }.distinct()
+        val on = measures.mapIndexed { i, m -> m.chords.filter { !it.isRest }.map { Triple(it.staff, i, it.start) } }.flatten().toSet()
+        fun hits(st: Int) = at.count { Triple(st, it.first, it.second) in on }
+        val best = rows.maxOfOrNull { hits(it) } ?: 0
+        rows.firstOrNull { (it != 1 || ensemble != null) && hits(it) >= 0.9f * best } ?: rows.firstOrNull() ?: 0
     }
 
     /** Taktzahl je Takt, wie auf dem Blatt gezählt (Auftakt = 0). */

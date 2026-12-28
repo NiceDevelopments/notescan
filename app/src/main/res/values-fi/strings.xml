@@ -89,6 +89,9 @@
     <string name="note_eighth">kahdeksasosanuotti</string>
     <string name="note_sixteenth">kuudestoistaosanuotti</string>
     <string name="note_32nd">kolmaskymmeneskahdesosanuotti</string>
+    <string name="note_64th">kuudeskymmenesneljäsosanuotti</string>
+    <string name="note_128th">sadaskahdeskymmeneskahdeksasosanuotti</string>
+    <string name="note_breve">brevis</string>
     <plurals name="chord_notes">
         <item quantity="one">sointu, %d sävel</item>
         <item quantity="other">sointu, %d säveltä</item>

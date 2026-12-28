@@ -17,7 +17,7 @@ class MidiFileTest {
         fun tag() = String(b, i, 4).also { i += 4 }
         fun vlq(): Int { var v = 0; while (true) { val x = u8(); v = (v shl 7) or (x and 0x7F); if (x < 0x80) return v } }
         assertEquals("MThd", tag()); assertEquals(6, u32())
-        assertEquals(1, (u8() shl 8) or u8()); val n = (u8() shl 8) or u8(); assertEquals(480, (u8() shl 8) or u8())
+        assertEquals(1, (u8() shl 8) or u8()); val n = (u8() shl 8) or u8(); assertEquals(MidiFile.PPQ, (u8() shl 8) or u8())
         val tracks = List(n) {
             assertEquals("MTrk", tag()); val stop = u32() + i
             val evs = ArrayList<Pair<Int, ByteArray>>(); var t = 0
@@ -48,10 +48,10 @@ class MidiFileTest {
         var s = 0.0; var at = 0; var us = 500_000.0
         for ((t, d) in p.tracks[0]) if (d[0].toInt() == -1 && d[1].toInt() == 0x51) {
             if (t >= tick) break
-            s += (t - at) * us / 480 / 1e6; at = t
+            s += (t - at) * us / MidiFile.PPQ / 1e6; at = t
             us = (((d[3].toInt() and 255) shl 16) or ((d[4].toInt() and 255) shl 8) or (d[5].toInt() and 255)).toDouble()
         }
-        return s + (tick - at) * us / 480 / 1e6
+        return s + (tick - at) * us / MidiFile.PPQ / 1e6
     }
 
     private fun load(path: String) = File("src/test/resources/$path").inputStream().use { MusicXml.parse(it) }
@@ -73,25 +73,25 @@ class MidiFileTest {
         assertTrue("Prüfblatt hat Tempowechsel", perf.timeline.any { pm -> pm.stretches().any { it.second > 1.05 } })
         val p = parse(MidiFile.write(s, perf, 80))
         val got = p.tracks[1].filter { it.second[0].toInt() and 0xF0 == 0x90 }.map { it.first }.toSet()
-        var start = 0
+        var start = 0; fun ppq(t: Int) = Math.round(t.toDouble() * MidiFile.PPQ / TPQ).toInt()
         for (pm in perf.timeline) {
             val m = s.measures[pm.measureIndex]
             for (c in m.chords) if (c.staff == 0 && !c.isRest && c.orn.isEmpty() && c.notes.any { !it.tieStop })
-                assertTrue("Takt ${pm.measureIndex + 1}, ${c.start}", (start + c.start) * 20 in got)
+                assertTrue("Takt ${pm.measureIndex + 1}, ${c.start}", ppq(start + c.start) in got)
             start += m.length
         }
     }
 
     @Test fun haltebogen_ist_ein_ton_und_pedal() {
-        fun n(start: Int, ts: Boolean, te: Boolean, id: Long) = Chord(id = id, staff = 0, voice = 1, start = start, duration = 48,
+        fun n(start: Int, ts: Boolean, te: Boolean, id: Long) = Chord(id = id, staff = 0, voice = 1, start = start, duration = 48.t,
             type = NoteType.HALF, dots = 0, notes = listOf(Note(Pitch(0, 4, 0), tieStart = ts, tieStop = te)))
-        val s = Score("Bogen: a/b", 60, listOf(Measure(4, 4, -2, listOf(Clef.TREBLE), listOf(n(0, true, false, 1), n(48, false, true, 2)))),
-            pedals = listOf(PedalMark(0, 0, PedalType.DOWN), PedalMark(0, 48, PedalType.CHANGE)))
+        val s = Score("Bogen: a/b", 60, listOf(Measure(4, 4, -2, listOf(Clef.TREBLE), listOf(n(0, true, false, 1), n(48.t, false, true, 2)))),
+            pedals = listOf(PedalMark(0, 0, PedalType.DOWN), PedalMark(0, 48.t, PedalType.CHANGE)))
         val p = parse(MidiFile.write(s, Performance.build(s), 60))
         val on = notes(p.tracks[1]).single()
-        assertEquals(0, on.tick); assertTrue(on.end > 48 * 20 && on.end <= 96 * 20)
+        assertEquals(0, on.tick); assertTrue(on.end > 2 * MidiFile.PPQ && on.end <= 4 * MidiFile.PPQ)
         val cc = p.tracks[1].filter { it.second[0].toInt() and 0xF0 == 0xB0 }.map { it.first to it.second[2].toInt() }
-        assertEquals(listOf(0 to 127, 960 to 0, 990 to 127, 1920 to 0), cc)
+        assertEquals(listOf(0 to 127, 1920 to 0, 1980 to 127, 3840 to 0), cc)
         val key = p.tracks[0].single { it.second[1].toInt() == 0x59 }.second
         assertEquals(-2, key[3].toInt())
         assertEquals("Bogen a b.mid", MidiFile.fileName(s.title))

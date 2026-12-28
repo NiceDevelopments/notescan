@@ -101,7 +101,7 @@ object OriginalLayout {
         val n = on.size
         val dur = FloatArray(n) { i -> ((on.getOrNull(i + 1) ?: len) - on[i]).toFloat() / TPQ }
         val base = FloatArray(n); val min = FloatArray(n)
-        val endPad = 0.7f + if (m.repeatEnd || m.finalBar || mi == score.measures.size - 1) 1.6f else 0f
+        val endPad = 0.7f + if (m.repeatEnd || m.finalBar || mi == score.measures.size - 1) 1.6f else if (m.bar == com.nicedevelopments.vomblatt.model.BarStyle.DOUBLE) 0.6f else 0f
         for (i in 0 until n) {
             if (i < n - 1) {
                 base[i] = e(on[i])[1] + e(on[i + 1])[0] + PAD
@@ -109,7 +109,8 @@ object OriginalLayout {
             } else { base[i] = e(on[i])[1] + endPad; min[i] = base[i] }
         }
         val cls = FloatArray(n) { i -> if (i == n - 1) 0f else (0 until n - 1).filter { dur[it] == dur[i] }.maxOf { base[it] } }
-        val lead = NOTE_LEAD_SP + e(on[0])[0] + e(on[0])[2]
+        // hinter einem Wiederholungsstrich beginnt der Inhalt später (Engraver: 1,4) – sonst wäre der erste Abstand zu eng
+        val lead = NOTE_LEAD_SP + e(on[0])[0] + e(on[0])[2] + if (m.repeatStart) 1.4f else 0f
         return Spacing(on.toIntArray(), lead, dur, min, cls)
     }
 

@@ -24,7 +24,7 @@ class PedalTest {
     @Test fun musicxml_pedal_wird_gelesen() {
         val s = MusicXml.parse(xml(twoBars))
         assertEquals(
-            listOf(PedalMark(0, 0, PedalType.DOWN), PedalMark(0, 48, PedalType.CHANGE), PedalMark(1, 96, PedalType.UP)),
+            listOf(PedalMark(0, 0, PedalType.DOWN), PedalMark(0, 48.t, PedalType.CHANGE), PedalMark(1, 96.t, PedalType.UP)),
             s.pedals,
         )
         assertTrue(s.pedalDownBefore(1, 0))
@@ -35,7 +35,7 @@ class PedalTest {
         val s = MusicXml.parse(xml(twoBars)).let { it.copy(measures = it.measures.mapIndexed { i, m -> if (i == 1) m.copy(repeatEnd = true) else m }) }
         val p = Performance.build(s)
         assertEquals(6, p.pedals.size) // zweimal durchgespielt
-        assertEquals(listOf(0, 48, 192, 192, 240, 384), p.pedals.map { it.tick })
+        assertEquals(listOf(0, 48.t, 192.t, 192.t, 240.t, 384.t), p.pedals.map { it.tick })
         assertEquals(s, ScoreJson.read(ScoreJson.write(s)))
     }
 
@@ -43,7 +43,7 @@ class PedalTest {
         val s = MusicXml.parse(xml(twoBars)).copy(pedals = emptyList())
         val a = ScoreEdit.togglePedal(s, 0, 0, press = true)
         assertEquals(PedalType.DOWN, a.pedals.single().type)
-        val b = ScoreEdit.togglePedal(a, 0, 48, press = true)
+        val b = ScoreEdit.togglePedal(a, 0, 48.t, press = true)
         assertEquals(PedalType.CHANGE, b.pedals.last().type) // schon getreten -> Wechsel
         val c = ScoreEdit.togglePedal(b, 1, 0, press = false)
         assertEquals(PedalType.UP, c.pedals.last().type)

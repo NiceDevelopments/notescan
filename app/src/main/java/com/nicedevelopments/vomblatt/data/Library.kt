@@ -277,17 +277,18 @@ class Library(context: Context) {
     ): Score {
         var score = parsed
         if (tempo != null) score = score.copy(tempo = tempo)
+        if (score.grand) return score        // Blatt mit eigener Beschreibung: alles steht schon an seiner Stelle
         val ov = overlayJson?.takeIf { w > 0 }?.let { j -> runCatching { Overlay.parse(j) }.getOrNull() } ?: return score
         val systems = ov.systems()
         score = com.nicedevelopments.vomblatt.model.HeadMatch.place(score, ov.notes, systems, rest = snapToHeads(score, ov.notes, w))
         if (pedalsJson != null) {
-            val marks = pedalsToMarks(score, pedalsJson, ov.staffBoxes, w)
+            val marks = pedalsToMarks(score, withoutDenied(pedalsJson, text), ov.staffBoxes, w)
             if (marks.isNotEmpty()) score = score.copy(pedals = marks)
             // homr liest die gedruckten Pedalzacken (^) unter dem Bass gern als Marcato der Bassnote
             score = dropPedalMarcato(score, marks)
         }
         // Streifen um die Systeme vergrößert nachlesen – findet einzelne Akkordbuchstaben zuverlässiger
-        val allText = if (text.isNotEmpty()) text else photoBmp?.let { bmp ->
+        val allText = if (text.isNotEmpty()) text.map { if (SED.matches(it.text.trim())) it.copy(text = it.text.trim().substringBefore(" ") + " Ped.") else it } else photoBmp?.let { bmp ->
             runCatching { com.nicedevelopments.vomblatt.recognize.TitleReader.let { r -> r.linesWithBands(bmp, w.toFloat() / bmp.width, Overlay.bands(systems)).let { it + r.lyrics(bmp, w.toFloat() / bmp.width, systems, it) } } }
                 .onFailure { android.util.Log.w("VomBlatt", "Text", it) }.getOrNull()
         } ?: text
@@ -384,7 +385,7 @@ class Library(context: Context) {
                 // Notiz-Tinte am Bogen (mehr als ein kurzes Strichstück): dann stammt er vom Bleistift – homr liest die
                 // Seite eines Kreises gern als Bogen zwischen zwei Nachbarnoten
                 var ink = 0
-                for (v in px) if ((v ushr 24) > 40) ink++
+                for (v in px) if ((v ushr 24) > 40 && v and 0xFFFFFF != 0) ink++ // rein schwarz = Druck
                 ink < 2f * ls * scale
             }
             return if (keep.size == score.slurs.size) score else score.copy(slurs = keep)
@@ -421,13 +422,43 @@ class Library(context: Context) {
                     val px = IntArray((x1 - x0) * (y1 - y0))
                     bmp.getPixels(px, 0, x1 - x0, x0, y0, x1 - x0, y1 - y0)
                     var ink = 0
-                    for (v in px) if ((v ushr 24) > 40) ink++
+                    for (v in px) if ((v ushr 24) > 40 && v and 0xFFFFFF != 0) ink++ // rein schwarz = Druck
                     if (ink < 2f * g.ls * scale) c else { dropped++; c.copy(orn = c.orn - marks) }
                 })
             })
             if (dropped > 0) android.util.Log.d("VomBlatt", "Zeichen aus Bleistift verworfen: $dropped")
             return if (dropped == 0) score else out
         } finally { bmp.recycle() }
+    }
+
+    /** Notierte Stelle zum Zeichen ✽ bei [x]: auf einer Notenspalte, sonst zwischen den Nachbarn (rechts der letzten: bis zum Taktende). */
+    private fun releaseAt(score: Score, anchors: List<List<Float>>, x: Float, width: Int): Pair<Int, Int>? {
+        val near = width * 0.006f
+        val left = anchors.filter { it[2] <= x + near }.maxWithOrNull(compareBy({ it[2] }, { it[1] })) ?: return null
+        val mi = left[0].toInt(); val at = left[1].toInt()
+        if (x - left[2] < near * 2) return mi to at
+        val right = anchors.filter { it[2] > x + near }.minByOrNull { it[2] }
+        val len = score.measures[mi].length
+        // Taktstrich ohne eigene Lage: Der nächste Takt beginnt mit seiner ersten Note, das Zeichen davor gehört noch in diesen Takt
+        val end = if (right != null && right[0].toInt() == mi) right[1].toInt() else len
+        val span = if (right != null) right[2] - left[2] else width * 0.1f
+        val beat = com.nicedevelopments.vomblatt.model.TPQ / 2
+        val raw = at + (end - at) * ((x - left[2]) / span).coerceIn(0f, 1f)
+        return mi to (Math.round(raw / beat) * beat).coerceIn(minOf(at + beat, end), end).let { if (it >= len) len - beat / 2 else it }
+    }
+
+    /** geschwungenes „Ped.“ hinter „Sans“ o. Ä., von ML Kit als „Sed.“ gelesen */
+    private val SED = Regex("(?i)(senza|sans|ohne|without) [^p]ed\\.?")
+
+    /** „Sans Ped.“, „senza Ped.“: Das Zeichen darin heißt gerade nicht treten; die Anweisung selbst kommt als Wort ins Notenbild. */
+    internal fun withoutDenied(json: String, text: List<com.nicedevelopments.vomblatt.model.OcrText>): String {
+        val no = text.filter { com.nicedevelopments.vomblatt.model.WordKind.of(it.text) == com.nicedevelopments.vomblatt.model.WordKind.SENZA_PED }
+        val a = runCatching { org.json.JSONArray(json) }.getOrNull() ?: return json
+        if (no.isEmpty()) return json
+        return org.json.JSONArray((0 until a.length()).map { a.getJSONObject(it) }.filterNot { e ->
+            val x = e.getDouble("x").toFloat(); val y = e.getDouble("y").toFloat()
+            e.optBoolean("sign") && no.any { x in it.l..it.r + (it.b - it.t) && y in it.t - (it.b - it.t)..it.b + (it.b - it.t) }
+        }).toString()
     }
 
     /**
@@ -454,11 +485,18 @@ class Library(context: Context) {
             val best = inSystem.minByOrNull { kotlin.math.abs(it[2] - x) } ?: continue
             val type = when (e.getString("type")) { "down" -> PedalType.DOWN; "change" -> PedalType.CHANGE; else -> PedalType.UP }
             var mi = best[0].toInt(); var tick = best[1].toInt()
+            val sign = e.optBoolean("sign")
+            if (sign && type == PedalType.UP) {
+                // ✽ steht genau dort, wo das Pedal hochgeht: zwischen zwei Notenspalten nach der Zeit dazwischen
+                releaseAt(score, inSystem, x, width)?.let { (m, t) -> mi = m; tick = t }
+                marks.add(PedalMark(mi, tick, type, true))
+                continue
+            }
             // „Lösen“ rechts vom letzten Ton eines Takts: am Taktende (= Anfang des nächsten Takts)
             if (type == PedalType.UP && x > best[2] + width * 0.01f && inSystem.none { it[0].toInt() == mi && it[2] > best[2] }) {
                 if (mi + 1 < score.measures.size) { mi += 1; tick = 0 } else tick = score.measures[mi].length // Schluss des Stücks
             }
-            marks.add(PedalMark(mi, tick, type))
+            marks.add(PedalMark(mi, tick, type, sign))
         }
         // Doppelte Stellen zusammenfassen, sortieren, und Wechsel ohne vorheriges Treten zu „Treten“ machen
         // an derselben Stelle zählt nur eine Pedalstelle: Treten/Wechseln geht vor Lösen (sonst Zacke + Endstrich übereinander)
@@ -467,7 +505,8 @@ class Library(context: Context) {
             .sortedWith(compareBy({ it.measure }, { it.tick }))
         var down = false
         return sorted.map { m ->
-            val fixed = if (m.type == PedalType.CHANGE && !down) m.copy(type = PedalType.DOWN) else m
+            // zweimal „Ped.“ ohne ✽ dazwischen heißt: wechseln
+            val fixed = if (m.type == PedalType.CHANGE && !down) m.copy(type = PedalType.DOWN) else if (m.sign && down && m.type == PedalType.DOWN) m.copy(type = PedalType.CHANGE) else m
             down = fixed.type != PedalType.UP
             fixed
         }

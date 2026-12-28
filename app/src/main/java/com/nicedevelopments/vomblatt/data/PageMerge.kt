@@ -10,6 +10,7 @@ import com.nicedevelopments.vomblatt.recognize.Recognition
 import org.json.JSONArray
 import org.json.JSONObject
 import com.nicedevelopments.vomblatt.model.MusicXml
+import com.nicedevelopments.vomblatt.model.Sheet
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.io.File
@@ -62,9 +63,11 @@ object PageMerge {
         }
 
         // Notizen und aufgehelltes Foto: im Maßstab der ersten Seite untereinander
-        val ns = pages.first().second.notesScale
+        val ns = (pages.firstOrNull { it.second.notesPng?.exists() == true } ?: pages.first()).second.notesScale
+            // lange PDFs: Die Ebene liegt beim Anzeigen als Ganzes im Speicher
+            .let { s -> minOf(s, kotlin.math.sqrt(24e6f / (w * totalH.toFloat()))) }
         val notesDone = work {
-            if (!pages.all { it.second.notesPng?.exists() == true }) null else runCatching {
+            if (pages.none { it.second.notesPng?.exists() == true }) null else runCatching {
                 val nf = File(dir, photo.name + ".notes.png")
                 val nw = (w * ns).toInt(); val nh = (totalH * ns).toInt(); val paint = Paint(Paint.FILTER_BITMAP_FLAG)
                 fun sheet(config: Bitmap.Config, of: (File) -> File, write: (Bitmap) -> Unit) {
@@ -73,14 +76,14 @@ object PageMerge {
                     val c = Canvas(out)
                     pages.forEachIndexed { i, (_, r) ->
                         val p = places[i]
-                        BitmapFactory.decodeFile(of(r.notesPng!!).absolutePath)?.let { b ->
+                        r.notesPng?.let { BitmapFactory.decodeFile(of(it).absolutePath) }?.let { b ->
                             c.drawBitmap(b, null, RectF(0f, p.dy * ns, nw.toFloat(), p.dy * ns + b.height * (ns * p.s / r.notesScale)), paint); b.recycle()
                         }
                     }
                     write(out); out.recycle()
                 }
                 fun clean(f: File) = File(f.absolutePath.removeSuffix(".png") + ".clean.jpg")
-                val light = work { sheet(Bitmap.Config.RGB_565, ::clean) { b -> clean(nf).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) } } }
+                val light = work { if (pages.all { it.second.notesPng?.let(::clean)?.exists() == true }) sheet(Bitmap.Config.RGB_565, ::clean) { b -> clean(nf).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) } } }
                 sheet(Bitmap.Config.ARGB_8888, { it }) { b -> nf.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
                 light.get()
                 nf
@@ -190,6 +193,7 @@ object PageMerge {
                     val e = if (i == 0) m else main.importNode(m, true) as Element
                     e.setAttribute("number", (count + q + 1).toString())
                     e.setAttribute(MusicXml.PAGE, i.toString())
+                    e.getAttribute(Sheet.ATTRIBUTE).takeIf { it.isNotEmpty() && (p.s != 1f || p.dy != 0f) }?.let { e.setAttribute(Sheet.ATTRIBUTE, Sheet.move(it, p.s, p.dy)) }
                     if (i > 0) mainParts[k].appendChild(e)
                 }
             }

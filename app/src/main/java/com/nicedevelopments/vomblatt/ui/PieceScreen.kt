@@ -352,7 +352,7 @@ fun PieceScreen(
     // Korrekturen verloren, Fable-Prüfung 19.11.)
     fun edit(f: (Score) -> Score) {
         val cur = score ?: return
-        val ns = f(cur)
+        val ns = com.nicedevelopments.vomblatt.model.SameBars.sync(cur, f(cur))
         if (ns == cur) return
         pushHistory(cur)
         score = ns
@@ -364,7 +364,8 @@ fun PieceScreen(
     /** Änderung, nach der die Auswahl dem Ton folgen soll (Tonhöhe, Oktave, andere Hand …). */
     fun editFollow(f: (Score) -> Pair<Score, Pair<Long, Int>?>) {
         val cur = score ?: return
-        val (ns, sel) = f(cur)
+        val (made, sel) = f(cur)
+        val ns = com.nicedevelopments.vomblatt.model.SameBars.sync(cur, made)
         if (sel == null || ns == cur) return
         pushHistory(cur); score = ns; save(ns)
         selected = sel; preview(sel.first, sel.second, ns)
@@ -495,7 +496,8 @@ fun PieceScreen(
                         text = { Text(if (showClean) stringResource(R.string.show_original_photo) else stringResource(R.string.brighten_photo), style = Type.body) },
                         onClick = { menu = false; showClean = !showClean; prefs.edit().putBoolean("cleanPhoto", showClean).apply() },
                     )
-                    if (notesLayer != null) DropdownMenuItem(
+                    // PDF-Seiten haben keine Handschrift, nur unverstandenen Druck; der bleibt immer stehen
+                    if (notesLayer != null && info.clean.exists()) DropdownMenuItem(
                         text = { Text(if (showNotes) stringResource(R.string.hide_annotations) else stringResource(R.string.show_annotations), style = Type.body) },
                         onClick = { menu = false; showNotes = !showNotes; prefs.edit().putBoolean("notes", showNotes).apply() },
                     )
@@ -530,8 +532,9 @@ fun PieceScreen(
                             val bottomLine = m.clefAt(h.staff, h.tick).bottom
                             // Notenwert wie die gerade bearbeitete Note (dort lässt er sich vorher wählen)
                             val want = cur.chordById(sel0.first)?.second?.duration ?: insertTicks
-                            val (ns, sel) = ScoreEdit.insertAt(cur, h.measure, h.staff, h.tick, h.pos + bottomLine, want)
+                            val (made, sel) = ScoreEdit.insertAt(cur, h.measure, h.staff, h.tick, h.pos + bottomLine, want)
                             if (sel == null) return@ScoreArea
+                            val ns = com.nicedevelopments.vomblatt.model.SameBars.sync(cur, made)
                             pushHistory(cur); score = ns
                             selected = sel; holdBase = ns; holdNote = sel; holdChanged = true
                             preview(sel.first, sel.second, ns)
@@ -548,7 +551,7 @@ fun PieceScreen(
                         if (steps == 0) from else p.copy(alter = com.nicedevelopments.vomblatt.model.keyAlter(base.measures[mi].fifths, p.step))
                     }
                     if (!holdChanged && steps != 0) { pushHistory(base); holdChanged = true }
-                    val ns = if (steps == 0) base else ScoreEdit.step(base, id, ni, steps)
+                    val ns = if (steps == 0) base else com.nicedevelopments.vomblatt.model.SameBars.sync(base, ScoreEdit.step(base, id, ni, steps))
                     score = ns
                     val idx = ScoreEdit.indexOf(ns, id, to.midi)
                     if (idx >= 0) { selected = id to idx; preview(id, idx, ns) }
@@ -984,7 +987,7 @@ private fun ScoreArea(
         }
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             val pieces = remember(layout, marks, showNotes) {
-                if (!showNotes) emptyList() else notes?.let { (_, _, g) -> runCatching { notesPieces(marks, g, s, layout) }.onFailure { android.util.Log.w("VomBlatt", "Notizen", it) }.getOrDefault(emptyList()) } ?: emptyList()
+                notes?.let { (_, _, g) -> runCatching { notesPieces(if (showNotes) marks else marks.filter { it.print }, g, s, layout) }.onFailure { android.util.Log.w("VomBlatt", "Notizen", it) }.getOrDefault(emptyList()) } ?: emptyList()
             }
             ScoreCanvas(layout, font, active, selected, cursor, loop, suspicious, onHold, onTapMeasure, Modifier.graphicsLayer { translationY = shift.floatValue }, notes = pieces, onHoldMove = onHoldMove, onHoldEnd = onHoldEnd, selectedNote = selectedNote)
             Spacer(Modifier.height(24.dp))

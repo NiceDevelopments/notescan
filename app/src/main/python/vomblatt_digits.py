@@ -112,15 +112,12 @@ def finish(cands, print_boxes=(), factor=1.0):
     import numpy as np
 
     out = []
+    r = np.array(print_boxes, np.float64).reshape(-1, 4) * factor
     for b, (gx, gy, gw, gh) in cands:
         # Teil eines gelesenen Worts (Akkordsymbol wie „sus4“, Tempoangabe): Rahmen deutlich breiter als das Stück
-        in_word = False
-        for (bl, bt, br, bb) in print_boxes:
-            bl, bt, br, bb = bl * factor, bt * factor, br * factor, bb * factor
-            ow = min(gx + gw, br) - max(gx, bl); oh = min(gy + gh, bb) - max(gy, bt)
-            if ow > 0.6 * gw and oh > 0.6 * gh and (br - bl) > 2.2 * gw:
-                in_word = True
-        if in_word:
+        ow = np.minimum(gx + gw, r[:, 2]) - np.maximum(gx, r[:, 0])
+        oh = np.minimum(gy + gh, r[:, 3]) - np.maximum(gy, r[:, 1])
+        if ((ow > 0.6 * gw) & (oh > 0.6 * gh) & (r[:, 2] - r[:, 0] > 2.2 * gw)).any():
             print("Ziffer im Wort verworfen:", round(gx / factor), round(gy / factor), file=sys.stderr)
         else:
             out.append(list(b))
@@ -159,7 +156,7 @@ def candidates(img_bgr, pred, to_img_matrix, systems, ls, pedals=(), factor=1.0,
     dbg = []
     # Pedallinien je System: Stützpunkte in diesem Bild
     ped = {}
-    for e in pedals:
+    for e in (q for q in pedals if not q.get("sign")):
         ped.setdefault(e.get("system", -1), []).append((float(e["x"]) * factor, float(e["y"]) * factor))
     ped_lines = [sorted(v) for v in ped.values()]
 

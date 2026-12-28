@@ -10,6 +10,9 @@ import javax.xml.parsers.DocumentBuilderFactory
  * als eigene Systeme darüber, das Orgelpedal darunter. Versteht auch die `imgpos`-Kommentare von homr.
  */
 object MusicXml {
+    /** Anweisungen, hinter denen eine Strichelung stehen kann („rit. - - -“). */
+    private val DASHED = setOf(WordKind.RIT, WordKind.ACCEL, WordKind.CRESC, WordKind.DIM, WordKind.EXPR, WordKind.TECHNIQUE)
+
 
     fun parse(input: InputStream, fallbackTitle: String = "Ohne Titel"): Score {
         val f = DocumentBuilderFactory.newInstance()
@@ -18,6 +21,7 @@ object MusicXml {
         runCatching { f.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
         val doc = f.newDocumentBuilder().parse(input)
         val root = doc.documentElement
+        dropOssia(root)
         val title = root.child("work")?.child("work-title")?.text()?.takeIf { it.isNotBlank() }
             ?: root.child("movement-title")?.text()?.takeIf { it.isNotBlank() }
             ?: fallbackTitle
@@ -25,6 +29,25 @@ object MusicXml {
         val parts = root.children("part")
         if (parts.isEmpty()) return Score(title, 100, emptyList())
         val names = partNames(root)
+        val sheets = parts.first().children("measure").map { it.getAttribute(Sheet.ATTRIBUTE) }
+        return if (sheets.any { it.isNotEmpty() }) sheets(root, parts, sheets, names, title) else parse(root, parts, names, title)
+    }
+
+    /** Blätter mit eigener Beschreibung je Takt ([Sheet]); Takte anderer Seiten desselben Stücks bleiben, wie sie sind. */
+    private fun sheets(root: Element, parts: List<Element>, sheets: List<String>, names: List<String>, title: String): Score {
+        val rest = if (sheets.all { it.isNotEmpty() }) null else parse(root, parts, names, title)
+        val pages = parts.first().children("measure").map { it.getAttribute(PAGE) }
+        val order = pages.distinct()
+        var id = (rest?.measures?.flatMap { it.chords }?.maxOfOrNull { it.id } ?: 0L) + 1
+        val ms = sheets.mapIndexedNotNull { i, json ->
+            if (json.isEmpty()) rest?.measures?.getOrNull(i)?.let { m -> m.copy(clefs = m.clefs + List((Sheet.COUNT - m.clefs.size).coerceAtLeast(0)) { Clef.TREBLE }) }
+            else Sheet.parse(json, order.indexOf(pages[i]), id).also { m -> id += m.chords.size }
+        }
+        val pedals = sheets.flatMapIndexed { i, json -> if (json.isEmpty()) emptyList() else Sheet.pedals(json, i) }
+        return (rest ?: Score(title, 100, emptyList())).let { it.copy(title = title, measures = ms, pedals = it.pedals + pedals) }
+    }
+
+    private fun parse(root: Element, parts: List<Element>, names: List<String>, title: String): Score {
         // Blatt aus mehreren Fotos: jede Seite für sich zuordnen (die Erkennung gruppiert die Systeme je Seite neu)
         val pages = parts.first().children("measure").map { it.getAttribute(PAGE) }
         val layouts = arrange(parts, pages.distinct(), pianoParts(root), names)
@@ -50,13 +73,13 @@ object MusicXml {
             Below(st, name.isBlank() || name == "Voice" || names.any { ORGAN.containsMatchIn(it) })
         }
         val score = if (perPart.size == 1) perPart[0] else join(perPart, main, staffCount)
-        return Upbeat.mark(score.copy(below = below.takeIf { ensemble == null }, ensemble = ensemble), implicitMeasures(parts[0]))
+        return Upbeat.mark(SameBars.fill(score.copy(below = below.takeIf { ensemble == null }, ensemble = ensemble)), implicitMeasures(parts[0]))
     }
 
     private fun sounding(s: Score, shift: Shift): Score = s.copy(measures = s.measures.map { m ->
         val concert = shift.concertKey(m.fifths)
         m.copy(fifths = concert, chords = m.chords.map { c ->
-            c.copy(notes = c.notes.map { it.copy(pitch = shift.sounding(it.pitch, concert)) }, graces = c.graces.map { shift.sounding(it, concert) })
+            c.copy(notes = c.notes.map { it.copy(pitch = shift.sounding(it.pitch, concert)) }, graces = c.graces.map { g -> g.map { shift.sounding(it, concert) } })
         })
     })
 
@@ -267,6 +290,10 @@ object MusicXml {
                 clefChanges = here.flatMap { it.clefChanges },
                 repeatStart = here.any { it.repeatStart }, repeatEnd = here.any { it.repeatEnd }, finalBar = here.any { it.finalBar },
                 volta = here.maxOf { it.volta }, voltaClosed = here.any { it.voltaClosed },
+                voltaMore = here.maxBy { it.volta }.voltaMore, times = here.maxOf { it.times },
+                bar = here.map { it.bar }.filter { it != BarStyle.NORMAL }.let { b -> if (b.size * 2 >= here.size) b.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key else null } ?: BarStyle.NORMAL,
+                timeSign = here.maxOf { it.timeSign }, barFermata = here.any { it.barFermata },
+                same = here.flatMap { it.same.entries }.associate { it.key to it.value },
             ).let { m -> if (photo) agree(m, here.filter { it.chords.isNotEmpty() }) else m }
         }
         val order = listOf(lead) + all.filter { it !== lead }
@@ -279,7 +306,7 @@ object MusicXml {
             slurs = all.flatMap { it.slurs },
             // der Text steht bei der Gesangsstimme, nicht beim Klavier; im Chorsatz oft bei jeder Stimme
             lyrics = order.maxBy { it.lyrics.size }.lyrics,
-            words = order.flatMap { it.words }.distinctBy { Triple(it.measure, it.tick, it.kind) }.map { if (it.staff > 1) it.copy(staff = 0) else it },
+            words = order.flatMap { it.words }.distinctBy { listOf(it.measure, it.tick, it.kind, if (it.kind == WordKind.EXPR || it.kind == WordKind.TECHNIQUE) it.text else "", if (it.kind == WordKind.TECHNIQUE) it.staff else 0) }.map { if (it.staff > 1 && it.kind != WordKind.TECHNIQUE) it.copy(staff = 0) else it },
             chordSymbols = order.flatMap { it.chordSymbols }.distinctBy { it.measure to it.tick },
         )
     }
@@ -334,8 +361,10 @@ object MusicXml {
         var beats = 4
         var beatType = 4
         var fifths = 0
+        var timeSign = 0
         val clefs = Array(maxOf(2, staffCount)) { if (it == 1) Clef.BASS else Clef.TREBLE }
-        var tempo = 0
+        var tempo = 0f
+        var tempoAt = 0 to 0
         var nextId = firstId
 
         val measures = mutableListOf<Measure>()
@@ -343,14 +372,21 @@ object MusicXml {
         val dynamics = mutableListOf<DynamicMark>()
         val slurs = mutableListOf<Slur>()
         val openSlurs = HashMap<String, Long>()
-        val pendingGraces = HashMap<Int, MutableList<Pitch>>()
+        val pendingGraces = HashMap<Int, MutableList<Grace>>()
+        val spans = mutableListOf<Span>()
+        val openSpans = HashMap<String, Long>()
+        // Aus Fotos vor Stufe 3 (homr) ist nicht bekannt, ob ein Vorschlag durchgestrichen war
+        val slashDefault = part.ownerDocument.documentElement.child("identification")?.child("encoding")?.child("software")?.text() == "homr"
         val ottava = IntArray(maxOf(2, staffCount))
         var volta = 0
+        var voltaMore = emptyList<Int>()
+        val same = HashMap<Int, Int>()   // Faulenzer: System → Länge des wiederholten Abschnitts in Takten
         val words = mutableListOf<WordMark>()
         val chordSymbols = mutableListOf<ChordSymbol>()
         val hairpins = mutableListOf<Hairpin>()
         val lyrics = mutableListOf<Lyric>()
         val openWedges = HashMap<String, Triple<Int, Int, Boolean>>()
+        val openDashes = HashMap<String, Int>()
         for (mEl in part.children("measure")) {
             val page = mEl.getAttribute(PAGE)
             fun staffAt(text: String?): Int? = staffOf(page, (text?.trim()?.toIntOrNull() ?: 1) - 1)
@@ -358,17 +394,22 @@ object MusicXml {
             var lastStart = 0
             var repeatStart = false
             var repeatEnd = false
+            var bar = BarStyle.NORMAL
+            var barFermata = false
             var finalBar = false
             var clefsAtStart: List<Clef>? = null
             val clefChanges = ArrayList<ClefChange>()
             var measureVolta = volta
+            var measureMore = voltaMore
+            var times = 0
             var voltaClosed = false
             // Zwischenspeicher: (staff, voice, start) -> Akkord im Aufbau
             data class Building(
                 val staff: Int, val voice: Int, val start: Int, val type: NoteType, val dots: Int,
                 val duration: Int, val notes: MutableList<Note>, var accent: Boolean, var staccato: Boolean,
                 val beam: Beam, val rest: Boolean, val measureRest: Boolean,
-                val id: Long, val orn: MutableSet<Orn>, val tuplet: Int, val graces: List<Pitch>, val ottava: Int,
+                val id: Long, val orn: MutableSet<Orn>, val tuplet: Int, var graces: List<Grace>, val ottava: Int,
+                var signs: NoteSigns.Read,
             )
             val built = mutableListOf<Building>()
             var current: Building? = null
@@ -382,6 +423,12 @@ object MusicXml {
                         n.child("time")?.let { t ->
                             t.child("beats")?.text()?.trim()?.toIntOrNull()?.let { beats = it }
                             t.child("beat-type")?.text()?.trim()?.toIntOrNull()?.let { beatType = it }
+                            timeSign = when (t.getAttribute("symbol")) { "common" -> if (beats == 4 && beatType == 4) 1 else 0; "cut" -> if (beats == beatType) 2 else 0; else -> 0 }
+                        }
+                        for (ms in n.children("measure-style")) ms.child("measure-repeat")?.let { r ->
+                            val st = (ms.getAttribute("number").takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: (1..4).map { it.toString() }).mapNotNull { staffAt(it) }
+                            if (r.getAttribute("type") == "stop") same.keys.removeAll(st.toSet())
+                            else st.forEach { same[it] = r.text().trim().toIntOrNull()?.coerceIn(1, 4) ?: 1 }
                         }
                         for (c in n.children("clef")) {
                             val num = staffAt(c.getAttribute("number")) ?: continue
@@ -402,10 +449,59 @@ object MusicXml {
                                 "start" -> PedalType.DOWN; "change" -> PedalType.CHANGE
                                 "stop" -> PedalType.UP; else -> null
                             }
-                            if (type != null) pedals.add(PedalMark(measures.size, (cursor + off).coerceAtLeast(0), type))
+                            val line = pd.getAttribute("line"); val sign = pd.getAttribute("sign")
+                            // „Ped. ____|“: Beginn als Zeichen, Ende als Linie
+                            if (type != null) pedals.add(PedalMark(measures.size, (cursor + off).coerceAtLeast(0), type, sign = line == "no" || sign == "yes" && type == PedalType.DOWN))
                         }
                         val dirStaff = staffAt(n.child("staff")?.text()) ?: 0
                         val dirTick = (cursor + ticks(n.child("offset")?.text(), divisions)).coerceAtLeast(0)
+                        // Worte und Metronomangabe einer Anweisung gehören zusammen („Allegro ♩ = 120“)
+                        val place = when (n.getAttribute("placement")) { "above" -> 0; "below" -> if (dirStaff == 1 || staffCount == 1) 2 else 1; else -> -1 }
+                        val soundBpm = n.descendant("sound")?.getAttribute("tempo")?.toFloatOrNull()?.takeIf { it > 0 }
+                        var said: WordMark? = null
+                        for (wEl in n.children("direction-type").flatMap { it.children("words") }) {
+                            val text = wEl.text().replace(Regex("\\s+"), " ").trim().takeIf { it.any(Char::isLetter) && it.length <= 60 } ?: continue
+                            val kind = WordKind.phrase(text) ?: WordKind.EXPR
+                            val w = WordMark(measures.size, dirTick, dirStaff, text, kind, place = if (kind in PhotoMarks.FIXED) -1 else place)
+                            // mehrere <words> hintereinander sind ein Text
+                            said = said?.takeIf { it.kind == WordKind.EXPR && kind == WordKind.EXPR }?.let { words.removeAt(words.lastIndex); it.copy(text = it.text + " " + text) } ?: w
+                            // die Metronomzahl kann als eigene Anweisung davor stehen
+                            val bare = if (kind == WordKind.TEMPO) words.indexOfLast { it.measure == w.measure && it.tick == w.tick && it.text.isEmpty() && it.bpm != null } else -1
+                            if (bare >= 0) { said = w.copy(bpm = words[bare].bpm, beat = words[bare].beat); words[bare] = said } else words.add(said)
+                        }
+                        val metro = n.children("direction-type").firstNotNullOfOrNull { it.child("metronome") }
+                        val per = metro?.child("per-minute")?.text()?.let { Regex("[\\d.]+").find(it)?.value?.toFloatOrNull() }
+                        val unit = metro?.let { mt -> BeatUnit.fromXml(mt.child("beat-unit")?.text()?.trim(), mt.children("beat-unit-dot").size) }
+                        val bpm = if (per != null && unit != null) per * unit.quarters else soundBpm
+                        // „♩. = ♩“: zwei Notenwerte statt einer Zahl
+                        val units = metro?.childNodesList().orEmpty().filterIsInstance<Element>().fold(listOf<Pair<String, Int>>()) { l, e ->
+                            when (e.tagName) { "beat-unit" -> l + (e.text().trim() to 0); "beat-unit-dot" -> l.dropLast(1) + l.takeLast(1).map { it.first to it.second + 1 }; else -> l }
+                        }.map { BeatUnit.fromXml(it.first, it.second) }
+                        if (per == null && units.size == 2) {
+                            words.add(WordMark(measures.size, dirTick, dirStaff, "", WordKind.TEMPO, null, units[0], place, beatTo = units[1])); continue
+                        }
+                        // Swing als Zeichen („♫ = ♩³♪“) oder nur für die Wiedergabe
+                        val swing = n.descendant("sound")?.child("swing")
+                        val sign = metro != null && metro.children("metronome-note").isNotEmpty()
+                        if (sign || swing != null) {
+                            val at = words.indexOfLast { it.measure == measures.size && it.tick == dirTick && it.kind in setOf(WordKind.SWING, WordKind.STRAIGHT) }
+                            val even = swing?.child("straight") != null
+                            val sixteenth = swing?.child("swing-type")?.text()?.trim() == "16th"
+                            if (at >= 0) { if (sign) words[at] = words[at].copy(beat = BeatUnit.EIGHTH) }
+                            else words.add(WordMark(measures.size, dirTick, dirStaff, if (sign || !even) (if (sixteenth) "Swing 16" else "") else "", if (even) WordKind.STRAIGHT else WordKind.SWING, place = place, beat = if (sign) BeatUnit.EIGHTH else null))
+                        }
+                        if (bpm != null && bpm in 10f..500f) {
+                            val at = measures.size to dirTick
+                            if (tempo == 0f) { tempo = bpm; tempoAt = at }
+                            val shown = unit.takeIf { per != null && metro?.getAttribute("print-object") != "no" }
+                            val i = words.indexOfLast { it.measure == at.first && it.tick == at.second && it.kind in setOf(WordKind.TEMPO, WordKind.A_TEMPO, WordKind.SWING, WordKind.STRAIGHT) && it.bpm == null }
+                            when {
+                                i >= 0 -> words[i] = words[i].copy(bpm = bpm, beat = shown)
+                                // Die Zwischenschritte eines rit. rechnet die App selbst
+                                said?.kind == WordKind.RIT || said?.kind == WordKind.ACCEL -> {}
+                                shown != null || tempoAt != at -> words.add(WordMark(at.first, at.second, dirStaff, "", WordKind.TEMPO, bpm, shown))
+                            }
+                        }
                         for (dt in n.children("direction-type")) {
                             dt.child("dynamics")?.let { dyn ->
                                 for (d in dyn.childNodesList().filterIsInstance<Element>()) {
@@ -413,15 +509,17 @@ object MusicXml {
                                     if (text.isNotEmpty()) dynamics.add(DynamicMark(measures.size, dirTick, dirStaff, text))
                                 }
                             }
-                            for (wEl in dt.children("words")) {
-                                val text = wEl.text().trim()
-                                WordKind.of(text)?.let { words.add(WordMark(measures.size, dirTick, dirStaff, text, it)) }
-                            }
                             dt.child("rehearsal")?.text()?.trim()?.takeIf { it.isNotEmpty() }?.let {
                                 words.add(WordMark(measures.size, dirTick, 0, it, WordKind.REHEARSAL))
                             }
                             if (dt.child("segno") != null) words.add(WordMark(measures.size, dirTick, 0, "Segno", WordKind.SEGNO))
                             if (dt.child("coda") != null) words.add(WordMark(measures.size, dirTick, 0, "Coda", WordKind.CODA))
+                            dt.child("dashes")?.let { ds ->
+                                // „cresc. - - -“: gehört zum letzten Wort davor
+                                val key = ds.getAttribute("number").ifEmpty { "1" }
+                                if (ds.getAttribute("type") == "start") words.indexOfLast { it.kind in DASHED && it.untilMeasure < 0 }.let { if (it >= 0) openDashes[key] = it }
+                                else if (ds.getAttribute("type") == "stop") openDashes.remove(key)?.let { i -> words[i] = words[i].copy(untilMeasure = measures.size, untilTick = dirTick) }
+                            }
                             dt.child("wedge")?.let { wd ->
                                 val key = wd.getAttribute("number").ifEmpty { "1" }
                                 when (wd.getAttribute("type")) {
@@ -437,12 +535,11 @@ object MusicXml {
                                 ottava[st] = when (os.getAttribute("type")) { "down" -> size / 7; "up" -> -(size / 7); else -> 0 }
                             }
                         }
-                        n.descendant("sound")?.getAttribute("tempo")?.toDoubleOrNull()?.let { tempo = it.toInt() }
-                        n.descendant("per-minute")?.text()?.toDoubleOrNull()?.let { if (tempo == 0) tempo = it.toInt() }
                     }
                     "harmony" -> {
+                        if (n.child("kind")?.text()?.trim() == "none") chordSymbols.add(ChordSymbol(measures.size, (cursor + ticks(n.child("offset")?.text(), divisions)).coerceAtLeast(0), ChordText.NO_CHORD))
                         val root = n.child("root")
-                        val step = root?.child("root-step")?.text()?.trim()
+                        val step = root?.child("root-step")?.text()?.trim()?.takeIf { n.child("kind")?.text()?.trim() != "none" }
                         if (step != null) {
                             val alter = root.child("root-alter")?.text()?.trim()?.toDoubleOrNull()?.toInt() ?: 0
                             val kindEl = n.child("kind")
@@ -459,35 +556,45 @@ object MusicXml {
                             chordSymbols.add(ChordSymbol(measures.size, (cursor + off).coerceAtLeast(0), step + accName(alter) + suffix + bass))
                         }
                     }
-                    "sound" -> n.getAttribute("tempo").toDoubleOrNull()?.let { tempo = it.toInt() }
-                    "backup" -> cursor -= ticks(n.child("duration")?.text(), divisions)
+                    "sound" -> n.getAttribute("tempo").toFloatOrNull()?.takeIf { it in 10f..500f }?.let { b ->
+                        val at = measures.size to cursor
+                        if (tempo == 0f) { tempo = b; tempoAt = at }
+                        else if (words.none { it.measure == at.first && it.tick == at.second && it.bpm != null }) words.add(WordMark(at.first, at.second, 0, "", WordKind.TEMPO, b))
+                    }
+                    "backup" -> cursor = (cursor - ticks(n.child("duration")?.text(), divisions)).coerceAtLeast(0)
                     "forward" -> cursor += ticks(n.child("duration")?.text(), divisions)
                     "barline" -> {
                         val rep = n.child("repeat")?.getAttribute("direction")
                         if (rep == "forward") repeatStart = true
-                        if (rep == "backward") repeatEnd = true
+                        if (rep == "backward") { repeatEnd = true; times = n.child("repeat")?.getAttribute("times")?.toIntOrNull()?.takeIf { it in 3..12 } ?: 0 }
                         n.child("ending")?.let { e ->
-                            val num = Regex("\\d+").find(e.getAttribute("number"))?.value?.toIntOrNull() ?: 1
+                            val nums = voltaNumbers(e.getAttribute("number")).ifEmpty { voltaNumbers(e.text()) }.ifEmpty { listOf(1) }
                             when (e.getAttribute("type")) {
-                                "start" -> { volta = num; measureVolta = num }
+                                "start" -> { volta = nums[0]; voltaMore = nums.drop(1); measureVolta = volta; measureMore = voltaMore }
                                 "stop" -> { volta = 0; voltaClosed = true }
                                 "discontinue" -> volta = 0
                             }
                         }
                         val style = n.child("bar-style")?.text()
                         if (style == "light-heavy" || style == "heavy-heavy") finalBar = true
+                        if (n.getAttribute("location") != "left") {
+                            if (style != null) bar = BarStyle.of(style)
+                            if (n.child("fermata") != null) barFermata = true
+                        }
                     }
                     "note" -> {
                         if (n.child("cue") != null) continue
                         if (n.child("grace") != null) {
                             // Vorschlag: merken und dem nächsten Akkord derselben Hand mitgeben
                             val p = n.child("pitch") ?: continue
-                            if (n.child("chord") != null) continue // nur der Hauptton eines Vorschlag-Akkords
                             val st = staffAt(n.child("staff")?.text()) ?: continue
                             val step = Pitch.STEP_LETTERS.indexOf(p.child("step")?.text()?.trim()?.uppercase() ?: "C").coerceAtLeast(0)
                             val oct = p.child("octave")?.text()?.trim()?.toIntOrNull() ?: 4
                             val alter = p.child("alter")?.text()?.trim()?.toDoubleOrNull()?.toInt() ?: 0
-                            pendingGraces.getOrPut(st) { mutableListOf() }.add(Pitch(step, oct, alter))
+                            val list = pendingGraces.getOrPut(st) { mutableListOf() }
+                            val tone = Pitch(step, oct, alter)
+                            if (n.child("chord") != null && list.isNotEmpty()) list[list.lastIndex] = list.last().let { it.copy(notes = (it.notes + tone).sortedBy { p2 -> p2.diatonic }) }
+                            else list.add(Grace(listOf(tone), when (n.child("grace")!!.getAttribute("slash")) { "yes" -> true; "no" -> false; else -> slashDefault }, NoteType.fromXml(n.child("type")?.text()) ?: NoteType.EIGHTH))
                             continue
                         }
                         val isChord = n.child("chord") != null
@@ -517,12 +624,13 @@ object MusicXml {
                         val art = notations?.child("articulations")
                         val accent = art?.child("accent") != null || art?.child("strong-accent") != null
                         val staccato = art?.child("staccato") != null || art?.child("staccatissimo") != null
-                        val orn = mutableSetOf<Orn>()
+                        val signs = NoteSigns.read(notations)
+                        val orn = signs.orn.toMutableSet()
                         val ornEl = notations?.child("ornaments")
                         if (art?.child("tenuto") != null) orn.add(Orn.TENUTO)
                         if (art?.child("staccatissimo") != null) orn.add(Orn.STACCATISSIMO)
                         if (art?.child("strong-accent") != null) orn.add(Orn.MARCATO)
-                        if (art?.child("breath-mark") != null || art?.child("caesura") != null) orn.add(Orn.BREATH)
+                        if (art?.child("breath-mark") != null) orn.add(Orn.BREATH)
                         if (notations?.child("fermata") != null) orn.add(Orn.FERMATA)
                         if (notations?.child("arpeggiate") != null) orn.add(Orn.ARPEGGIO)
                         if (ornEl?.child("trill-mark") != null) orn.add(Orn.TRILL)
@@ -531,10 +639,10 @@ object MusicXml {
                         if (ornEl?.child("inverted-mordent") != null) orn.add(Orn.PRALL)
                         if (ornEl?.child("turn") != null) orn.add(Orn.TURN)
                         if (ornEl?.child("inverted-turn") != null) orn.add(Orn.TURN_INV)
-                        if (ornEl?.child("tremolo") != null) orn.add(Orn.TREMOLO)
                         val actualNotes = timeMod?.child("actual-notes")?.text()?.trim()?.toIntOrNull()
                         val normalNotes = timeMod?.child("normal-notes")?.text()?.trim()?.toIntOrNull()
-                        val tuplet = if (actualNotes != null && actualNotes != normalNotes) actualNotes else 0
+                        // Beim Tremolo zwischen zwei Noten trägt jede den ganzen Wert, klingt aber nur halb so lang – das ist keine Duole
+                        val tuplet = if (actualNotes != null && actualNotes != normalNotes && !(actualNotes == 2 && normalNotes == 1)) actualNotes else 0
                         val beam = when (n.children("beam").firstOrNull { it.getAttribute("number").let { a -> a.isEmpty() || a == "1" } }?.text()) {
                             "begin" -> Beam.BEGIN; "continue" -> Beam.CONTINUE; "end" -> Beam.END; else -> Beam.NONE
                         }
@@ -553,7 +661,7 @@ object MusicXml {
                                     Pitch(step, oct, alter),
                                     tieStart = "start" in ties, tieStop = "stop" in ties,
                                     imgX = pos?.first, imgY = pos?.second,
-                                    finger = notations?.child("technical")?.child("fingering")?.text()?.trim()?.toIntOrNull()?.takeIf { it in 0..5 },
+                                    finger = signs.finger, finger2 = signs.finger2, head = NoteSigns.head(n.child("notehead")?.text(), n.child("notehead")?.getAttribute("parentheses")),
                                 )
                             }
                         }
@@ -565,6 +673,7 @@ object MusicXml {
                             cur.accent = cur.accent || accent
                             cur.staccato = cur.staccato || staccato
                             cur.orn.addAll(orn)
+                            cur.signs = cur.signs + signs
                             target = cur
                         } else {
                             val b = Building(
@@ -573,9 +682,14 @@ object MusicXml {
                                 measureRest = restEl?.getAttribute("measure") == "yes",
                                 id = nextId++, orn = orn, tuplet = tuplet,
                                 graces = if (restEl == null) pendingGraces.remove(staff)?.toList() ?: emptyList() else emptyList(),
-                                ottava = ottava[staff],
+                                ottava = ottava[staff], signs = signs,
                             )
                             built.add(b); current = b; target = b
+                        }
+                        for ((kind, number, type) in signs.spans) {
+                            val key = "$kind/$staff/$number"
+                            if (type == "start") openSpans[key] = target.id
+                            else openSpans.remove(key)?.let { from -> spans.add(Span(from, target.id, kind)) }
                         }
                         // Bindebögen: Anfang merken, beim Ende verbinden (Schlüssel: Hand + Bogennummer)
                         for (sl in notations?.children("slur") ?: emptyList()) {
@@ -589,12 +703,19 @@ object MusicXml {
                 }
             }
 
+            // Vorschläge, auf die im Takt nichts mehr folgt, sind Nachschläge der letzten Note
+            for (st in pendingGraces.keys.toList()) built.lastOrNull { it.staff == st && !it.rest }?.let { b ->
+                b.graces = b.graces + pendingGraces.remove(st)!!.map { it.copy(after = true) }
+            }
+
             val m = Measure(
                 beats = beats, beatType = beatType, fifths = fifths,
                 clefs = clefsAtStart ?: clefs.toList(),
                 clefChanges = clefChanges.filter { ch -> ch.tick > 0 }.groupBy { it.staff to it.tick }.map { it.value.last() },
                 chords = emptyList(), repeatStart = repeatStart, repeatEnd = repeatEnd, finalBar = finalBar,
                 volta = measureVolta, voltaClosed = voltaClosed && measureVolta != 0,
+                voltaMore = if (measureVolta != 0) measureMore else emptyList(), times = times, same = same.toMap(),
+                bar = bar, timeSign = timeSign, barFermata = barFermata,
             )
             val chords = built.map { b ->
                 val wholeRest = b.rest && (b.measureRest || (b.type == NoteType.WHOLE && b.duration >= m.length) || b.duration == m.length && built.count { it.staff == b.staff } == 1)
@@ -603,16 +724,26 @@ object MusicXml {
                     notes = b.notes.sortedBy { it.pitch.diatonic }, accent = b.accent, staccato = b.staccato,
                     beam = b.beam, duration = if (wholeRest) m.length else b.duration, wholeMeasureRest = wholeRest,
                     orn = b.orn.toSet(), tuplet = b.tuplet, graces = b.graces, ottava = b.ottava,
+                    strokes = b.signs.strokes, ornAbove = b.signs.above, ornBelow = b.signs.below,
                 )
             }.sortedWith(compareBy({ it.staff }, { it.voice }, { it.start }))
             measures.add(m.copy(chords = normalizeVoices(chords)))
         }
         // Ohne Metronomzahl: Tempowort („Andante“) als Anhalt nehmen
-        if (tempo !in 20..300) words.firstOrNull { it.kind == WordKind.TEMPO }?.let { w -> WordKind.tempoOf(w.text)?.let { tempo = it } }
+        if (tempo == 0f) words.firstOrNull { it.kind == WordKind.TEMPO && WordKind.tempoOf(it.text) != null }?.let { w -> tempo = WordKind.tempoOf(w.text)!!.toFloat() }
         return Score(
-            title.trim(), if (tempo in 20..300) tempo else 100, measures, pedals, dynamics, slurs,
+            title.trim(), Math.round(tempo).takeIf { it in 20..300 } ?: 100, measures, pedals, dynamics, slurs,
             words = words, chordSymbols = chordSymbols, hairpins = hairpins, lyrics = lyrics.distinctBy { Triple(it.measure, it.tick, it.verse) },
+            spans = spans.distinct(),
         )
+    }
+
+    /** Nummern einer Volta-Klammer: „1, 2“, „1., 2.“, „1.–3.“ */
+    internal fun voltaNumbers(text: String): List<Int> {
+        val out = sortedSetOf<Int>()
+        Regex("(\\d+)\\.?\\s*[-–—]\\s*(\\d+)").findAll(text).forEach { m -> val (a, b) = m.destructured; if (a.toInt() < b.toInt() && b.toInt() <= 12) out.addAll(a.toInt()..b.toInt()) }
+        Regex("\\d+").findAll(text).forEach { m -> m.value.toIntOrNull()?.takeIf { it in 1..12 }?.let(out::add) }
+        return out.toList()
     }
 
     /** Stimmen je System durchnummerieren (1, 2 …), damit Darstellung und Bearbeitung nicht von XML-Stimmnummern abhängen. */
@@ -644,6 +775,43 @@ object MusicXml {
     }
 
     private fun Node.childNodesList(): List<Node> = (0 until childNodes.length).map { childNodes.item(it) }
+    /**
+     * Ossia-Systeme (kleine Alternativfassung über einer Stelle) stehen in Dateien als eigenes System. Sie sind nicht zusätzlich zu
+     * spielen und fielen als weitere Stimme mitten ins Stück; gespielt und gezeigt wird die Hauptfassung.
+     */
+    private fun dropOssia(root: Element) {
+        fun all(e: Element, tag: String): List<Element> = e.getElementsByTagName(tag).let { l -> (0 until l.length).map { l.item(it) as Element } }
+        val parts = root.children("part")
+        val gone = ArrayList<Element>()
+        for (p in parts) {
+            val count = all(p, "staves").mapNotNull { it.text().trim().toIntOrNull() }.maxOrNull() ?: 1
+            val ossia = all(p, "staff-details").filter { it.child("staff-type")?.text()?.trim() == "ossia" }.map { it.getAttribute("number").toIntOrNull() ?: 1 }.toSet()
+            if (ossia.isEmpty()) continue
+            if (ossia.size >= count) { gone.add(p); continue }
+            fun moved(n: Int) = n - ossia.count { it < n }
+            for (m in p.children("measure")) {
+                for (n in m.childNodesList().filterIsInstance<Element>()) {
+                    val staff = n.child("staff")
+                    val st = staff?.text()?.trim()?.toIntOrNull()
+                    if (n.tagName == "attributes") for (a in n.childNodesList().filterIsInstance<Element>()) {
+                        if (a.tagName == "staves") a.textContent = "${count - ossia.size}"
+                        val k = a.getAttribute("number").toIntOrNull() ?: continue
+                        if (k in ossia) n.removeChild(a) else a.setAttribute("number", "${moved(k)}")
+                    } else if (st != null && st in ossia) {
+                        // die Zeit läuft trotzdem weiter
+                        val length = n.child("duration")?.takeIf { n.tagName == "note" && n.child("chord") == null }
+                        if (length != null) n.ownerDocument.createElement("forward").let { f -> f.appendChild(length.cloneNode(true)); m.insertBefore(f, n) }
+                        m.removeChild(n)
+                    } else if (st != null) staff.textContent = "${moved(st)}"
+                }
+            }
+        }
+        if (gone.size < parts.size) for (p in gone) {
+            root.child("part-list")?.let { l -> l.children("score-part").filter { it.getAttribute("id") == p.getAttribute("id") }.forEach { l.removeChild(it) } }
+            root.removeChild(p)
+        }
+    }
+
     private fun Element.children(tag: String): List<Element> = childNodesList().filterIsInstance<Element>().filter { it.tagName == tag }
     private fun Element.child(tag: String): Element? = childNodesList().firstOrNull { it is Element && it.tagName == tag } as Element?
     private fun Element.descendant(tag: String): Element? = getElementsByTagName(tag).item(0) as Element?

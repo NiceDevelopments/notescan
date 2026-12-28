@@ -61,7 +61,7 @@ object Transpose {
                 m.copy(fifths = key(m.fifths, semitones), chords = m.chords.map { c ->
                     c.copy(
                         notes = c.notes.map { it.copy(pitch = pitch(it.pitch, m.fifths, semitones)) }.sortedBy { it.pitch.diatonic },
-                        graces = c.graces.map { pitch(it, m.fifths, semitones) },
+                        graces = c.graces.map { g -> g.map { pitch(it, m.fifths, semitones) } },
                     )
                 })
             },

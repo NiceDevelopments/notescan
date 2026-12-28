@@ -91,6 +91,9 @@
     <string name="note_eighth">croma</string>
     <string name="note_sixteenth">semicroma</string>
     <string name="note_32nd">biscroma</string>
+    <string name="note_64th">semibiscroma</string>
+    <string name="note_128th">fusa</string>
+    <string name="note_breve">breve</string>
     <plurals name="chord_notes">
         <item quantity="one">accordo di %d nota</item>
         <item quantity="many">accordo di %d note</item>

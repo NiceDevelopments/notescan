@@ -175,17 +175,19 @@ fun scorePdf(context: Context, score: Score): ByteArray {
     val music = Typeface.createFromAsset(context.assets, "fonts/Bravura.otf")
     val ui = ResourcesCompat.getFont(context, R.font.instrument_sans)
     val bold = ui?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
-    val sp = 5.2f
+    val sheet = com.nicedevelopments.vomblatt.engrave.SheetEngraver.fits(score)
+    val sp = if (sheet) com.nicedevelopments.vomblatt.engrave.SheetEngraver.size(score, w - 2 * side - 8f, 5.2f) else 5.2f
     // Maße in hoher Auflösung bestimmen – kleine Schriftgrößen messen ungenau
     val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = music; textSize = 400f }
     val text = Paint(Paint.ANTI_ALIAS_FLAG)
-    val engraver = Engraver(sp, { glyph.measureText(it) * sp * 4 / 400f }) { t, size, style ->
+    val measure = { t: String, size: Float, style: TextStyle ->
         text.typeface = if (style == TextStyle.BOLD || style == TextStyle.BOLD_EXPR) bold else ui
         text.textSize = 100f
         text.measureText(t) * size / 100f
     }
     val inner = w - 2 * side
-    val layout = engraver.layout(score, inner, marginX = sp * 1.4f, topPad = 0f)
+    val layout = if (sheet) com.nicedevelopments.vomblatt.engrave.SheetEngraver(sp, { glyph.measureText(it) * sp * 4 / 400f }, measure).layout(score, inner, marginX = sp * 1.4f, topPad = 0f)
+        else Engraver(sp, { glyph.measureText(it) * sp * 4 / 400f }, measure).layout(score, inner, marginX = sp * 1.4f, topPad = 0f)
     val painter = OpPainter(music, ui)
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 20f; color = Color.BLACK; textAlign = Paint.Align.CENTER }
     while (titlePaint.measureText(score.title) > inner && titlePaint.textSize > 9f) titlePaint.textSize -= 1f
@@ -201,7 +203,7 @@ fun scorePdf(context: Context, score: Score): ByteArray {
         }
         if (layout.systems.isNotEmpty()) pages.add(first..layout.systems.lastIndex)
         fun yOf(op: Op): Float = when (op) {
-            is Op.Glyph -> op.y; is Op.Label -> op.y
+            is Op.Glyph -> op.y; is Op.Label -> op.y; is Op.Shape -> op.y
             is Op.Line -> (op.y1 + op.y2) / 2; is Op.Curve -> (op.y1 + op.y2) / 2; is Op.Poly -> op.pts[1]
         }
         pages.forEachIndexed { p, range ->

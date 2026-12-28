@@ -7,6 +7,7 @@ import android.util.Log
 import android.view.WindowManager
 import android.widget.TextView
 import com.nicedevelopments.vomblatt.recognize.HomrRecognizer
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.concurrent.thread
@@ -31,13 +32,22 @@ class BenchActivity : Activity() {
         thread(name = "bench") {
             runCatching {
                 val rec = HomrRecognizer.createOrNull(this)
+                // „--ez folge true“: Die Bilder sind Seiten eines Stücks, Taktart und Figuren gehen von Seite zu Seite weiter
+                val folge = if (intent.getBooleanExtra("folge", false)) com.nicedevelopments.vomblatt.recognize.PageReader(rec!!) else null
+                var before: File? = null
                 repeat(if (imgs.isEmpty()) 0 else n) { k ->
                     for (name in imgs) {
                         val work = File(cacheDir, "bench_$name")
                         File(dir, name).copyTo(work, overwrite = true)
                         val t0 = SystemClock.elapsedRealtime()
                         var first = 0L
-                        val r = runBlocking { rec!!.recognize(work, {}, { if (first == 0L) first = SystemClock.elapsedRealtime() - t0 }, null) }
+                        // wie in der App, samt Teilen eines Blatts mit zwei Hälften
+                        val page = com.nicedevelopments.vomblatt.recognize.PageReader(rec!!).let { folge ?: it }.start(work, before)
+                        if (folge != null) before = work
+                        val r = runBlocking {
+                            val seen = launch(kotlinx.coroutines.Dispatchers.Default) { page.overlay.collect { if (it != null && first == 0L) first = SystemClock.elapsedRealtime() - t0 } }
+                            page.result.await().also { seen.cancel() }
+                        }
                         val open = SystemClock.elapsedRealtime() - t0
                         val later = runBlocking { r.later?.await() }
                         val ms = SystemClock.elapsedRealtime() - t0
@@ -49,10 +59,13 @@ class BenchActivity : Activity() {
                             val set = com.nicedevelopments.vomblatt.model.HeadMatch.place(parsed, ov.notes, ov.systems(), rest = parsed)
                             val full = com.nicedevelopments.vomblatt.model.PhotoMarks.place(set, r.text, emptyList(), ov.systems(), hasSheetTempo = true)
                             File(out, "$name.chords").writeText(full.chordSymbols.joinToString("\n") { "${it.measure}:${it.tick} ${it.text}" })
+                            File(out, "$name.words").writeText(full.words.joinToString("\n") { "${it.measure}:${it.tick} ${it.kind} [${it.text}] ${it.bpm ?: ""} ${it.beat ?: ""} @${it.place}" })
                         }
+                        page.second?.let { (_, s) -> File(out, "$name.zweites.txt").writeText("${s.title}\n${s.musicXml}"); runBlocking { s.later?.await() } }
                         later?.notesPng?.copyTo(File(out, "$name.notes.png"), overwrite = true)
                         Log.i("Bench", "$name Lauf ${k + 1}: Stück nach %.1f s, alles nach %.1f s, Zeilen nach %.1f s".format(open / 1000f, ms / 1000f, first / 1000f))
-                        cacheDir.listFiles { f -> f.name.startsWith("bench_") }?.forEach { it.delete() }
+                        Log.i("Bench", "$name: Titel ${r.title} (${r.titleAbove}), zweites Lied ${page.second?.second?.title} (${page.second?.second?.titleAbove})")
+                        cacheDir.listFiles { f -> f.name.startsWith("bench_") || f.name.startsWith("pages_") }?.forEach { it.delete() }
                     }
                 }
                 intent.getStringExtra("gold")?.let { gold(File(dir, "g"), it) }

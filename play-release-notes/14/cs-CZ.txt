@@ -1,0 +1,7 @@
+• Značky pedálu (Ped., ✽), ozdoby, trioly a další skupiny, opakování taktů a oktávové značky se čtou a přehrávají.
+• Aplikace sleduje změny tempa uvnitř skladby.
+• Méně taktů, ve kterých délky not nevycházejí.
+• Fotky na šířku se dvěma stránkami nebo sloupci tvoří jednu skladbu.
+• Text písně je zobrazen v notách.
+
+Platí pro nově vyfotografované stránky. Uložené skladby si své noty ponechají.

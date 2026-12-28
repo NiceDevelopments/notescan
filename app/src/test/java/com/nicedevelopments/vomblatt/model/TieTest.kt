@@ -22,7 +22,7 @@ class TieTest {
             listOf(chord(2, 0, TPQ, te = true), chord(3, 0, 2 * TPQ, te = true), chord(4, 2 * TPQ, TPQ)),
         )
         assertEquals(listOf(2 * TPQ, 6 * TPQ), a.map { it.first })   // gehaltener Ton, dann der neue
-        assertEquals(6f * TPQ, a[0].second.toFloat(), 3f)            // so lang wie die längere Stimme
+        assertEquals(6f * TPQ, a[0].second.toFloat(), 3f.toInt().t.toFloat())            // so lang wie die längere Stimme
     }
 
     @Test fun bogen_geht_in_einer_stimme_weiter() {
@@ -31,13 +31,13 @@ class TieTest {
             listOf(chord(2, 0, 2 * TPQ, ts = true, te = true), chord(3, 0, 2 * TPQ, te = true), chord(4, 2 * TPQ, TPQ, te = true)),
         )
         assertEquals(1, a.size)
-        assertEquals(7f * TPQ, a[0].second.toFloat(), 3f)
+        assertEquals(7f * TPQ, a[0].second.toFloat(), 3f.toInt().t.toFloat())
     }
 
     @Test fun einklang_klingt_so_lang_wie_die_laengere_stimme() {
         val a = play(listOf(chord(1, 0, 2 * TPQ), chord(2, 0, TPQ), chord(3, 2 * TPQ, TPQ)))
         assertEquals(listOf(0, 0, 2 * TPQ), a.map { it.first })
         assertEquals(a[0].second, a[1].second)
-        assertEquals(2f * TPQ, a[1].second.toFloat(), 3f)
+        assertEquals(2f * TPQ, a[1].second.toFloat(), 3f.toInt().t.toFloat())
     }
 }

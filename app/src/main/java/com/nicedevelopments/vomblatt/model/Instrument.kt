@@ -112,7 +112,7 @@ data class Sounds(
             for (same in idx.groupBy { notes[it].tick }.toSortedMap().values) {
                 val i = same.minBy { notes[it].midi }; val n = notes[i]
                 // ein tieferer Ton klingt noch länger weiter: Das ist die Basslinie, dieser Ton gehört zur Begleitung darüber
-                val held = line.lastOrNull { notes[it].tick + notes[it].length > n.tick + 2 }
+                val held = line.lastOrNull { notes[it].tick + notes[it].length > n.tick + TPQ / 12 }
                 if (held == null || notes[held].midi >= n.midi) line.add(i)
             }
             val shift = listOf(0, -12, -24, 12).minBy { s -> line.count { notes[it].midi + s !in inst.low..inst.high } }

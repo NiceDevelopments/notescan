@@ -87,6 +87,9 @@
     <string name="note_eighth">八分音符</string>
     <string name="note_sixteenth">十六分音符</string>
     <string name="note_32nd">三十二分音符</string>
+    <string name="note_64th">六十四分音符</string>
+    <string name="note_128th">一百二十八分音符</string>
+    <string name="note_breve">二全音符</string>
     <plurals name="chord_notes">
         <item quantity="other">%d 音和弦</item>
     </plurals>

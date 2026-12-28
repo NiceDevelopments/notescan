@@ -1,5 +1,7 @@
 # Notationselemente – was die App können soll
 
+> **Überholt (27.12.2026):** Neuer, geprüfter Stand samt Plan in [notationszeichen.md](notationszeichen.md).
+
 Stand 17.11.2026, Tabellen teils älter als die Umsetzung – maßgeblich ist der Umsetzungsplan unten und die CLAUDE.md
 (Nachtrag 29.11.: Akkordsymbole, Fingersätze, Segno/Coda nachgezogen). Ziel (Gideon): Die App soll alles beachten, was auf Klaviernoten üblicherweise steht –
 erkennen, sauber darstellen und beim Abspielen hörbar umsetzen.

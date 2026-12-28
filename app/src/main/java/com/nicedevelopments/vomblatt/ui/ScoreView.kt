@@ -69,9 +69,10 @@ private fun engrave(
     photo: List<com.nicedevelopments.vomblatt.model.SystemGeom>?, dynamicLines: Boolean, perLine: Int, shrink: Float,
 ): Layout {
     val topPad = 6f * density
+    val sheet = com.nicedevelopments.vomblatt.engrave.SheetEngraver.fits(score)
     val spFree = (widthPx / density).let { w -> if (w > 600) 8f else 6.2f } * density * shrink
     // weitere Stimmen (Gesang) haben im Foto kein eigenes System in der Seitengeometrie: freier Satz
-    val frame = photo?.takeIf { score.staves.none { it >= 2 } }?.let { g ->
+    val frame = photo?.takeIf { !sheet && score.staves.none { it >= 2 } }?.let { g ->
         // Maße der Zeichen in Linienabständen (für die Platzverteilung)
         val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font.typeface; textSize = 4f }
         val unit = Engraver(1f, { unitPaint.measureText(it) })
@@ -79,16 +80,17 @@ private fun engrave(
             com.nicedevelopments.vomblatt.engrave.OriginalLayout.build(score, g, widthPx, topPad, spFree, dynamicLines, perLine, unit) { sp0 -> 12f * density + sp0 * 1.2f }
         }.onFailure { android.util.Log.w("VomBlatt", "Original-Layout", it) }.getOrNull()
     }
-    val sp = frame?.sp ?: spFree
+    val sp = frame?.sp ?: if (sheet) com.nicedevelopments.vomblatt.engrave.SheetEngraver.size(score, widthPx - 12f * density, spFree) else spFree
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font.typeface; textSize = sp * 4 }
     val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = uiTypeface }
     val bold = uiTypeface?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
-    val engraver = Engraver(sp, { paint.measureText(it) }) { t, size, style ->
+    val measure = { t: String, size: Float, style: TextStyle ->
         text.textSize = size
         text.typeface = if (style == TextStyle.BOLD || style == TextStyle.BOLD_EXPR) bold else uiTypeface
         text.measureText(t)
     }
-    val layout = engraver.layout(score, widthPx, marginX = 12f * density + sp * 1.2f, topPad = topPad, keep = keep, fixed = frame?.fixed)
+    val layout = if (sheet) com.nicedevelopments.vomblatt.engrave.SheetEngraver(sp, { paint.measureText(it) }, measure).layout(score, widthPx, marginX = 8f * density, topPad = topPad)
+        else Engraver(sp, { paint.measureText(it) }, measure).layout(score, widthPx, marginX = 12f * density + sp * 1.2f, topPad = topPad, keep = keep, fixed = frame?.fixed)
     if (frame != null) { frame.bind(layout); layout.photoFrame = frame }
     if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG) {
         // Prüfung Note für Note: steht der Zeitbalken beim Notenanfang genau über der Note?
@@ -145,7 +147,7 @@ fun holdAt(layout: Layout, x: Float, y: Float): Hold? {
     val sys = layout.systems.getOrNull(mb.system) ?: return null
     val sp = layout.sp
     // das nächstgelegene System (ein einziges bei einstimmigen Noten)
-    val staff = sys.staffTops.indices.filter { it != 1 || sys.staffTops[1] != sys.staffTops[0] }.minByOrNull { abs(y - sys.staffTops[it] - 2 * sp) } ?: 0
+    val staff = (sys.rows ?: sys.staffTops.indices.toList()).filter { it != 1 || sys.staffTops[1] != sys.staffTops[0] }.minByOrNull { abs(y - sys.staffTops[it] - 2 * sp) } ?: 0
     val pos = 8 - kotlin.math.round((y - sys.staffTops[staff]) / (sp / 2)).toInt()
     // auf eine Notenspalte in der Nähe einrasten, sonst auf Sechzehntel
     val raw = tickAtX(layout, mb.index, x)
@@ -208,6 +210,7 @@ fun ScoreCanvas(
             0f, 0f, 0f, 1.6f, 0f,
         ))
     }
+    val printFilter = remember(ink) { android.graphics.PorterDuffColorFilter(ink.ink.toArgb(), android.graphics.PorterDuff.Mode.SRC_IN) }
     val heightDp = with(LocalDensity.current) { layout.height.toDp() }
 
     Canvas(
@@ -276,11 +279,12 @@ fun ScoreCanvas(
         // Bleistift-Notizen vom Foto, leicht zurückgenommen; im Dunkelmodus hell statt dunkel
         if (notes.isNotEmpty()) {
             notePaint.alpha = 255
-            notePaint.colorFilter = if (ink.dark) invertFilter else darkenFilter
             // unter allem anderen: die Zeichnung als unverändertes Bild (im Original-Layout nur gerade gezogen)
             for (p in notes) {
                 val v = p.verts
                 val clip = p.clip
+                // unverstandener Druck steht so schwarz da wie die Noten
+                notePaint.colorFilter = if (p.print) printFilter else if (ink.dark) invertFilter else darkenFilter
                 if (clip != null) { c.save(); c.clipRect(clip) }
                 if (v != null) c.drawBitmapMesh(p.bitmap, p.meshW, p.meshH, v, 0, null, 0, notePaint)
                 else c.drawBitmap(p.bitmap, p.matrix, notePaint)
@@ -364,6 +368,18 @@ class OpPainter(music: Typeface, private val label: Typeface?) {
                     var i = 2
                     while (i < op.pts.size) { path.lineTo(op.pts[i], op.pts[i + 1]); i += 2 }
                     path.close(); c.drawPath(path, fillPaint)
+                }
+                is Op.Shape -> {
+                    fillPaint.color = col
+                    path.reset(); path.fillType = Path.FillType.EVEN_ODD
+                    for (p in op.parts) {
+                        // abgepauster Umriss: durch die Kantenmitten gerundet, sonst sieht man die Bildpunkte des Fotos
+                        val n = p.size / 2
+                        path.moveTo((p[2 * n - 2] + p[0]) / 2, (p[2 * n - 1] + p[1]) / 2)
+                        for (i in 0 until n) { val j = (i + 1) % n; path.quadTo(p[2 * i], p[2 * i + 1], (p[2 * i] + p[2 * j]) / 2, (p[2 * i + 1] + p[2 * j + 1]) / 2) }
+                        path.close()
+                    }
+                    c.drawPath(path, fillPaint); path.fillType = Path.FillType.WINDING
                 }
                 is Op.Curve -> {
                     fillPaint.color = col

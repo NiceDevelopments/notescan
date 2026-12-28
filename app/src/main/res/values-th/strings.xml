@@ -87,6 +87,9 @@
     <string name="note_eighth">โน้ตตัวเขบ็ต 1 ชั้น</string>
     <string name="note_sixteenth">โน้ตตัวเขบ็ต 2 ชั้น</string>
     <string name="note_32nd">โน้ตตัวเขบ็ต 3 ชั้น</string>
+    <string name="note_64th">โน้ตตัวเขบ็ต 4 ชั้น</string>
+    <string name="note_128th">โน้ตตัวเขบ็ต 5 ชั้น</string>
+    <string name="note_breve">โน้ตตัวกลมคู่</string>
     <plurals name="chord_notes">
         <item quantity="other">คอร์ด %d เสียง</item>
     </plurals>

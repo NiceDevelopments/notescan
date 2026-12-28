@@ -112,7 +112,7 @@ object ScoreEdit {
         val here = score.pedals.firstOrNull { it.measure == measure && it.tick == tick }
         val type = if (!press) PedalType.UP else if (score.pedalDownBefore(measure, tick)) PedalType.CHANGE else PedalType.DOWN
         val rest = score.pedals.filterNot { it.measure == measure && it.tick == tick }
-        val result = if (here != null && (here.type == PedalType.UP) == !press) rest else rest + PedalMark(measure, tick, type)
+        val result = if (here != null && (here.type == PedalType.UP) == !press) rest else rest + PedalMark(measure, tick, type, sign = score.pedals.isNotEmpty() && score.pedals.count { it.sign } * 2 > score.pedals.size)
         return score.copy(pedals = result.sortedWith(compareBy({ it.measure }, { it.tick })))
     }
 
@@ -128,17 +128,18 @@ object ScoreEdit {
             measures = saved.measures.mapIndexed { mi, m ->
                 val sm = source.measures.getOrNull(mi)
                 m.copy(
-                    volta = sm?.volta ?: 0, voltaClosed = sm?.voltaClosed ?: false,
+                    volta = sm?.volta ?: 0, voltaClosed = sm?.voltaClosed ?: false, voltaMore = sm?.voltaMore ?: emptyList(), times = sm?.times ?: 0,
                     clefChanges = sm?.clefChanges ?: emptyList(),
                     chords = m.chords.map { c ->
                         val o = byId[c.id] ?: return@map c
                         if (c.isRest != o.isRest) c
-                        else c.copy(orn = o.orn, tuplet = o.tuplet, graces = o.graces, ottava = o.ottava)
+                        else c.copy(orn = o.orn, tuplet = o.tuplet, graces = o.graces, ottava = o.ottava, strokes = o.strokes, ornAbove = o.ornAbove, ornBelow = o.ornBelow)
                     },
                 )
             },
             dynamics = source.dynamics.filter { it.measure < saved.measures.size },
             slurs = source.slurs.filter { it.from in ids && it.to in ids },
+            spans = source.spans.filter { it.from in ids && it.to in ids },
         )
     }
 
@@ -186,7 +187,7 @@ object ScoreEdit {
 
     /** Dauer in darstellbare Notenwerte zerlegen (größte zuerst, auch punktiert). */
     internal fun pieces(ticks: Int): List<Pair<NoteType, Int>> {
-        val cands = NoteType.entries.flatMap { t -> listOf(t to 1, t to 0) }.sortedByDescending { (t, d) -> dotted(t.ticks, d) }
+        val cands = NoteType.entries.filter { it != NoteType.BREVE && it != NoteType.HUNDRED_28TH }.flatMap { t -> listOf(t to 1, t to 0) }.sortedByDescending { (t, d) -> dotted(t.ticks, d) }
         val out = ArrayList<Pair<NoteType, Int>>()
         var left = ticks
         while (left > 0) {
@@ -197,7 +198,10 @@ object ScoreEdit {
     }
 
     /** Darstellbar als ein einziger Notenwert? */
-    private fun single(ticks: Int): Pair<NoteType, Int>? = pieces(ticks).singleOrNull()
+    private fun single(ticks: Int): Pair<NoteType, Int>? = pieces(ticks).singleOrNull()?.takeIf { (t, d) -> dotted(t.ticks, d) == ticks }
+
+    /** Der größte Notenwert, der in [ticks] passt. */
+    private fun largest(ticks: Int): Pair<NoteType, Int> = pieces(ticks).firstOrNull() ?: (NoteType.SIXTY_FOURTH to 0)
 
     private fun Score.nextId(): Long = (measures.flatMap { m -> m.chords.map { it.id } }.maxOrNull() ?: 0L) + 1
 
@@ -235,7 +239,7 @@ object ScoreEdit {
             val add = ArrayList<Chord>()
             var at = 0
             for ((ty, d) in pieces(t)) { add.add(Chord(nextId++, staff, voice, at, ty, d, emptyList())); at += dotted(ty.ticks, d) }
-            val (ty, d) = pieces(minOf(want, m.length - t)).first()
+            val (ty, d) = largest(minOf(want, m.length - t))
             val id = nextId++
             add.add(Chord(id, staff, voice, t, ty, d, listOf(Note(pitch))))
             return result(score.updateMeasure(measure) { it.copy(chords = it.chords + add).rebeam() }, id, pitch)
@@ -245,7 +249,7 @@ object ScoreEdit {
         // Triolen nicht zerteilen: der Ton kommt an ihren Anfang
         if (cover.tuplet != 0) return result(score.replaceChord(cover.id) { withNote(it, pitch) }, cover.id, pitch)
         // ergibt der Teil davor keinen einzelnen Notenwert, auf die nächste darstellbare Stelle davor rücken
-        t = if (t > cs && single(t - cs) == null) cs + pieces(t - cs).first().let { (ty, d) -> dotted(ty.ticks, d) } else t
+        t = if (t > cs && single(t - cs) == null) cs + (pieces(t - cs).firstOrNull()?.let { (ty, d) -> dotted(ty.ticks, d) } ?: 0) else t
         if (t == cs && !cover.isRest) return result(score.replaceChord(cover.id) { withNote(it, pitch) }, cover.id, pitch)
         val newChords = ArrayList<Chord>()
         var selId: Long
@@ -253,7 +257,7 @@ object ScoreEdit {
             // Pause: davor Pause, dann die Note (höchstens [want]), danach wieder Pause
             var at = cs
             for ((ty, d) in pieces(t - cs)) { newChords.add(Chord(nextId++, staff, cover.voice, at, ty, d, emptyList())); at += dotted(ty.ticks, d) }
-            val (ty, d) = pieces(minOf(want, ce - t)).first()
+            val (ty, d) = largest(minOf(want, ce - t))
             selId = if (t == cs) cover.id else nextId++
             newChords.add(Chord(selId, staff, cover.voice, t, ty, d, listOf(Note(pitch))))
             at = t + dotted(ty.ticks, d)
@@ -264,7 +268,7 @@ object ScoreEdit {
             val (ty1, d1) = single(t - cs)!!
             newChords.add(cover.copy(type = ty1, dots = d1, duration = dotted(ty1.ticks, d1), notes = cover.notes.map { it.copy(tieStart = false) }))
             var at = t
-            val (tn, dn) = pieces(minOf(want, ce - t)).first()
+            val (tn, dn) = largest(minOf(want, ce - t))
             selId = nextId++
             newChords.add(Chord(selId, staff, cover.voice, at, tn, dn, listOf(Note(pitch))))
             at += dotted(tn.ticks, dn)

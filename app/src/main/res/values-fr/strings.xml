@@ -91,6 +91,9 @@
     <string name="note_eighth">croche</string>
     <string name="note_sixteenth">double croche</string>
     <string name="note_32nd">triple croche</string>
+    <string name="note_64th">quadruple croche</string>
+    <string name="note_128th">quintuple croche</string>
+    <string name="note_breve">carrée</string>
     <plurals name="chord_notes">
         <item quantity="one">accord de %d note</item>
         <item quantity="many">accord de %d notes</item>

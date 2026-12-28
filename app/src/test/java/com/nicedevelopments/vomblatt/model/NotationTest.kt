@@ -42,8 +42,8 @@ class NotationTest {
         assertEquals(DynamicMark(1, 0, 0, "f"), s.dynamics[1])
         val m2 = s.measures[1].chords
         assertEquals(listOf(3, 3, 3, 0, 0), m2.map { it.tuplet })
-        assertEquals(8, m2[0].duration)
-        assertEquals(listOf(Pitch(1, 5, 0)), m2[3].graces)
+        assertEquals(8.t, m2[0].duration)
+        assertEquals(listOf(Pitch(1, 5, 0)), m2[3].graces.flatMap { it.notes })
         assertTrue(Orn.TRILL in m2[4].orn)
         assertEquals(s, ScoreJson.read(ScoreJson.write(s)))
     }
@@ -53,20 +53,20 @@ class NotationTest {
         val p = Performance.build(s)
         // Fermate auf der letzten Viertel von Takt 1 dehnt den Takt
         val pm = p.timeline[0]
-        assertEquals(96 + 24, pm.length)
-        assertEquals(96, pm.toNotated(pm.length))
-        assertEquals(72, pm.toNotated(72))
+        assertEquals(96.t + 24.t, pm.length)
+        assertEquals(96.t, pm.toNotated(pm.length))
+        assertEquals(72.t, pm.toNotated(72.t))
         assertEquals(1, p.timeline[1].measureIndex)
-        assertEquals(120, p.timeline[1].tick)
+        assertEquals(120.t, p.timeline[1].tick)
         // p deutlich leiser als f
         val c4 = p.notes.first { it.midi == 60 }
         val c5 = p.notes.first { it.midi == 72 }
         assertTrue("p=${c4.velocity} f=${c5.velocity}", c5.velocity - c4.velocity > 20)
         // Vorschlag D5 kurz vor C5
         val d5 = p.notes.first { it.midi == 74 }
-        assertTrue(d5.tick < c5.tick && d5.length <= 3)
+        assertTrue(d5.tick < c5.tick && d5.length <= 3.t)
         // Triller auf E5: viele Wechsel E5/F5
-        val trill = p.notes.filter { it.tick >= c5.tick + 24 && (it.midi == 76 || it.midi == 77) }
+        val trill = p.notes.filter { it.tick >= c5.tick + 24.t && (it.midi == 76 || it.midi == 77) }
         assertTrue("Triller: ${trill.size}", trill.size >= 8)
         // Unter dem Bogen legato: C4 klingt bis D4
         val d4 = p.notes.first { it.midi == 62 }

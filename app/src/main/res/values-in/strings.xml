@@ -87,6 +87,9 @@
     <string name="note_eighth">not seperdelapan</string>
     <string name="note_sixteenth">not seperenam belas</string>
     <string name="note_32nd">not sepertiga puluh dua</string>
+    <string name="note_64th">not seperenam puluh empat</string>
+    <string name="note_128th">not seperseratus dua puluh delapan</string>
+    <string name="note_breve">not ganda penuh</string>
     <plurals name="chord_notes">
         <item quantity="other">akor dengan %d nada</item>
     </plurals>

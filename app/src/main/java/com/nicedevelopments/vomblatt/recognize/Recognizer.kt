@@ -93,12 +93,19 @@ class Recognition(
     val notesScale: Float = 1f,
     /** Fingersätze und Notizen, die noch gelesen werden (null als Ergebnis: nichts) – sonst sind sie oben schon enthalten. */
     val later: kotlinx.coroutines.Deferred<Later?>? = null,
+    /** Schrifthöhe des Titels und sein Abstand zur ersten Notenzeile, in Linienabständen. */
+    val titleSize: Float = 0f, val titleAbove: Float = 0f,
 ) {
     /** Wartet auf den Nachtrag und liefert das vollständige Ergebnis. */
     suspend fun whole(): Recognition {
         val l = (later ?: return this).await()
-        return Recognition(musicXml, title, tempo, overlayJson, pedalsJson, hairpinsJson, text + l?.fingers.orEmpty(), l?.notesPng, l?.notesScale ?: 1f)
+        return Recognition(musicXml, title, tempo, overlayJson, pedalsJson, hairpinsJson, text + l?.fingers.orEmpty(), l?.notesPng, l?.notesScale ?: 1f, null, titleSize, titleAbove)
     }
+
+    /** Dasselbe Ergebnis mit dem Titel [head] (er steht auf der anderen Hälfte des Blatts). */
+    fun titled(head: TitleReader.Head?): Recognition =
+        if (head?.title == null) this
+        else Recognition(musicXml, head.title, tempo ?: head.tempo, overlayJson, pedalsJson, hairpinsJson, text, notesPng, notesScale, later, head.size, head.above)
 
     /** Nachtrag: Fingersatz-Ziffern als Text und die Notiz-Ebene. */
     class Later(val fingers: List<com.nicedevelopments.vomblatt.model.OcrText>, val notesPng: java.io.File?, val notesScale: Float)
@@ -120,6 +127,15 @@ interface Recognizer {
      * Kehrt zurück, sobald Noten und Text gelesen sind; Fingersätze und Bleistiftnotizen folgen in [Recognition.later].
      */
     suspend fun recognize(photo: File, onProgress: (Progress) -> Unit, onOverlay: (Overlay) -> Unit = {}, inheritedTime: String? = null): Recognition
+
+    /** Querformat-Blatt mit zwei Hälften (Liederbuch): Foto in voller Auflösung geteilt; null bei einem gewöhnlichen Blatt. */
+    suspend fun split(photo: File): Halves? = null
+
+    /** Hälften eines Blatts, von denen mindestens eine Noten trägt. */
+    class Halves(val left: File, val right: File, val notesLeft: Boolean, val notesRight: Boolean)
+
+    /** Titel eines Blatts ohne Noten (Liedtextseite). */
+    suspend fun title(photo: File): TitleReader.Head? = null
 
     companion object {
         fun create(context: Context): Recognizer = HomrRecognizer.createOrNull(context) ?: Unavailable(context.applicationContext)

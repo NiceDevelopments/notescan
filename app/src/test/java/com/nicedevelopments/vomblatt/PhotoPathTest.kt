@@ -20,7 +20,7 @@ class PhotoPathTest {
     @Test fun stichnoten_verlaengern_den_takt_nicht() {
         val s = load("cue").first
         assertEquals(12, s.measures.size)
-        for (m in s.measures) assertEquals("Takt", 96, m.chords.maxOf { it.start + it.duration })
+        for (m in s.measures) assertEquals("Takt", 4 * com.nicedevelopments.vomblatt.model.TPQ, m.chords.maxOf { it.start + it.duration })
         assertTrue(s.measures.all { m -> m.chords.all { it.voice == 1 } })
     }
 

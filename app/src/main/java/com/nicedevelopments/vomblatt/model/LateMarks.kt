@@ -24,7 +24,7 @@ object LateMarks {
             pedals = list(early.pedals, full.pedals, now.pedals), dynamics = list(early.dynamics, full.dynamics, now.dynamics),
             slurs = list(early.slurs, full.slurs, now.slurs), words = list(early.words, full.words, now.words),
             chordSymbols = list(early.chordSymbols, full.chordSymbols, now.chordSymbols),
-            hairpins = list(early.hairpins, full.hairpins, now.hairpins), lyrics = list(early.lyrics, full.lyrics, now.lyrics),
+            hairpins = list(early.hairpins, full.hairpins, now.hairpins), spans = list(early.spans, full.spans, now.spans), lyrics = list(early.lyrics, full.lyrics, now.lyrics),
         )
         return if (out == now) now else out
     }

@@ -8,13 +8,16 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Eine eingepasste Notiz: das unveränderte Bild der Zeichnung und wohin es im Notenbild kommt. */
-class NotesPiece(val bitmap: Bitmap, val matrix: android.graphics.Matrix, val meshW: Int = 0, val meshH: Int = 0, val verts: FloatArray? = null, val clip: android.graphics.RectF? = null)
+class NotesPiece(val bitmap: Bitmap, val matrix: android.graphics.Matrix, val meshW: Int = 0, val meshH: Int = 0, val verts: FloatArray? = null, val clip: android.graphics.RectF? = null, val print: Boolean = false)
 
 /**
  * Eine Zeichnung als Ganzes (Kreis, Pfeil, Wort): alle Striche, die nah beieinander liegen. [bitmap] sind genau ihre
  * Pixel aus der Notiz-Ebene, [l]…[b] ihr Rahmen im Foto, [system] die Fotozeile, [first]…[last] die Takte darunter.
  */
-class NoteMark(val bitmap: Bitmap, val l: Float, val t: Float, val r: Float, val b: Float, val system: Int, val first: Int, val last: Int, val scale: Float)
+class NoteMark(val bitmap: Bitmap, val l: Float, val t: Float, val r: Float, val b: Float, val system: Int, val first: Int, val last: Int, val scale: Float,
+    /** Gedrucktes, das die App nicht versteht (Sicherheitsnetz, vomblatt_rest) – in der Ebene rein schwarz, Bleistift ist es nie. */
+    val print: Boolean = false,
+)
 
 private class Anchor(val tick: Int, val x: Float, val y: Float)
 
@@ -100,7 +103,7 @@ fun noteMarks(notes: Bitmap, scale: Float, systems: List<SystemGeom>, score: Sco
     if (n == 0) return emptyList()
     val minX = IntArray(n) { Int.MAX_VALUE }; val minY = IntArray(n) { Int.MAX_VALUE }
     val maxX = IntArray(n) { -1 }; val maxY = IntArray(n) { -1 }
-    val count = IntArray(n); val sumY = LongArray(n)
+    val count = IntArray(n); val black = IntArray(n); val sumY = LongArray(n)
     for (y in 0 until h) {
         val row = y * w; val grow = (y / c) * gw
         for (x in 0 until w) {
@@ -109,7 +112,7 @@ fun noteMarks(notes: Bitmap, scale: Float, systems: List<SystemGeom>, score: Sco
             if (g < 0) continue
             if (x < minX[g]) minX[g] = x; if (x > maxX[g]) maxX[g] = x
             if (y < minY[g]) minY[g] = y; if (y > maxY[g]) maxY[g] = y
-            count[g]++; sumY[g] += y
+            count[g]++; if (px[row + x] and 0xFFFFFF == 0) black[g]++; sumY[g] += y
         }
     }
     val out = ArrayList<NoteMark>()
@@ -134,7 +137,7 @@ fun noteMarks(notes: Bitmap, scale: Float, systems: List<SystemGeom>, score: Sco
         if (inSys.isEmpty()) continue
         val over = inSys.filter { it.x0 < r && it.x1 > l }
         val span = over.ifEmpty { listOf(inSys.minByOrNull { minOf(abs(it.x0 - (l + r) / 2), abs(it.x1 - (l + r) / 2)) }!!) }
-        out.add(NoteMark(Bitmap.createBitmap(part, bw, bh, Bitmap.Config.ARGB_8888), l, t, r, b, si, span.minOf { it.index }, span.maxOf { it.index }, scale))
+        out.add(NoteMark(Bitmap.createBitmap(part, bw, bh, Bitmap.Config.ARGB_8888), l, t, r, b, si, span.minOf { it.index }, span.maxOf { it.index }, scale, print = black[g] * 2 > count[g]))
     }
     return out
 }
@@ -163,7 +166,10 @@ fun notesPieces(marks: List<NoteMark>, systems: List<SystemGeom>, score: Score, 
             // Teilstück der Fotozeile: Zeichnungen, die über den Schnitt ragen, erscheinen in beiden Zeilen, jede Kopie
             // bis zum Rand ihrer Zeile (kleine Überstände bis 1,5 Linienabstände bleiben in einer Zeile ganz)
             val tol = 1.5f * map.g.ls
-            if (!(mk.r > map.px0 + (if (map.first) -1e9f else tol) && mk.l < map.px1 - (if (map.last) -1e9f else tol))) continue
+            val cx = (mk.l + mk.r) / 2; val cy = (mk.t + mk.b) / 2
+            // Gedrucktes Zeichen: behält seine Form, nur die Mitte wandert an ihre Stelle – und es steht in genau einer Zeile
+            if (mk.print && !(cx >= map.px0 || map.first) || mk.print && !(cx < map.px1 || map.last)) continue
+            if (!mk.print && !(mk.r > map.px0 + (if (map.first) -1e9f else tol) && mk.l < map.px1 - (if (map.last) -1e9f else tol))) continue
             val mw = ((mk.r - mk.l) / map.g.ls).toInt().coerceIn(2, 40)
             val mh = ((mk.b - mk.t) / map.g.ls).toInt().coerceIn(2, 40)
             val verts = FloatArray((mw + 1) * (mh + 1) * 2)
@@ -171,13 +177,16 @@ fun notesPieces(marks: List<NoteMark>, systems: List<SystemGeom>, score: Score, 
             for (j in 0..mh) for (i in 0..mw) {
                 val px = mk.l + (mk.r - mk.l) * i / mw
                 val py = mk.t + (mk.b - mk.t) * j / mh
-                verts[n++] = map.x(px); verts[n++] = map.y(px, py)
+                if (mk.print) {
+                    val k = sp / map.g.ls
+                    verts[n++] = map.x(cx) + (px - cx) * k; verts[n++] = map.y(cx, cy) + (py - cy - map.g.shiftAt(px) + map.g.shiftAt(cx)) * k
+                } else { verts[n++] = map.x(px); verts[n++] = map.y(px, py) }
             }
-            val clip = if (map.first && map.last) null else android.graphics.RectF(
+            val clip = if (mk.print || map.first && map.last) null else android.graphics.RectF(
                 if (map.first) -1e6f else map.x(map.px0 - tol), -1e6f,
                 if (map.last) 1e6f else map.x(map.px1 + tol), 1e6f,
             )
-            pieces.add(NotesPiece(mk.bitmap, android.graphics.Matrix(), mw, mh, verts, clip))
+            pieces.add(NotesPiece(mk.bitmap, android.graphics.Matrix(), mw, mh, verts, clip, mk.print))
         }
         return pieces
     }
@@ -240,7 +249,7 @@ fun notesPieces(marks: List<NoteMark>, systems: List<SystemGeom>, score: Score, 
         val b0 = best
         if (b0 != null) m.postTranslate(b0.third.x + (cx - b0.first) * k, b0.third.y + (cy - b0.second) * k)
         else m.postTranslate(fx(cx), fy(cx, cy))
-        pieces.add(NotesPiece(mk.bitmap, m))
+        pieces.add(NotesPiece(mk.bitmap, m, print = mk.print))
     }
     return pieces
 }

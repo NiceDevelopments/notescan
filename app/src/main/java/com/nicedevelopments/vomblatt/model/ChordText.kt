@@ -6,6 +6,9 @@ package com.nicedevelopments.vomblatt.model
  * hochgestellten Zusätzen ständig; auch Zeichen, die sie nicht kennt, liest sie immer gleich falsch (♭9 als „69“, ♯9 als „*9“/„89“, Δ7 als „A7“).
  */
 object ChordText {
+    /** „N.C.“ (no chord): Hier schweigt die Begleitung bis zum nächsten Akkord. */
+    const val NO_CHORD = "N.C."
+    private val NONE = Regex("^\\(?N[.,]?C[.,]?\\)?$")
     private val CHORD = Regex("""^([A-H])([b#])?(mmaj|m|maj|min|dim|aug|sus|add|\+|°|ø)?(\d{1,2})?((sus|add|b|#)\d{1,2})*(/[A-H][b#]?)?$""")
     private val NUMBER = "(?:69|11|13|[24-79])"
     private val PARTS = listOf<Pair<Regex, (MatchResult) -> String>>(
@@ -32,6 +35,7 @@ object ChordText {
     fun of(raw: String): String? {
         val t = plain(raw)
         if (t.isEmpty() || t.length > 16) return null
+        if (NONE.matches(t)) return NO_CHORD
         if (t.length <= 9 && CHORD.matches(t)) return t
         return read(t)?.takeIf { it.second.isEmpty() }?.first
     }

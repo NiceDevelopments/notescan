@@ -79,7 +79,7 @@ object PhotoLyrics {
         for (w in words.sortedBy { it.cx }) {
             if (w.b - w.t > 3f * ls || w.cx !in g.left - 4 * ls..g.right + 3 * ls) continue
             val y = w.cy - g.shiftAt(w.cx)
-            if (y !in from..to || WordKind.of(w.text) != null || '=' in w.text) continue
+            if (y !in from..to || WordKind.word(w.text) != null || '=' in w.text) continue
             val row = rows.filter { abs(it.y - y) < 0.9f * ls }.minByOrNull { abs(it.y - y) } ?: Row(y).also { rows.add(it) }
             // doppelt gelesen (ganze Seite und vergrößerter Streifen): die längere Lesung gilt
             val twin = row.words.firstOrNull { minOf(it.r, w.r) - maxOf(it.l, w.l) > 0.5f * minOf(it.r - it.l, w.r - w.l) }

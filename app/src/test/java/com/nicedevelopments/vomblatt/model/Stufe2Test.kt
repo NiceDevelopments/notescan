@@ -30,7 +30,7 @@ class Stufe2Test {
     @Test fun pruefblatt_wird_gelesen() {
         assertEquals(12, s.measures.size)
         assertEquals(listOf("C", "G", "Am", "F", "C", "Em/B", "Dm7", "G7", "F/G", "Bb", "Am", "C"), s.chordSymbols.map { it.text })
-        assertEquals(listOf(Hairpin(0, 0, 1, 96, true), Hairpin(2, 0, 3, 96, false)), s.hairpins)
+        assertEquals(listOf(Hairpin(0, 0, 1, 96.t, true), Hairpin(2, 0, 3, 96.t, false)), s.hairpins)
         val kinds = s.words.map { it.measure to it.kind }
         assertTrue(kinds.containsAll(listOf(
             0 to WordKind.REHEARSAL, 0 to WordKind.TEMPO, 4 to WordKind.CRESC, 5 to WordKind.SIM, 6 to WordKind.RIT,
@@ -46,7 +46,7 @@ class Stufe2Test {
 
     @Test fun dc_al_coda() {
         val w = listOf(
-            WordMark(1, 0, 0, "To Coda", WordKind.TO_CODA), WordMark(2, 96, 0, "D.C. al Coda", WordKind.DC_AL_CODA),
+            WordMark(1, 0, 0, "To Coda", WordKind.TO_CODA), WordMark(2, 96.t, 0, "D.C. al Coda", WordKind.DC_AL_CODA),
             WordMark(3, 0, 0, "Coda", WordKind.CODA),
         )
         val sc = s.copy(measures = s.measures.take(4), words = w)
@@ -63,7 +63,7 @@ class Stufe2Test {
                 volta = when (i) { 3 -> 1; 4 -> 2; else -> 0 },
             )
         }
-        val sc = s.copy(measures = ms, words = listOf(WordMark(8, 72, 1, "D.C.", WordKind.DC), WordMark(9, 0, 0, "Coda", WordKind.CODA)))
+        val sc = s.copy(measures = ms, words = listOf(WordMark(8, 72.t, 1, "D.C.", WordKind.DC), WordMark(9, 0, 0, "Coda", WordKind.CODA)))
         val first = listOf(0, 1, 2, 3, 0, 1, 2, 4, 5, 6, 7, 8, 5, 6, 7, 8)
         val afterDc = listOf(0, 1, 2, 4, 5, 6, 7, 8) // nur der 2. Schluss, T. 6–9 einmal
         val coda = listOf(9, 10, 9, 10, 11)          // Wiederholung der Coda gilt
@@ -74,7 +74,7 @@ class Stufe2Test {
     @Test fun coda_zeichen_ohne_wort_und_segno() {
         val ms = s.measures.take(12).map { it.copy(repeatStart = false, repeatEnd = false, volta = 0) }
         val dc = s.copy(measures = ms, words = listOf(
-            WordMark(3, 72, 0, "Coda", WordKind.CODA), WordMark(7, 72, 0, "D.C. al Coda", WordKind.DC_AL_CODA),
+            WordMark(3, 72.t, 0, "Coda", WordKind.CODA), WordMark(7, 72.t, 0, "D.C. al Coda", WordKind.DC_AL_CODA),
             WordMark(8, 0, 0, "Coda", WordKind.CODA),
         ))
         assertEquals((0..7).toList() + (0..3).toList() + (8..11).toList(), Performance.order(dc))
@@ -82,8 +82,8 @@ class Stufe2Test {
         val dc2 = dc.copy(words = dc.words.map { if (it.measure == 3) it.copy(measure = 4, tick = 0) else it })
         assertEquals((0..7).toList() + (0..3).toList() + (8..11).toList(), Performance.order(dc2))
         val ds = s.copy(measures = ms, words = listOf(
-            WordMark(2, 0, 0, "Segno", WordKind.SEGNO), WordMark(5, 72, 0, "To Coda", WordKind.TO_CODA),
-            WordMark(5, 72, 0, "Coda", WordKind.CODA), WordMark(7, 72, 0, "D.S. al Coda", WordKind.DS_AL_CODA),
+            WordMark(2, 0, 0, "Segno", WordKind.SEGNO), WordMark(5, 72.t, 0, "To Coda", WordKind.TO_CODA),
+            WordMark(5, 72.t, 0, "Coda", WordKind.CODA), WordMark(7, 72.t, 0, "D.S. al Coda", WordKind.DS_AL_CODA),
             WordMark(8, 0, 0, "Coda", WordKind.CODA),
         ))
         assertEquals((0..7).toList() + (2..5).toList() + (8..11).toList(), Performance.order(ds))
@@ -106,12 +106,12 @@ class Stufe2Test {
         assertTrue("dim ${vel(2)} -> ${vel(3)}", vel(3) < vel(2) - 5)
         // rit. in Takt 7: Takt 8 klingt deutlich länger als Takt 6, „a tempo“ in Takt 9 wieder normal
         val len = { m: Int -> p.timeline.first { it.measureIndex == m }.length }
-        assertEquals(96, len(5))
-        assertTrue("rit ${len(7)}", len(7) > 110 && len(6) > 96)
-        assertEquals(96, len(8))
+        assertEquals(96.t, len(5))
+        assertTrue("rit ${len(7)}", len(7) > 110.t && len(6) > 96.t)
+        assertEquals(96.t, len(8))
         // Zeitkarte umkehrbar
         val pm = p.timeline.first { it.measureIndex == 6 }
-        for (n in listOf(0, 24, 50, 96)) assertTrue(kotlin.math.abs(pm.toNotated(pm.toPlayed(n)) - n) <= 1)
+        for (n in listOf(0, 24.t, 50.t, 96.t)) assertTrue(kotlin.math.abs(pm.toNotated(pm.toPlayed(n)) - n) <= 1)
         // una corda (Takt 10) leiser als tre corde (Takt 11)
         assertTrue(vel(9) < vel(10))
     }
@@ -123,7 +123,7 @@ class Stufe2Test {
         )
         val sim = Performance.applySimile(accented)
         assertTrue(sim.measures[5].chords.first { it.staff == 0 && it.start == 0 }.accent)
-        assertTrue(!sim.measures[5].chords.first { it.staff == 0 && it.start == 24 }.accent)
+        assertTrue(!sim.measures[5].chords.first { it.staff == 0 && it.start == 24.t }.accent)
         assertEquals(m0, sim.measures[0])
     }
 }

@@ -17,7 +17,10 @@ import kotlin.math.abs
 object TitleReader {
 
     /** Was vom Blattkopf gelesen wurde. */
-    class Head(val title: String?, val tempo: Int?)
+    /** [size]: Schrifthöhe des Titels, [above]: sein Abstand zur ersten Notenzeile, beides in Linienabständen */
+    class Head(val title: String?, val tempo: Int?, val size: Float = 0f, val above: Float = 0f)
+
+    private class Found(val text: String, val box: android.graphics.Rect)
 
     /** Ein Blatt mit dem Text, den die Texterkennung auf der ganzen Seite findet – Grundlage für [read] und [linesWithBands]. */
     class Sheet(val bmp: android.graphics.Bitmap, internal val text: List<Text.Line>) {
@@ -537,14 +540,45 @@ object TitleReader {
                 if (beat != null && beat != 1f) Math.round(n * beat).coerceIn(20, 400) else n
             }
             inverted.recycle()
-            Head(title, tempo)
+            val unit = ls ?: (bmp.height / 300f)
+            Head(title?.text, tempo, (title?.box?.height() ?: 0) / unit, title?.let { (limit - it.box.bottom) / unit } ?: 0f)
         } finally { client.close() }
     }.onFailure { android.util.Log.w("VomBlatt", "Titel", it) }.getOrNull()
 
+    /** Überschrift einer reinen Textseite (Strophen mit Akkorden): die oberste richtige Zeile – größer gesetzt ist sie dort oft nicht. */
+    fun heading(sheet: Sheet): Head? {
+        val lines = sheet.text.filter { it.boundingBox != null && abs(it.angle) < 45f && it.text.count(Char::isLetter) >= 3 }
+        if (lines.size < 3) return null
+        val usual = lines.map { it.boundingBox!!.height() }.sorted()[lines.size / 2]
+        val top = lines.filter { l ->
+            l.boundingBox!!.height() >= 0.8f * usual && l.boundingBox!!.bottom < 0.3f * sheet.bmp.height && plausible(l.text) &&
+                l.text.trim().split(Regex("""\s+""")).any { it.count(Char::isLetter) >= 3 && com.nicedevelopments.vomblatt.model.PhotoMarks.chordOf(it) == null }
+        }.minByOrNull { it.boundingBox!!.top } ?: return null
+        return Head(top.text.trim(), null)
+    }
+
     /** Notenwert des Symbols vor dem „=“ einer Tempozeile in Vierteln (null = nicht erkennbar). */
-    private fun noteBeat(bmp: android.graphics.Bitmap, l: Text.Line): Float? {
-        val b = l.boundingBox ?: return null
-        val text = l.text
+    private fun noteBeat(bmp: android.graphics.Bitmap, l: Text.Line): Float? = l.boundingBox?.let { noteBeat(bmp, l.text, it) }
+
+    /** Tempoangaben auf der ganzen Seite: der Notenwert vor dem „=“ steht nur im Bild. */
+    fun beats(bmp: android.graphics.Bitmap, lines: List<com.nicedevelopments.vomblatt.model.OcrText>): List<com.nicedevelopments.vomblatt.model.OcrText> = lines.map { l ->
+        if (l.beat != null || com.nicedevelopments.vomblatt.model.PhotoMarks.metronome(l.text) == null) l
+        else l.copy(beat = 0.5f.takeIf { com.nicedevelopments.vomblatt.model.TempoNote.eighthByPair(l.text) }
+            ?: runCatching { noteBeat(bmp, l.text, android.graphics.Rect(l.l.toInt(), l.t.toInt(), l.r.toInt(), l.b.toInt())) }.getOrNull())
+    }
+
+    /** Notenwert (in Vierteln) des Zeichens in diesem Rahmen, null = kein Notenzeichen. */
+    fun valueAt(bmp: android.graphics.Bitmap, l: Float, t: Float, r: Float, b: Float): Float? = runCatching {
+        val h0 = b - t
+        val x0 = (l - 0.15f * h0).toInt().coerceIn(0, bmp.width - 1); val x1 = (r + 0.45f * h0).toInt().coerceIn(x0 + 1, bmp.width)
+        val y0 = (t - 0.15f * h0).toInt().coerceIn(0, bmp.height - 1); val y1 = (b + 0.15f * h0).toInt().coerceIn(y0 + 1, bmp.height)
+        val w = x1 - x0; val h = y1 - y0
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, x0, y0, w, h)
+        com.nicedevelopments.vomblatt.model.TempoNote.beatOf(IntArray(w * h) { i -> val c = px[i]; (((c shr 16) and 255) * 299 + ((c shr 8) and 255) * 587 + (c and 255) * 114) / 1000 }, w, h, 0.55f * h0)
+    }.getOrNull()
+
+    private fun noteBeat(bmp: android.graphics.Bitmap, text: String, b: android.graphics.Rect): Float? {
         val eq = text.indexOf('=').takeIf { it >= 0 } ?: return null
         val bh = b.height().toFloat().coerceAtLeast(4f)
         val xEq = b.left + b.width() * eq / text.length.coerceAtLeast(1).toFloat()
@@ -559,7 +593,7 @@ object TitleReader {
         return com.nicedevelopments.vomblatt.model.TempoNote.beatOf(gray, w, h, 0.8f * bh)
     }
 
-    private fun pick(normal: List<Text.Line>, inv: List<Text.Line>, limit: Float, width: Int, ls: Float, pageX: ClosedFloatingPointRange<Float>?): String? {
+    private fun pick(normal: List<Text.Line>, inv: List<Text.Line>, limit: Float, width: Int, ls: Float, pageX: ClosedFloatingPointRange<Float>?): Found? {
         val all = normal + inv
         val lines = all.filter { l ->
             val b = l.boundingBox ?: return@filter false
@@ -616,7 +650,7 @@ object TitleReader {
         }
             .replace(Regex("""^\s*\d{1,3}\s*[.)]\s*"""), "") // „9. …“ – Übungsnummer
             .trim()
-        return title.takeIf { it.count(Char::isLetter) >= 3 }
+        return title.takeIf { it.count(Char::isLetter) >= 3 }?.let { Found(it, biggest.boundingBox!!) }
     }
 
     private val TEMPO = Regex("""=\s*(\d{1,3})(?:\s*[-–—]\s*(\d{2,3}))?""")

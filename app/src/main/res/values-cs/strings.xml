@@ -93,6 +93,9 @@
     <string name="note_eighth">osminová nota</string>
     <string name="note_sixteenth">šestnáctinová nota</string>
     <string name="note_32nd">dvaatřicetinová nota</string>
+    <string name="note_64th">čtyřiašedesátinová nota</string>
+    <string name="note_128th">stoosmadvacetinová nota</string>
+    <string name="note_breve">brevis</string>
     <plurals name="chord_notes">
         <item quantity="one">akord s %d tónem</item>
         <item quantity="few">akord s %d tóny</item>

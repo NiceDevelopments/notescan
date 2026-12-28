@@ -89,6 +89,9 @@
     <string name="note_eighth">एट्थ नोट</string>
     <string name="note_sixteenth">सिक्सटींथ नोट</string>
     <string name="note_32nd">32वाँ नोट</string>
+    <string name="note_64th">64वाँ नोट</string>
+    <string name="note_128th">128वाँ नोट</string>
+    <string name="note_breve">डबल होल नोट</string>
     <plurals name="chord_notes">
         <item quantity="one">%d नोट वाला कॉर्ड</item>
         <item quantity="other">%d नोट वाला कॉर्ड</item>

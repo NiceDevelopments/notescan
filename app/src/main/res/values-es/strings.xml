@@ -91,6 +91,9 @@
     <string name="note_eighth">corchea</string>
     <string name="note_sixteenth">semicorchea</string>
     <string name="note_32nd">fusa</string>
+    <string name="note_64th">semifusa</string>
+    <string name="note_128th">garrapatea</string>
+    <string name="note_breve">cuadrada</string>
     <plurals name="chord_notes">
         <item quantity="one">acorde de %d nota</item>
         <item quantity="many">acorde de %d notas</item>

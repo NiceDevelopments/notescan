@@ -11,7 +11,7 @@ class ChordFinderTest {
     private fun bars(s: Score) = ChordFinder.find(s).groupBy { it.measure }.mapValues { (_, l) -> l.joinToString(" ") { it.text } }
     private fun piece(fifths: Int, vararg hands: Pair<List<String>, List<String>>) = Score("x", 100, hands.mapIndexed { i, (right, left) ->
         fun line(l: List<String>, staff: Int) = l.mapIndexed { k, names ->
-            val d = 96 / l.size
+            val d = 96.t / l.size
             val (t, dots) = NoteType.forTicks(d)
             Chord(i * 100L + staff * 50 + k, staff, 1, k * d, t, dots, names.split(' ').filter { it.isNotEmpty() }.map { n ->
                 Note(Pitch("CDEFGAB".indexOf(n[0]), n.last().digitToInt(), if ('#' in n) 1 else if ('b' in n) -1 else 0))
@@ -37,7 +37,7 @@ class ChordFinderTest {
         for (n in listOf("lyrics/de", "lyrics/en")) {
             val s = load(n); val got = ChordFinder.find(s)
             fun at(l: List<ChordSymbol>, m: Int, t: Int) = l.last { it.measure < m || it.measure == m && it.tick <= t }.text
-            val spots = s.measures.indices.flatMap { m -> listOf(m to 0, m to 36) }
+            val spots = s.measures.indices.flatMap { m -> listOf(m to 0, m to 36.t) }
             val right = spots.count { (m, t) -> at(got, m, t) == at(s.chordSymbols, m, t) }
             assertTrue("$n: $right von ${spots.size}, $got", right >= spots.size - 2)
         }

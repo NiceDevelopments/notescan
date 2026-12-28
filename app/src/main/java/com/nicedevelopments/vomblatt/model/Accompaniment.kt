@@ -8,6 +8,9 @@ object Accompaniment {
     /** Akkord als Tonklassen: Grundton, Basston, Töne über dem Grundton (Halbtöne) – [must] davon dürfen nicht fehlen. */
     class Harmony(val root: Int, val bass: Int, val tones: Set<Int>, val must: Set<Int>)
 
+    /** „N.C.“: kein Akkord */
+    private val SILENT = Harmony(0, 0, emptySet(), emptySet())
+
     private val SYMBOL = Regex("""^([A-H])([b#])?(mmaj|m(?!aj)|maj|min|dim|aug|sus|add|\+|°|ø)?(\d{1,2})?((?:(?:sus|add|b|#)\d{1,2})*)(?:/([A-H])([b#])?)?$""")
 
     /** [german]: Das Blatt schreibt H für h und B für b. */
@@ -147,7 +150,7 @@ object Accompaniment {
         val guitar = inst == Instrument.STEEL || inst == Instrument.ELECTRIC
         val style = when { !full -> Style.BROKEN; guitar -> Style.STRUM; inst.held -> Style.PAD; else -> Style.BEATS }
         val german = score.chordSymbols.any { it.text.startsWith("H") || "/H" in it.text }
-        val chords = (if (printed(score)) score.chordSymbols else score.foundChords).mapNotNull { c -> parse(c.text, german)?.let { Triple(c.measure, c.tick, it) } }
+        val chords = (if (printed(score)) score.chordSymbols else score.foundChords).mapNotNull { c -> (if (c.text == ChordText.NO_CHORD) SILENT else parse(c.text, german))?.let { Triple(c.measure, c.tick, it) } }
             .sortedWith(compareBy({ it.first }, { it.second }))
         if (chords.isEmpty()) return emptyList()
         val levels = Performance.Companion.LevelMap(score)
@@ -155,6 +158,7 @@ object Accompaniment {
 
         class Stroke(val at: Int, val h: Harmony, val hit: Hit, val fresh: Boolean, val accent: Int, val bass: Int?, val level: Int, val end: Boolean)
         val strokes = ArrayList<Stroke>()
+        val swing = Performance.Companion.Swing(score)
         var was: Harmony? = null
         perf.timeline.forEachIndexed { k, pm ->
             val m = score.measures[pm.measureIndex]
@@ -179,6 +183,7 @@ object Accompaniment {
                 val h = at(n) ?: continue
                 val p = n + pm.lead
                 val change = n in changes
+                if (h === SILENT) { if (change) strokes.add(Stroke(pm.tick + pm.toPlayed(swing.at(pm.measureIndex, n, pm.lead)), h, Hit.DOWN, false, 0, null, 0, last)); was = h; continue }
                 val fresh = change && (h !== was || n == 0)
                 val hit = if (change) (if (full || last) Hit.DOWN else if (planned != null) planned else Hit.PINCH) else planned!!
                 // Bass: Taktanfang, Akkordwechsel und die zweite Takthälfte (bei drei Vierteln nur die Eins)
@@ -188,14 +193,14 @@ object Accompaniment {
                     half -> if (h.bass == h.root && 7 in h.tones) (h.root + 7) % 12 else h.bass
                     else -> null
                 }
-                strokes.add(Stroke(pm.tick + pm.toPlayed(n), h, hit, fresh, if (p % beat != 0) 2 else if (p == 0) 0 else 1, bass, levels.at(score.abs(pm.measureIndex, n)), last))
+                strokes.add(Stroke(pm.tick + pm.toPlayed(swing.at(pm.measureIndex, n, pm.lead)), h, hit, fresh, if (p % beat != 0) 2 else if (p == 0) 0 else 1, bass, levels.at(score.abs(pm.measureIndex, n)), last))
                 was = h
             }
             // das zweite Taktviertel kann im Schlagmuster leer sein: der Bass spielt dort trotzdem
             if (full && !last && !compound && beats >= 4) {
                 val n = 2 * TPQ - pm.lead
-                if (n in 0 until pm.notatedLength && n !in grid) at(n)?.let { h ->
-                    strokes.add(Stroke(pm.tick + pm.toPlayed(n), h, Hit.ALT, false, 1, if (h.bass == h.root && 7 in h.tones) (h.root + 7) % 12 else h.bass, levels.at(score.abs(pm.measureIndex, n)), false))
+                if (n in 0 until pm.notatedLength && n !in grid) at(n)?.takeIf { it !== SILENT }?.let { h ->
+                    strokes.add(Stroke(pm.tick + pm.toPlayed(swing.at(pm.measureIndex, n, pm.lead)), h, Hit.ALT, false, 1, if (h.bass == h.root && 7 in h.tones) (h.root + 7) % 12 else h.bass, levels.at(score.abs(pm.measureIndex, n)), false))
                 }
             }
         }
@@ -214,7 +219,7 @@ object Accompaniment {
             if (st.h !== chord) {
                 for (s in ringing.indices) damp(s, st.at)
                 chord = st.h
-                hand = if (guitar) grip(st.h)?.let(::strings) else keys(st.h, hand, inst)
+                hand = if (st.h === SILENT) null else if (guitar) grip(st.h)?.let(::strings) else keys(st.h, hand, inst)
             }
             val f = hand
             if (f != null && !(full && st.hit == Hit.ALT)) {
@@ -250,7 +255,7 @@ object Accompaniment {
                 }
             }
             if (st.bass != null) {
-                val to = strokes.drop(i + 1).firstOrNull { it.bass != null }?.at ?: perf.totalTicks
+                val to = strokes.drop(i + 1).firstOrNull { it.bass != null || it.h === SILENT }?.at ?: perf.totalTicks
                 // So tief wie ein Bass, aber noch auf dem Handy zu hören; der kürzere Weg gewinnt
                 val here = generateSequence(28 + Math.floorMod(st.bass - 28, 12)) { it + 12 }.takeWhile { it <= 52 }.toList()
                 val midi = here.minBy { kotlin.math.abs(it - 41) + (if (lastBass < 0) 0 else kotlin.math.abs(it - lastBass) / 2) }

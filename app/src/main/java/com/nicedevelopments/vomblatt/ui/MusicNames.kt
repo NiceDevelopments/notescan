@@ -133,6 +133,9 @@ fun noteTypeLabel(t: NoteType, dotted: Boolean): String {
             NoteType.EIGHTH -> R.string.note_eighth
             NoteType.SIXTEENTH -> R.string.note_sixteenth
             NoteType.THIRTY_SECOND -> R.string.note_32nd
+            NoteType.SIXTY_FOURTH -> R.string.note_64th
+            NoteType.HUNDRED_28TH -> R.string.note_128th
+            NoteType.BREVE -> R.string.note_breve
         }
     )
     return if (dotted) stringResource(R.string.dotted_fmt, name) else name
