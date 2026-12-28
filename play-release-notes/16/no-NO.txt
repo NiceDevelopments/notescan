@@ -1,0 +1,4 @@
+• Trykte elementer som innrammede formdeler, bindebuer, bjelker eller nøkler vises ikke lenger en gang til som tegninger i notebildet. Blyantnotater beholdes.
+• Gjenkjenningen fungerer nå også på enheter med 16 KB minnesider (fra Android 16).
+
+Det første punktet gjelder nylig fotograferte sider.

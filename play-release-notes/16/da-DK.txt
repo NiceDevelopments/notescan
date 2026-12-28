@@ -1,0 +1,4 @@
+• Trykte elementer som indrammede formdele, bindebuer, bjælker eller nøgler vises ikke længere en ekstra gang som tegninger i nodebilledet. Blyantsnoter bevares.
+• Genkendelsen virker nu også på enheder med 16 KB hukommelsessider (fra Android 16).
+
+Det første punkt gælder nyligt fotograferede sider.

@@ -1,0 +1,4 @@
+• Elementos impressos, como letras de seção em quadros, ligaduras, barras de colcheia ou claves, não aparecem mais uma segunda vez como desenhos na partitura. As anotações a lápis são mantidas.
+• O reconhecimento agora também funciona em aparelhos com páginas de memória de 16 KB (a partir do Android 16).
+
+O primeiro ponto vale para páginas fotografadas de novo.

@@ -63,6 +63,7 @@ class BenchActivity : Activity() {
                         }
                         page.second?.let { (_, s) -> File(out, "$name.zweites.txt").writeText("${s.title}\n${s.musicXml}"); runBlocking { s.later?.await() } }
                         later?.notesPng?.copyTo(File(out, "$name.notes.png"), overwrite = true)
+                        File(cacheDir, "druck.json").let { if (it.exists()) it.copyTo(File(out, "$name.druck.json"), overwrite = true) }
                         Log.i("Bench", "$name Lauf ${k + 1}: Stück nach %.1f s, alles nach %.1f s, Zeilen nach %.1f s".format(open / 1000f, ms / 1000f, first / 1000f))
                         Log.i("Bench", "$name: Titel ${r.title} (${r.titleAbove}), zweites Lied ${page.second?.second?.title} (${page.second?.second?.titleAbove})")
                         cacheDir.listFiles { f -> f.name.startsWith("bench_") || f.name.startsWith("pages_") }?.forEach { it.delete() }

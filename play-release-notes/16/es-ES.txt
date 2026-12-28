@@ -1,0 +1,4 @@
+• Los elementos impresos, como letras de sección en recuadro, ligaduras, barras o claves, ya no aparecen además como dibujos en la partitura. Las notas a lápiz se conservan.
+• El reconocimiento funciona también en dispositivos con páginas de memoria de 16 KB (desde Android 16).
+
+El primer punto se aplica a las páginas fotografiadas de nuevo.

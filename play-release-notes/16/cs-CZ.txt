@@ -1,0 +1,4 @@
+• Tištěné prvky, jako jsou písmena částí v rámečku, ligatury, trámce nebo klíče, se už v notách nezobrazují podruhé jako kresby. Poznámky tužkou zůstávají.
+• Rozpoznávání nyní funguje i na zařízeních s 16KB paměťovými stránkami (od Androidu 16).
+
+První bod platí pro nově vyfotografované stránky.

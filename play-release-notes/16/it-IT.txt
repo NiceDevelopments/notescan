@@ -1,0 +1,4 @@
+• Gli elementi stampati, come lettere di sezione riquadrate, legature, travature o chiavi, non appaiono più una seconda volta come disegni nello spartito. Le note a matita restano.
+• Il riconoscimento funziona anche sui dispositivi con pagine di memoria da 16 KB (da Android 16).
+
+Il primo punto vale per le pagine fotografate di nuovo.

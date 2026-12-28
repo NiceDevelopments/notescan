@@ -2932,7 +2932,7 @@ class _Nebenarbeit(threading.Thread):
 
     def __init__(self, fn):
         super().__init__(daemon=True)
-        self.fn, self.wert, self.fehler = fn, None, None
+        self.fn, self.wert, self.fehler, self.da = fn, None, None, threading.Event()
         self.start()
 
     def run(self):
@@ -2944,9 +2944,10 @@ class _Nebenarbeit(threading.Thread):
         except BaseException as e:
             self.fehler = e
         self.fn = None
+        self.da.set()
 
     def holen(self):
-        self.join()
+        self.da.wait()   # nicht join(): Warten zwei Fäden zugleich, bricht Python 3.10 das gelegentlich mit einem AssertionError ab
         if self.fehler is not None:
             raise self.fehler
         return self.wert
@@ -3047,6 +3048,9 @@ def find_digits(image_path: str, boxes_json: str, orig_path: str = "") -> str:
     if st.get("image") != image_path:
         return "[]"
     boxes = [tuple(b) for b in json.loads(boxes_json or "[]")]
+    # fünf Werte: ganze Textzeilen, die nur zählen, wenn sie so schwarz sind wie die Noten (vomblatt_druck)
+    st["zeilen"] = [b[:4] for b in boxes if len(b) > 4]
+    boxes = [b for b in boxes if len(b) == 4]
     digits = []
     try:
         cands, factor = st["kandidaten"].holen() if "kandidaten" in st else _digit_candidates(st, orig_path)
@@ -3096,6 +3100,70 @@ def _ungelesen(st, rgba, sc, texte=()):
     return rgba, sc, zahl
 
 
+def _tole(rhythmus) -> bool:
+    """„note_12“ = Achteltriole: Der Nenner ist keine Zweierpotenz."""
+    import re
+
+    m = re.search(r"_(\d+)", str(rhythmus))
+    z = int(m.group(1)) if m else 0
+    return z > 0 and z & (z - 1) != 0
+
+
+def _ohne_druck(st, rgba, sc, norm):
+    """Schlusskontrolle (vomblatt_druck): nimmt aus der fertigen Ebene, was die App schon als Notensatz kennt."""
+    import cv2
+    import numpy as np
+    import vomblatt_druck
+    import vomblatt_netz
+
+    pred = _last_predictions.get("p")
+    if pred is None or norm is None or not rgba[:, :, 3].any() or vomblatt_netz._aus("no_druck"):
+        return
+    h, w = rgba.shape[:2]
+    ph, pw = pred.preprocessed.shape[:2]
+    ax0, ay0 = st["map"]((0.0, 0.0))
+    ax1, ay1 = st["map"]((float(pw), float(ph)))
+    M = np.float32([[(ax1 - ax0) / pw * sc, 0, ax0 * sc], [0, (ay1 - ay0) / ph * sc, ay0 * sc]])
+    ebenen = [cv2.warpAffine((np.asarray(e) > 0).astype(np.uint8), M, (w, h), flags=cv2.INTER_NEAREST) > 0
+              for e in (pred.staff, pred.notehead, pred.stems_rest, pred.clefs_keys, pred.symbols)]
+    ls = max(4.0, float(np.median([np.median(np.diff(p.y[:5])) for ms in st["staffs"] for s in ms.staffs for p in s.grid])) * float(M[1, 1]))
+    um = lambda q: tuple(float(v) * sc for v in q[:4])
+    # die gelesenen Noten mit ihrer Stelle in der Ebene (die Notiz-Ebene kann vor dem Notenlesen fertig sein)
+    for _ in range(600):
+        if st["noten_da"].wait(0.1):
+            break
+        vomblatt_netz.melden()
+    noten, pausen, angaben, blatt = [], [], [], st.get("blatt")
+    for s in (q for seq in st.get("noten") or [] for q in seq):
+        l = getattr(s, "lage", None)
+        if l is not None and blatt is not None:
+            x, y = blatt.map((float(l.x), float(l.y)))
+            noten.append((x * sc, y * sc, str(s.articulation), str(s.slur), _tole(s.rhythm)))
+        elif s.rhythm.startswith("rest") and s.image_coordinates is not None:
+            pausen.append(tuple(float(v) * sc for v in s.image_coordinates))
+        elif s.rhythm.startswith(("timeSignature", "dynamic_")) and s.image_coordinates is not None:
+            angaben.append((*(float(v) * sc for v in s.image_coordinates), s.rhythm))
+    striche = []
+    for b in _true_bars(st["staffs"]):
+        x, y, hoch = float(b.center[0]), float(b.center[1]), max(float(b.size[0]), float(b.size[1])) / 2
+        (x0, y0), (x1, y1) = (st["map"]((x, y + d)) for d in (-hoch, hoch))
+        striche.append((x0 * sc, y0 * sc, x1 * sc, y1 * sc))
+    systeme = []   # je Zeile oberste und unterste Notenlinie als Punktfolge
+    for zeile in blatt.rows if blatt is not None else ():
+        if len(zeile) > 1:
+            o, u = zeile[0], zeile[-1]
+            systeme.append(tuple(np.array([blatt.map((float(x), float(y))) for x, y in zip(s.xs, s.lines[k])]) * sc for s, k in ((o, 0), (u, 4))))
+    erklaert, hart = vomblatt_druck.karte(
+        norm, ebenen, ls, [um(q) for q in list(st.get("druck", ())) + list(st.get("zeichen", ()))], [um(q) for q in st.get("zeilen", ())],
+        st["pedals"].holen(), [{k: float(g[k]) * sc for k in ("x0", "x1", "y")} for g in st["hairpins"].holen()], noten, pausen, striche, sc, systeme, angaben)
+    if os.environ.get("DRUCK_ALT"):
+        np.save(os.environ["DRUCK_ALT"], rgba[:, :, 3])
+    neu, weg = vomblatt_druck.bereinigen(rgba[:, :, 3], erklaert, hart, ls, cv2.cvtColor(norm, cv2.COLOR_BGR2GRAY), noten, ebenen[1], ebenen[0])
+    rgba[:, :, 3] = neu
+    rgba[neu == 0, :3] = 0
+    print(f"Schlusskontrolle: {weg} Punkte Druck aus der Ebene genommen", file=sys.stderr)
+
+
 def extract_notes(image_path: str, boxes_json: str, out_path: str, orig_path: str = "", with_notes: bool = True, unread_json: str = "[]") -> float:
     """
     Notizen der laufenden Seite freistellen und als PNG (RGBA) speichern, dazu das aufgehellte Foto. Rückgabe: Maßstab
@@ -3123,6 +3191,12 @@ def extract_notes(image_path: str, boxes_json: str, out_path: str, orig_path: st
             print("Ungelesener Druck:", e, file=sys.stderr)
         if rgba is None:
             return -1.0
+        try:
+            _ohne_druck(st, rgba, sc, norm)
+        except Cancelled:
+            raise
+        except Exception as e:
+            print("Schlusskontrolle:", e, file=sys.stderr)
         if norm is None:
             cv2.imwrite(out_path, rgba)
             return float(sc)
@@ -3661,7 +3735,7 @@ def _recognize(image_path, models_dir, progress, inherited_time, orig_path, with
                 progress.overlay(_overlay(multi_staffs, to_input_image))
             except Exception as e:  # Anzeige ist Beiwerk – Erkennung nie daran scheitern lassen
                 print("Overlay:", e, file=sys.stderr)
-            _notes_state.update(image=image_path, staffs=multi_staffs, map=to_input_image, druck_da=threading.Event())
+            _notes_state.update(image=image_path, staffs=multi_staffs, map=to_input_image, druck_da=threading.Event(), noten=None, noten_da=threading.Event())
             _nebenher(progress)
         transformer_config = Config()
         transformer_config.use_gpu_inference = False
@@ -3679,6 +3753,7 @@ def _recognize(image_path, models_dir, progress, inherited_time, orig_path, with
             if progress is not None:
                 for art in ("pedals", "hairpins"):
                     _notes_state[art].holen()
+                _notes_state["noten_da"].set()
             cb("WRITE", 0, 0)
             return quer
         if progress is not None:
@@ -3687,6 +3762,8 @@ def _recognize(image_path, models_dir, progress, inherited_time, orig_path, with
             _notes_state["pedals"].holen()   # liest auch die Einzelzeichen
         _correct(result_staffs, multi_staffs, to_input_image, _notes_state.get("blatt") if progress is not None else None, _notes_state.get("funde"))
         if progress is not None:
+            _notes_state["noten"] = result_staffs
+            _notes_state["noten_da"].set()
             _notes_state["hairpins"].holen()
         title = ""
         try:

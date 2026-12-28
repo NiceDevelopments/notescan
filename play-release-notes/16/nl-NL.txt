@@ -1,0 +1,4 @@
+• Gedrukte elementen zoals omkaderde deelletters, bindingsbogen, waardestrepen of sleutels verschijnen niet meer nog eens als tekening in het notenbeeld. Potloodnotities blijven behouden.
+• De herkenning werkt nu ook op apparaten met geheugenpagina’s van 16 KB (vanaf Android 16).
+
+Het eerste punt geldt voor nieuw gefotografeerde pagina’s.

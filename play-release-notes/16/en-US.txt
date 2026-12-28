@@ -1,0 +1,4 @@
+• Printed elements such as section boxes, ties, beams or clefs no longer appear a second time as drawings in the score. Pencil notes are kept.
+• Recognition now also works on devices with 16 KB memory pages (Android 16 and later).
+
+The first point applies to newly photographed pages.

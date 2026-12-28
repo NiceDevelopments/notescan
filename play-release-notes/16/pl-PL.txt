@@ -1,0 +1,4 @@
+• Elementy drukowane, takie jak litery części w ramkach, łuki, belki czy klucze, nie pojawiają się już dodatkowo jako rysunki w nutach. Notatki ołówkiem pozostają.
+• Rozpoznawanie działa teraz także na urządzeniach ze stronami pamięci 16 KB (od Androida 16).
+
+Pierwszy punkt dotyczy nowo sfotografowanych stron.

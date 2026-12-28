@@ -1,0 +1,4 @@
+• Tryckta element som inramade formdelar, bindebågar, balkar eller klaver visas inte längre en gång till som teckningar i notbilden. Blyertsanteckningar behålls.
+• Igenkänningen fungerar nu även på enheter med 16 KB minnessidor (från Android 16).
+
+Den första punkten gäller nyfotograferade sidor.

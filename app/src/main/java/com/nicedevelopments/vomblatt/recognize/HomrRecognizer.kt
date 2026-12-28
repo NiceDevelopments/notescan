@@ -263,12 +263,15 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
     ): Recognition.Later = coroutineScope {
         val printed = PhotoMarks.printBoxes(lines, systems) + PhotoMarks.titleBoxes(lines, title, systems)
         android.util.Log.d("VomBlatt", "Liedtext-Zeilen je System: " + PhotoMarks.lyricRows(lines, systems).map { it.second.size })
-        val boxes = org.json.JSONArray(printed.map { org.json.JSONArray(it.toList()) }).toString()
+        // Textzeilen (fünfter Wert 1): nur Druck, wenn sie so schwarz sind wie die Noten – das sieht Python im Bild
+        val rows = PhotoMarks.textRows(lines, systems).map { it + 1f }
+        val boxes = org.json.JSONArray((printed + rows).map { org.json.JSONArray(it.toList()) }).toString()
         val unread = org.json.JSONArray(PhotoMarks.unreadText(lines, systems).map { org.json.JSONArray(it.toList()) }).toString()
         val full = if (original.exists()) original.absolutePath else ""
         val digits = clock.run("Ziffern suchen") {
             runCatching { module.callAttr("find_digits", photo.absolutePath, boxes, full).toString() }.onFailure { android.util.Log.w("VomBlatt", "Ziffern", it) }.getOrDefault("[]")
         }
+        if (BuildConfig.DEBUG) runCatching { File(context.cacheDir, "druck.json").writeText("[$boxes,$unread]") }
         ensureActive()
         // Kleine gedruckte Ziffern (Fingersätze), die die Texterkennung übersehen hat, gezielt nachlesen
         val fingers = async { clock.run("Fingersätze") { runCatching { readFingers(digits, photo, original, workWidth) }.onFailure { android.util.Log.w("VomBlatt", "Fingersätze", it) }.getOrDefault(emptyList()) } }
@@ -349,10 +352,10 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
 
         /**
          * Chaquopys OpenCV/numpy-Bausteine sind nur für 4-KB-Speicherseiten gebaut. Auf Geräten mit
-         * 16-KB-Seiten (neuere Emulator-Abbilder, künftige Handys) lassen sie sich nicht laden.
+         * 16-KB-Seiten lädt Android sie ab 16 (API 36) im Kompatibilitätsmodus (`pageSizeCompat` im Manifest), davor nicht.
          */
         val pageSizeSupported: Boolean
-            get() = runCatching { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) <= 4096L }.getOrDefault(true)
+            get() = runCatching { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) <= 4096L || android.os.Build.VERSION.SDK_INT >= 36 }.getOrDefault(true)
 
         fun createOrNull(context: Context): Recognizer? =
             if (pageSizeSupported) HomrRecognizer(context.applicationContext) else null

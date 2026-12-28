@@ -1,0 +1,4 @@
+• Gedrucktes wie Formteil-Kästen, Haltebögen, Balken oder Notenschlüssel erscheint nicht mehr zusätzlich als Zeichnung im Notenbild. Bleistiftnotizen bleiben erhalten.
+• Die Erkennung läuft jetzt auch auf Geräten mit 16-KB-Speicherseiten (ab Android 16).
+
+Der erste Punkt gilt für neu fotografierte Seiten.

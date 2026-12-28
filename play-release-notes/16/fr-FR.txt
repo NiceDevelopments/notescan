@@ -1,0 +1,4 @@
+• Les éléments imprimés comme les lettres encadrées, liaisons, barres de croches ou clés n’apparaissent plus une seconde fois comme dessins dans la partition. Les notes au crayon sont conservées.
+• La reconnaissance fonctionne aussi sur les appareils à pages mémoire de 16 Ko (à partir d’Android 16).
+
+Le premier point concerne les pages nouvellement photographiées.

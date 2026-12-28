@@ -220,7 +220,7 @@ object PhotoMarks {
         // Hohe Schriften und Klammern: Rahmen über 2,5 Linienabständen gelten beim Freistellen nicht als Text (Bleistiftkreise) – in flache Streifen teilen.
         // Ein einzelner Buchstabe kann ein Kreis sein und bleibt, wie er ist.
         fun addChord(t: OcrText, ls: Float) {
-            if (t.text.trim().length < 2 || t.b - t.t <= 2.4f * ls || t.b - t.t > 5 * ls) return add(t)
+            if (t.text.trim().length < 2 || t.b - t.t <= 2.1f * ls || t.b - t.t > 5 * ls) return add(t)
             var y = t.t
             while (y < t.b) { out.add(floatArrayOf(t.l, y, t.r, minOf(t.b, y + 1.5f * ls))); y += 1.5f * ls }
         }
@@ -229,7 +229,8 @@ object PhotoMarks {
             val over = systems.firstOrNull { g -> val d = g.top0 + g.shiftAt(line.cx) - line.cy; d > 0 && d < 7 * g.ls }
             val s = over ?: systems.minByOrNull { g -> kotlin.math.abs(line.cy - (g.top0 + g.bot1) / 2) } ?: continue
             val above = over != null
-            if ('=' in line.text || WordKind.phrase(line.text, single = !line.text.trim().endsWith('.')) != null) { add(line); continue }
+            if ('=' in line.text) { addChord(line, s.ls); continue }     // „♩ = 116“ ist mit dem Notenhals oft höher als eine Textzeile
+            if (WordKind.phrase(line.text, single = !line.text.trim().endsWith('.')) != null) { add(line); continue }
             val between = systems.any { g -> val y = line.cy - g.shiftAt(line.cx); g.top1 - g.bot0 > 0.5f * g.ls && y > g.bot0 && y < g.top1 }
             if (!above && WordKind.dynamicOf(line.text) != null) { add(line); continue }
             for (w in line.words.ifEmpty { listOf(line) }) {
@@ -237,6 +238,8 @@ object PhotoMarks {
                 val h = w.b - w.t
                 when {
                     txt.isEmpty() -> {}
+                    // Tempozahl, von der die Texterkennung nur „116“ gelesen hat: „♩ =“ steht links davor
+                    s === systems.first() && above && h <= 4 * s.ls && line.words.size <= 1 && (txt.toIntOrNull() ?: 0) in 30..260 -> addChord(w.copy(l = w.l - 4 * s.ls), s.ls)
                     txt.all { it.isDigit() || it in "()[].," } && h <= 1.9f * s.ls -> add(w)          // Fingersatz, Takt-, Seitenzahl
                     WordKind.word(txt) != null || between && WordKind.phrase(txt) != null -> add(w)
                     above && chordOf(txt.trim('[', ']', '|')) != null -> addChord(w, s.ls)              // Akkordsymbol
@@ -248,6 +251,15 @@ object PhotoMarks {
             }
         }
         return out
+    }
+
+    /** Ganze gelesene Sätze irgendwo auf dem Blatt (Erklärungen, Fußzeilen, Hinweise): Druck, sofern sie so schwarz sind wie die Noten. */
+    fun textRows(lines: List<OcrText>, systems: List<SystemGeom>): List<FloatArray> {
+        val ls = systems.firstOrNull()?.ls ?: return emptyList()
+        return lines.filter { t ->
+            val ws = t.text.trim().split(Regex("\\s+"))
+            !isMark(t) && ws.size >= 3 && ws.count { w -> w.count(Char::isLetter) >= 2 } * 3 >= ws.size * 2 && ws.any { w -> w.count(Char::isLetter) >= 4 }
+        }.flatMap { t -> t.words.ifEmpty { listOf(t) } }.filter { it.b - it.t <= 4 * ls }.map { floatArrayOf(it.l, it.t, it.r, it.b) }
     }
 
     /** Rahmen der Zeilen über den Noten, die im Titel stehen – sie erscheinen im Kopf des Notenbilds und gehören nicht in die Notiz-Ebene. */

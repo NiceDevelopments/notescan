@@ -1,0 +1,4 @@
+• Painetut merkit, kuten kehystetyt osien kirjaimet, sidekaaret, palkit ja nuottiavaimet, eivät enää näy nuottikuvassa toiseen kertaan piirroksina. Lyijykynämerkinnät säilyvät.
+• Tunnistus toimii nyt myös laitteissa, joissa on 16 kt:n muistisivut (Android 16:sta alkaen).
+
+Ensimmäinen kohta koskee uudelleen kuvattuja sivuja.

@@ -1,0 +1,4 @@
+• Unsur cetak seperti kotak huruf bagian, garis legato, balok not, atau tanda kunci tidak lagi muncul dua kali sebagai gambar di partitur. Catatan pensil tetap ada.
+• Pengenalan kini juga berjalan di perangkat dengan halaman memori 16 KB (mulai Android 16).
+
+Poin pertama berlaku untuk halaman yang baru difoto.
