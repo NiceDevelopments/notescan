@@ -1,0 +1,4 @@
+• Photos that are sideways or upside down are now turned the right way up automatically.
+• Thin paper: notes showing through from the back of the page are no longer read. In piano music this could pull the two hands apart.
+
+Recognition improves for newly photographed pages.

@@ -11,16 +11,23 @@ import com.google.android.play.core.review.ReviewManagerFactory
 import com.google.android.play.core.review.testing.FakeReviewManager
 import com.nicedevelopments.vomblatt.BuildConfig
 
+/** Welche Bewertungsfrage jetzt fällig ist. */
+enum class ReviewAsk { NONE, PLAY_CARD, OWN_DIALOG }
+
 /**
- * Googles Bewertungskarte (In-App Review), freigegeben von Gideon am 13.12.2026 – für alle Apps gleich.
+ * Die Bitte um eine Bewertung, höchstens zweimal: erst Googles Karte (In-App Review), später der eigene Dialog
+ * „App bewerten?“ wie in Harmonica Cheatsheet ([RatingDialog], Gideon 29.12.2026).
  *
- * - **Nur Googles Karte**, keine Vorfrage, kein eigener Dialog (Google-Richtlinie).
- * - Auslöser: nach dem **3. erfolgreich erkannten Stück** (das Ergebnis wird gerade angezeigt, die Wiedergabe läuft
- *   noch nicht), frühestens **3 Tage nach der Installation**.
- * - Zweites Mal frühestens **90 Tage** nach dem ersten und nur nach weiteren Erkennungen, danach nie wieder.
+ * - Zeitpunkt (Gideon 29.12.2026): nicht mehr gleich nach der Erkennung, sondern wenn jemand ein fotografiertes Stück
+ *   mindestens [MIN_LISTENED] gehört hat und darin kaum Takte mit rotem Punkt stehen – am Ende des Stücks oder beim
+ *   Zurückgehen in die Bibliothek, nie mitten im Spielen.
+ * - Ab [MIN_RECOGNITIONS] erkannten Stücken, frühestens 3 Tage nach der Installation.
+ * - Zweites Mal frühestens 90 Tage nach dem ersten und nur nach weiteren Erkennungen, danach nie wieder. Wer schon
+ *   über die App auf der Bewertungsseite war, wird nicht noch einmal gefragt.
+ * - **Keine Frage nach dem Gefallen:** Vorsortieren verbietet Google, deshalb fragt der Dialog neutral.
  * - Der Merker wird beim Auslösen sofort gespeichert (die Karte meldet nicht, ob sie erschien).
  * - Debug-Build: `FakeReviewManager` (zeigt nichts, Log `adb logcat -s PlayReview`).
- *   Prüfen ohne 3 Tage Warten: Datei `files/review_now` im App-Speicher der Testfassung.
+ *   Prüfen ohne Warten: Datei `files/review_now` im App-Speicher der Testfassung.
  */
 object PlayReview {
     private const val TAG = "PlayReview"
@@ -28,29 +35,83 @@ object PlayReview {
     private const val MIN_RECOGNITIONS = 3
     private const val MIN_INSTALLED = 3 * DAY
     private const val AGAIN_AFTER = 90 * DAY
+    const val MIN_LISTENED = 20_000L
 
-    /** Nach jeder erfolgreichen Erkennung aufrufen (das Stück wird gerade geöffnet). */
-    fun afterRecognition(activity: Activity) {
+    /** Ein Besuch in einem Stück: wie lange es lief und wie viele seiner [bars] Takte nicht aufgehen ([odd]). */
+    class Visit(val photo: Boolean) {
+        var bars = 0
+        var odd = 0
+        private var ms = 0L
+        private var since = 0L
+        fun playing(on: Boolean, now: Long) {
+            if (since != 0L) ms += now - since
+            since = if (on) now else 0L
+        }
+        fun listened(now: Long): Long = ms + if (since != 0L) now - since else 0L
+    }
+
+    /** Das Stück, das gerade offen ist oder eben geschlossen wurde. */
+    var visit: Visit? = null
+
+    /** Der eigene Dialog ist offen. */
+    val dialog = androidx.compose.runtime.mutableStateOf(false)
+
+    /** Höchstens jeder zehnte Takt mit rotem Punkt, einer ist immer erlaubt. */
+    fun readWell(bars: Int, odd: Int): Boolean = bars > 0 && odd <= maxOf(1, bars / 10)
+
+    /** Reine Entscheidung; Zeiten in Millisekunden, [first]/[second] = wann schon gefragt wurde (0 = nie). */
+    fun due(
+        recognized: Int, listened: Long, bars: Int, odd: Int, sinceInstall: Long, now: Long,
+        first: Long, recognizedAtFirst: Int, second: Long, inStore: Boolean,
+    ): ReviewAsk = when {
+        recognized < MIN_RECOGNITIONS || listened < MIN_LISTENED || !readWell(bars, odd) || sinceInstall < MIN_INSTALLED -> ReviewAsk.NONE
+        first == 0L -> ReviewAsk.PLAY_CARD
+        second == 0L && !inStore && now - first >= AGAIN_AFTER && recognized > recognizedAtFirst -> ReviewAsk.OWN_DIALOG
+        else -> ReviewAsk.NONE
+    }
+
+    /** Nach jeder erfolgreichen Erkennung aufrufen; zählt nur. */
+    fun afterRecognition(context: Context) {
+        val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
+        prefs.edit().putInt("recognized", prefs.getInt("recognized", 0) + 1).apply()
+    }
+
+    /** Am Ende eines Stücks und beim Zurückgehen in die Bibliothek aufrufen: fragt, wenn es an der Zeit ist. */
+    fun afterListening(activity: androidx.activity.ComponentActivity) {
         runCatching {
+            val v = visit ?: return
+            if (!v.photo || !activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
             val prefs = activity.getSharedPreferences("app", Context.MODE_PRIVATE)
-            val count = prefs.getInt("recognized", 0) + 1
-            prefs.edit().putInt("recognized", count).apply()
-            if (count < MIN_RECOGNITIONS) return
             val now = System.currentTimeMillis()
             val installed = activity.packageManager.getPackageInfo(activity.packageName, 0).firstInstallTime
             val force = BuildConfig.DEBUG && java.io.File(activity.filesDir, "review_now").exists()
-            if (!force && now - installed < MIN_INSTALLED) return
+            val count = prefs.getInt("recognized", 0)
             val first = prefs.getLong("reviewAsked1", 0L)
-            when {
-                first == 0L ->
+            val listened = v.listened(android.os.SystemClock.elapsedRealtime())
+            val ask = due(
+                count, listened, v.bars, v.odd, if (force) MIN_INSTALLED else now - installed, now,
+                if (force && first != 0L) 1L else first, prefs.getInt("reviewCount1", 0),
+                prefs.getLong("reviewAsked2", 0L), prefs.getBoolean("reviewStore", false),
+            )
+            if (BuildConfig.DEBUG) Log.d(TAG, "gehört ${listened / 1000} s, ${v.odd} von ${v.bars} Takten gehen nicht auf, $count erkannt: $ask")
+            when (ask) {
+                ReviewAsk.NONE -> return
+                ReviewAsk.PLAY_CARD -> {
                     prefs.edit().putLong("reviewAsked1", now).putInt("reviewCount1", count).commit()
-                prefs.getLong("reviewAsked2", 0L) == 0L &&
-                    (force || now - first >= AGAIN_AFTER) && count > prefs.getInt("reviewCount1", 0) ->
+                    launch(activity)
+                }
+                ReviewAsk.OWN_DIALOG -> {
                     prefs.edit().putLong("reviewAsked2", now).commit()
-                else -> return
+                    dialog.value = true
+                }
             }
-            launch(activity)
         }
+    }
+
+    /** Zur Bewertungsseite dieser App; danach fragt die App nicht mehr von sich aus. */
+    fun rate(context: Context) {
+        context.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putBoolean("reviewStore", true).apply()
+        openStore(context, PACKAGE, reviews = true)
     }
 
     private fun launch(activity: Activity) {

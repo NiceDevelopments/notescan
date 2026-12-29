@@ -1,0 +1,4 @@
+• Les photos couchées ou à l’envers sont désormais redressées automatiquement.
+• Papier fin : les notes du verso visibles par transparence ne sont plus lues. Au piano, cela pouvait séparer les deux mains.
+
+La reconnaissance s’améliore pour les pages nouvellement photographiées.

@@ -1,0 +1,4 @@
+• Foto’s die op hun kant of ondersteboven liggen, worden nu automatisch goed gedraaid.
+• Dun papier: noten die van de achterkant doorschijnen, worden niet meer gelezen. Bij pianomuziek konden de handen daardoor uit elkaar raken.
+
+De herkenning verbetert voor nieuw gefotografeerde pagina’s.

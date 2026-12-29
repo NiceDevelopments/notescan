@@ -118,6 +118,12 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         }.onFailure { android.util.Log.w("VomBlatt", "Teilen", it) }.getOrNull()
     }
 
+    override suspend fun turn(photo: File): Boolean = withContext(Dispatchers.Default) {
+        runCatching { busy.withLock { load().callAttr("aufrichten", photo.absolutePath).toInt() } != 0 }
+            .onFailure { android.util.Log.w("VomBlatt", "Aufrichten", it) }.getOrDefault(false)
+            .also { android.util.Log.d("VomBlatt", "Keine Notenzeilen, gedreht: $it") }
+    }
+
     override suspend fun title(photo: File): TitleReader.Head? = withContext(Dispatchers.Default) {
         runCatching { TitleReader.open(photo)?.let { s -> TitleReader.heading(s).also { s.bmp.recycle() } } }
             .onFailure { android.util.Log.w("VomBlatt", "Titel", it) }.getOrNull()
@@ -189,7 +195,7 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
             // abgebrochen: keine Fehlermeldung, die Erkennung endet einfach
             if (isCancelled()) throw kotlinx.coroutines.CancellationException("abgebrochen")
             android.util.Log.e("VomBlatt", "homr", e)
-            throw RecognitionException(explain(e.message ?: ""), e)
+            throw RecognitionException(explain(e.message ?: ""), e, blank = "No staffs" in e.message.orEmpty() || "No noteheads" in e.message.orEmpty())
         } finally {
             later.complete(null)
             // beendet noch laufende Nebenarbeiten und wartet auf sie

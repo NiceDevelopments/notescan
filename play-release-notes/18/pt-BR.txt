@@ -1,0 +1,4 @@
+• Fotos de lado ou de cabeça para baixo agora são giradas automaticamente.
+• Papel fino: as notas do verso que aparecem por transparência não são mais lidas. Em partituras de piano, isso podia separar as duas mãos.
+
+O reconhecimento melhora nas páginas fotografadas novamente.

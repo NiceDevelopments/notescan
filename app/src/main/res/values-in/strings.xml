@@ -6,6 +6,8 @@
     <string name="settings">Setelan</string>
     <string name="licenses">Lisensi</string>
     <string name="rate_app">Beri nilai aplikasi</string>
+    <string name="rate_question">Beri nilai aplikasi?</string>
+    <string name="rate_yes">Beri nilai</string>
     <string name="more_apps">Lainnya dari Nice Developments</string>
     <string name="app_harmonica_desc">Tangga nada, akor, dan lubang untuk harmonika.</string>
     <string name="app_harmonichords_desc">Mengenali akor dalam file audio.</string>

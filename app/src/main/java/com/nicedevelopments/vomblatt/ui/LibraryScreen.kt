@@ -225,7 +225,7 @@ fun LibraryScreen(
     if (settings) SettingsDialog(
         dark, onDark, isPro,
         onPro = { settings = false; onPro() },
-        onRate = { settings = false; PlayReview.openStore(context, PlayReview.PACKAGE, reviews = true) },
+        onRate = { settings = false; PlayReview.rate(context) },
         onMoreApps = { settings = false; moreApps = true },
         onLicenses = { settings = false; onLicenses() },
         canBackup = pieces.isNotEmpty(),

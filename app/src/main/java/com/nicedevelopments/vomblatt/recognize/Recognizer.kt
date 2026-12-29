@@ -116,7 +116,8 @@ class Recognition(
     class Later(val fingers: List<com.nicedevelopments.vomblatt.model.OcrText>, val notesPng: java.io.File?, val notesScale: Float)
 }
 
-class RecognitionException(message: String, cause: Throwable? = null) : Exception(message, cause)
+/** [blank]: Auf dem Bild waren keine Notenzeilen zu finden. */
+class RecognitionException(message: String, cause: Throwable? = null, val blank: Boolean = false) : Exception(message, cause)
 
 /** Liest ein Notenblatt-Foto und liefert MusicXML. Läuft vollständig auf dem Gerät. */
 interface Recognizer {
@@ -133,7 +134,10 @@ interface Recognizer {
      */
     suspend fun recognize(photo: File, onProgress: (Progress) -> Unit, onOverlay: (Overlay) -> Unit = {}, inheritedTime: String? = null): Recognition
 
-    /** Querformat-Blatt mit zwei Hälften (Liederbuch): Foto in voller Auflösung geteilt; null bei einem gewöhnlichen Blatt. */
+    /** Ein Blatt ohne gefundene Notenzeilen liegt quer im Bild: Foto drehen (Datei wird ersetzt); false, wenn es nichts zu drehen gibt. */
+    suspend fun turn(photo: File): Boolean = false
+
+    /** Foto aufrichten, wenn es quer oder auf dem Kopf liegt (Datei wird ersetzt). Querformat-Blatt mit zwei Hälften (Liederbuch): in voller Auflösung geteilt; null bei einem gewöhnlichen Blatt. */
     suspend fun split(photo: File): Halves? = null
 
     /** Hälften eines Blatts, von denen mindestens eine Noten trägt. */

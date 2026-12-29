@@ -1,0 +1,4 @@
+• Fotky ležící na boku nebo vzhůru nohama se nyní otočí automaticky.
+• Tenký papír: noty prosvítající z druhé strany se už nečtou. U klavírních not to mohlo oddělit obě ruce.
+
+Lepší rozpoznávání platí pro nově vyfocené stránky.

@@ -6,6 +6,8 @@
     <string name="settings">Einstellungen</string>
     <string name="licenses">Lizenzen</string>
     <string name="rate_app">App bewerten</string>
+    <string name="rate_question">App bewerten?</string>
+    <string name="rate_yes">Bewerten</string>
     <string name="more_apps">Mehr von Nice Developments</string>
     <string name="app_harmonica_desc">Tonleitern, Akkorde und Kanzellen für die Mundharmonika.</string>
     <string name="app_harmonichords_desc">Erkennt die Akkorde in einer Audiodatei.</string>

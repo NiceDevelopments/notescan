@@ -6,6 +6,8 @@
     <string name="settings">Настройки</string>
     <string name="licenses">Лицензии</string>
     <string name="rate_app">Оценить приложение</string>
+    <string name="rate_question">Оценить приложение?</string>
+    <string name="rate_yes">Оценить</string>
     <string name="more_apps">Ещё от Nice Developments</string>
     <string name="app_harmonica_desc">Гаммы, аккорды и отверстия для губной гармоники.</string>
     <string name="app_harmonichords_desc">Распознаёт аккорды в аудиофайле.</string>

@@ -6,6 +6,8 @@
     <string name="settings">Configurações</string>
     <string name="licenses">Licenças</string>
     <string name="rate_app">Avaliar o app</string>
+    <string name="rate_question">Avaliar o app?</string>
+    <string name="rate_yes">Avaliar</string>
     <string name="more_apps">Mais da Nice Developments</string>
     <string name="app_harmonica_desc">Escalas, acordes e orifícios para gaita.</string>
     <string name="app_harmonichords_desc">Detecta os acordes de um arquivo de áudio.</string>

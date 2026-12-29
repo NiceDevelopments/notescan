@@ -47,8 +47,15 @@ class PageReader(
             p.result = scope.async {
                 // sonst schätzt homr die Taktart aus den Taktlängen – Bohemian Seite 4/5: 2/4 und 6/4 statt 4/4 und 2/4
                 val time = previous?.time?.await()
-                val halves = recognizer.split(photo)
-                if (halves == null) read(p, photo, time) else readHalves(p, halves, time)
+                suspend fun once(): Recognition {
+                    val halves = recognizer.split(photo)
+                    return if (halves == null) read(p, photo, time) else readHalves(p, halves, time)
+                }
+                try { once() } catch (e: RecognitionException) {
+                    // keine Notenzeilen: vielleicht liegt das Blatt quer im Bild; gedreht kann es auch zwei Hälften haben
+                    if (!e.blank || !recognizer.turn(photo)) throw e
+                    once()
+                }
             }
             p.time = scope.async { runCatching { lastTime(p.result.await().musicXml) }.getOrNull() ?: previous?.time?.await() }
         }

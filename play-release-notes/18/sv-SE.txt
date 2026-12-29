@@ -1,0 +1,4 @@
+• Foton som ligger på sidan eller upp och ner vrids nu rätt automatiskt.
+• Tunt papper: noter som lyser igenom från baksidan läses inte längre. I pianonoter kunde det skilja händerna åt.
+
+Igenkänningen förbättras för nyfotograferade sidor.

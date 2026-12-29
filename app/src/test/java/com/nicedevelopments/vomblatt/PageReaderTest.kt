@@ -18,6 +18,8 @@ class PageReaderTest {
         fun gate(f: String) = gates.getOrPut(f) { CompletableDeferred() }
         val halves = ConcurrentHashMap<String, Recognizer.Halves>()
         override suspend fun split(photo: File) = halves[photo.name]
+        val turned = ConcurrentHashMap.newKeySet<String>(); var sideways = false
+        override suspend fun turn(photo: File) = sideways.also { if (it) { turned.add(photo.name); gates.remove(photo.name) } }
         override suspend fun title(photo: File) = TitleReader.Head("Titel von ${photo.name}", null, 2f, 5f)
         override suspend fun recognize(photo: File, onProgress: (Progress) -> Unit, onOverlay: (Overlay) -> Unit, inheritedTime: String?): Recognition {
             started.merge(photo.name, 1, Int::plus)
@@ -49,6 +51,21 @@ class PageReaderTest {
         rec.gate("c").complete(page(null))
         last.result.await()
         assertEquals(listOf("-", "5/4", "5/4"), listOf("a", "b", "c").map { rec.times[it] })
+    }
+
+    /** Keine Notenzeilen gefunden: Liegt das Blatt quer, wird gedreht und genau einmal neu gelesen. */
+    @Test fun quer_liegendes_blatt_wird_gedreht_und_neu_gelesen() = runBlocking {
+        val rec = Fake().apply { sideways = true }
+        val p = PageReader(rec).start(a)
+        rec.gate("a").completeExceptionally(RecognitionException("keine Zeilen", blank = true))
+        until { rec.started["a"] == 2 }
+        rec.gate("a").complete(page(3))
+        assertEquals("3/4", PageReader.lastTime(p.result.await().musicXml))
+        assertEquals(setOf("a"), rec.turned.toSet())
+        val upright = Fake(); val q = PageReader(upright).start(b)
+        upright.gate("b").completeExceptionally(RecognitionException("keine Zeilen", blank = true))
+        assertTrue(runCatching { q.result.await() }.exceptionOrNull() is RecognitionException)
+        assertEquals(1, upright.started["b"])
     }
 
     private val l = File("l"); private val q = File("r")

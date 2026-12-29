@@ -1,0 +1,4 @@
+• Bilder som ligger på siden eller opp ned, blir nå snudd riktig automatisk.
+• Tynt papir: noter som skinner gjennom fra baksiden, leses ikke lenger. I pianonoter kunne det skille hendene.
+
+Gjenkjenningen blir bedre for sider som fotograferes på nytt.

@@ -6,6 +6,8 @@
     <string name="settings">Inställningar</string>
     <string name="licenses">Licenser</string>
     <string name="rate_app">Betygsätt appen</string>
+    <string name="rate_question">Betygsätta appen?</string>
+    <string name="rate_yes">Betygsätt</string>
     <string name="more_apps">Mer från Nice Developments</string>
     <string name="app_harmonica_desc">Skalor, ackord och kanaler för munspel.</string>
     <string name="app_harmonichords_desc">Hittar ackorden i en ljudfil.</string>

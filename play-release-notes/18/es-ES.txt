@@ -1,0 +1,4 @@
+• Las fotos tumbadas o al revés ahora se giran solas a la posición correcta.
+• Papel fino: ya no se leen las notas del reverso que se transparentan. En partituras de piano esto podía separar las dos manos.
+
+El reconocimiento mejora en las páginas fotografiadas de nuevo.

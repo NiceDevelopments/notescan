@@ -6,6 +6,8 @@
     <string name="settings">Réglages</string>
     <string name="licenses">Licences</string>
     <string name="rate_app">Noter l’application</string>
+    <string name="rate_question">Noter l’application ?</string>
+    <string name="rate_yes">Noter</string>
     <string name="more_apps">Plus de Nice Developments</string>
     <string name="app_harmonica_desc">Gammes, accords et trous pour l’harmonica.</string>
     <string name="app_harmonichords_desc">Détecte les accords d’un fichier audio.</string>

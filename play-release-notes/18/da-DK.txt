@@ -1,0 +1,4 @@
+• Billeder, der ligger på siden eller på hovedet, vendes nu automatisk rigtigt.
+• Tyndt papir: noder, der skinner igennem fra bagsiden, læses ikke længere. I klavernoder kunne det skille hænderne ad.
+
+Genkendelsen bliver bedre for sider, der fotograferes på ny.

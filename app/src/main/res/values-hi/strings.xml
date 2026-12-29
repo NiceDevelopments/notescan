@@ -6,6 +6,8 @@
     <string name="settings">सेटिंग</string>
     <string name="licenses">लाइसेंस</string>
     <string name="rate_app">ऐप को रेट करें</string>
+    <string name="rate_question">ऐप को रेट करें?</string>
+    <string name="rate_yes">रेट करें</string>
     <string name="more_apps">Nice Developments के और ऐप</string>
     <string name="app_harmonica_desc">हारमोनिका के लिए स्केल, कॉर्ड और छेद।</string>
     <string name="app_harmonichords_desc">ऑडियो फ़ाइल में कॉर्ड पहचानता है।</string>

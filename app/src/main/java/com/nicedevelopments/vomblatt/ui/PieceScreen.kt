@@ -326,6 +326,20 @@ fun PieceScreen(
         else Jump.next(perf, pos, loop?.let { perf.tickOfMeasure(it.first)..perf.endOfMeasure(it.last) }, tempo * TPQ / 60000.0)
     val suspicious = remember(s) { s.measures.indices.filter { s.measures[it].suspicious() }.toSet() }
 
+    // Bitte um eine Bewertung: erst nach einer Weile Zuhören, am Ende des Stücks oder beim Zurückgehen (ui/PlayReview.kt)
+    val visit = remember(info.id) { PlayReview.Visit(info.photo.exists()).also { PlayReview.visit = it } }
+    androidx.compose.runtime.SideEffect { visit.bars = s.measures.size; visit.odd = suspicious.size }
+    val busy by androidx.compose.runtime.rememberUpdatedState(selected != null || loopPick != null || menu || renaming || confirmDelete || export || confirmDiscard || transposing || choosingSound)
+    val totalTicks by androidx.compose.runtime.rememberUpdatedState(perf.totalTicks)
+    val activity = androidx.activity.compose.LocalActivity.current as? androidx.activity.ComponentActivity
+    LaunchedEffect(playing) {
+        val before = visit.listened(android.os.SystemClock.elapsedRealtime())
+        visit.playing(playing, android.os.SystemClock.elapsedRealtime())
+        if (playing || before == 0L) return@LaunchedEffect
+        kotlinx.coroutines.delay(1500) // der letzte Ton darf ausklingen; wer gleich weiterspielt, wird nicht gestört
+        if (!busy && activity != null && engine.positionTick >= totalTicks - 1) PlayReview.afterListening(activity)
+    }
+
     // Korrektur: Verlauf zum Rückgängigmachen; beim Ziehen mit gedrücktem Finger die Ausgangsfassung
     val history = remember { mutableStateListOf<Score>() }
     val future = remember { mutableStateListOf<Score>() } // zum Wiederholen nach Rückgängig

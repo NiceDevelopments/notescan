@@ -1,0 +1,4 @@
+• Fotos, die quer oder auf dem Kopf liegen, dreht die App jetzt selbst richtig herum.
+• Dünnes Papier: Noten, die von der Rückseite durchscheinen, werden nicht mehr mitgelesen. Bei Klaviernoten konnte das die beiden Hände trennen.
+
+Die Erkennung verbessert sich für neu fotografierte Seiten.

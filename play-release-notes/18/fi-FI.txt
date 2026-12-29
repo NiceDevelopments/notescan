@@ -1,0 +1,4 @@
+• Kyljellään tai ylösalaisin olevat kuvat käännetään nyt automaattisesti oikein päin.
+• Ohut paperi: kääntöpuolelta kuultavia nuotteja ei enää lueta. Pianonuoteissa se saattoi erottaa kädet toisistaan.
+
+Tunnistus paranee uudelleen kuvatuilla sivuilla.

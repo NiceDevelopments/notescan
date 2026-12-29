@@ -19,7 +19,7 @@ def patch(rel):
 v._patch_piano_grouping=patch
 class P:
     def update(self,*a): pass
-for f in sys.argv[1:]:
+for f in sys.argv[1:] if __name__=='__main__' else []:
     if f=='-v': continue
     NAME=os.path.basename(f)
     try: v.recognize(f,os.environ.get('HOMR_MODELS','tools/_homr/models'),P())

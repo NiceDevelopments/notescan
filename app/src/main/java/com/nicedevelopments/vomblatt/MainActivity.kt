@@ -216,7 +216,7 @@ class MainActivity : ComponentActivity() {
                     refresh()
                     android.util.Log.d("VomBlatt", "Stück angelegt in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
                     screen = Screen.Piece(info)
-                    // Googles Bewertungskarte ab dem 3. erkannten Stück (Regeln in ui/PlayReview.kt)
+                    // zählt für die Bitte um eine Bewertung (Regeln in ui/PlayReview.kt)
                     com.nicedevelopments.vomblatt.ui.PlayReview.afterRecognition(this@MainActivity)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     photos.forEach { app.reader.drop(it) }
@@ -324,12 +324,24 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        BackHandler(screen != Screen.Library) {
-            if (recognizing()) confirmCancel = {} else {
-                if (screen is Screen.Piece) app.engine.pause()
-                refresh(); screen = Screen.Library
+        /** Vom Stück zurück in die Bibliothek; ist sie da, darf die Bitte um eine Bewertung kommen. */
+        fun leavePiece() {
+            app.engine.pause()
+            refresh(); screen = Screen.Library
+            scope.launch {
+                kotlinx.coroutines.delay(600)
+                if (screen == Screen.Library) com.nicedevelopments.vomblatt.ui.PlayReview.afterListening(this@MainActivity)
             }
         }
+        BackHandler(screen != Screen.Library) {
+            if (recognizing()) confirmCancel = {}
+            else if (screen is Screen.Piece) leavePiece()
+            else { refresh(); screen = Screen.Library }
+        }
+        if (com.nicedevelopments.vomblatt.ui.PlayReview.dialog.value) com.nicedevelopments.vomblatt.ui.RatingDialog(
+            onRate = { com.nicedevelopments.vomblatt.ui.PlayReview.dialog.value = false; com.nicedevelopments.vomblatt.ui.PlayReview.rate(this@MainActivity) },
+            onDismiss = { com.nicedevelopments.vomblatt.ui.PlayReview.dialog.value = false },
+        )
 
         com.nicedevelopments.vomblatt.pro.ProSheet(app.pro, this@MainActivity)
         confirmCancel?.let { then ->
@@ -388,7 +400,7 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
             ) { PieceScreen(
                 sc.info, app.library, app.engine,
-                onBack = { refresh(); screen = Screen.Library },
+                onBack = { leavePiece() },
                 onDeleted = {
                     pieces = pieces.filter { it.id != sc.info.id }; screen = Screen.Library
                     app.library.deleteLater(listOf(sc.info)) { refresh() }

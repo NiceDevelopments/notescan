@@ -1,0 +1,4 @@
+• Zdjęcia leżące bokiem lub do góry nogami są teraz obracane automatycznie.
+• Cienki papier: nuty prześwitujące z drugiej strony nie są już odczytywane. W nutach na fortepian mogło to rozdzielać ręce.
+
+Lepsze rozpoznawanie dotyczy nowo sfotografowanych stron.

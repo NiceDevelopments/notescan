@@ -1,0 +1,4 @@
+• Le foto di lato o capovolte vengono ora raddrizzate automaticamente.
+• Carta sottile: le note del retro visibili in trasparenza non vengono più lette. Negli spartiti per pianoforte questo poteva separare le due mani.
+
+Il riconoscimento migliora per le pagine fotografate di nuovo.

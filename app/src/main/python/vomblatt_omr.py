@@ -673,6 +673,45 @@ def _join_by_bars(rel, staffs, pairs, probs) -> set:
     return tied | lone
 
 
+def _line_strength(gray, lines) -> float:
+    """Wie kräftig die fünf Notenlinien gedruckt sind: Helligkeitsabstand zum Papier dicht daneben, anteilig (Mitte über die ganze Zeile)."""
+    import numpy as np
+
+    xs, ys = lines
+    ls = float(np.median(np.diff(ys, axis=1)))
+    near, half = max(1, int(round(0.3 * ls))), max(1, int(round(0.5 * ls)))
+    at = np.linspace(xs.min() + ls, xs.max() - ls, 80)
+    out = []
+    for li in range(5):
+        seen = []
+        for x, y in zip(at.astype(int), np.rint(np.interp(at, xs, ys[:, li])).astype(int)):
+            if y - half - 1 < 0 or y + half + 2 > gray.shape[0] or not 0 <= x < gray.shape[1]:
+                continue
+            paper = max(1.0, min(float(gray[y - half - 1:y - half + 2, x].max()), float(gray[y + half - 1:y + half + 2, x].max())))
+            seen.append((paper - float(gray[y - near:y + near + 1, x].min())) / paper)
+        out.append(float(np.median(seen)) if seen else 0.0)
+    return float(np.median(out))
+
+
+def _without_ghosts(staffs) -> list:
+    """
+    Dünnes Papier: Die Rückseite scheint durch, und homr liest ihre blassen Notenlinien als eigene Zeile (gern mitten im Liedtext). Eine
+    einzige solche Zeile bringt die Zuordnung der Hände auf der ganzen Seite durcheinander. Echte Zeilen einer Seite sind ähnlich kräftig
+    gedruckt (gemessen 0,67–1,26 der üblichen Stärke, auch auf ungleich beleuchteten Fotos), durchscheinende nur 0,08–0,18.
+    """
+    import numpy as np
+
+    gray = _page_gray()
+    if gray is None or len(staffs) < 2:
+        return staffs
+    strength = [_line_strength(gray, _lines_of(s)) for s in staffs]
+    usual = float(np.percentile(strength, 75))
+    real = [s for s, k in zip(staffs, strength) if k >= 0.4 * usual]
+    if len(real) < len(staffs):
+        print("Durchscheinende Rückseite:", len(staffs) - len(real), "Zeilen verworfen", [round(k / usual, 2) for k in strength], file=sys.stderr)
+    return real
+
+
 def _patch_piano_grouping(rel) -> None:
     """
     Klaviersatz: homrs Beziehungsmodell hält bei dichten Seiten manchmal die Bass-Zeile eines
@@ -687,6 +726,16 @@ def _patch_piano_grouping(rel) -> None:
     if getattr(rel, "_vomblatt_grouping", False):
         return
     orig = rel.group_staffs
+    join_pieces = rel.join_pieces_with_model
+
+    def join_real_pieces(predictions, staffs):
+        try:
+            staffs = _without_ghosts(staffs)
+        except Exception as e:
+            print("Durchscheinende Rückseite:", e, file=sys.stderr)
+        return join_pieces(predictions, staffs)
+
+    rel.join_pieces_with_model = join_real_pieces
 
     def group_staffs(staffs, pairs, probabilities):
         probs = np.array(probabilities, dtype=np.float32).copy()
@@ -3766,11 +3815,26 @@ def _correct(result_staffs, multi_staffs, to_input_image, blatt=None, funde=None
 
 
 def teilen(pfad, links, rechts) -> str:
-    """Querformat-Blatt mit zwei Hälften teilen (vomblatt_spalten); "" bei einem gewöhnlichen Blatt."""
+    """Quer oder auf dem Kopf liegendes Foto aufrichten (vomblatt_lage; die Datei wird ersetzt), dann ein Querformat-Blatt mit zwei Hälften teilen
+    (vomblatt_spalten); "" bei einem gewöhnlichen Blatt."""
     _compat()
+    try:
+        import vomblatt_lage
+
+        vomblatt_lage.aufrichten(pfad)
+    except Exception as e:   # dann eben, wie es liegt
+        print("Aufrichten:", e, file=sys.stderr)
     import vomblatt_spalten
 
     return vomblatt_spalten.teilen(pfad, links, rechts)
+
+
+def aufrichten(pfad) -> int:
+    """Im Foto waren keine Notenzeilen zu finden: quer liegendes Blatt drehen (Datei wird ersetzt); 0 = nichts zu drehen."""
+    _compat()
+    import vomblatt_lage
+
+    return vomblatt_lage.aufrichten(pfad, True)
 
 
 def _write_xml(result_staffs, multi_staffs, title="", inherited=None) -> str:
