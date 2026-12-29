@@ -209,7 +209,7 @@ class SheetEngraver(private val sp: Float, private val measureGlyph: (String) ->
         // Vorzeichen links vom Akkord; zu nahe übereinander rücken sie in eine zweite Spalte
         val cols = ArrayList<MutableList<Float>>()
         for (i in c.notes.indices.filter { (c.id to it) in shown }.sortedBy { ys[it] }) {
-            val a = G.accidental(c.notes[i].pitch.alter)
+            val a = G.quarterTone(c.notes[i].quarters)
             var q = cols.indexOfFirst { col -> col.all { abs(it - ys[i]) > sp * 2.4f } }
             if (q < 0) { cols.add(mutableListOf()); q = cols.size - 1 }
             cols[q].add(ys[i])

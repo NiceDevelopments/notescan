@@ -164,6 +164,7 @@
     <!-- Fehler -->
     <string name="err_generic_short">Something went wrong while reading the notes. Please try again.</string>
     <string name="err_no_notes">No notes were found in the photo. Photograph the sheet straight from above in good light.</string>
+    <string name="err_tab">This sheet only contains tablature (TAB). NoteScan reads sheet music with five-line staves.</string>
     <string name="err_staff">The staves couldn’t be detected reliably. A sharper, straighter photo usually helps.</string>
     <string name="err_memory">There wasn’t enough memory for this photo. Please close other apps and try again.</string>
     <string name="err_generic">Something went wrong while reading the notes. Please try again – a straight, well-lit photo helps.</string>
@@ -171,6 +172,7 @@
     <string name="err_pdf">The PDF file couldn’t be opened.</string>
     <string name="err_camera">The camera couldn’t be started.</string>
     <string name="err_photo_save">The photo couldn’t be saved.</string>
+    <string name="photo_blurry">The photo is blurry, so notes may be missed. Better take it again.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_title" translatable="false">NoteScan Pro</string>
@@ -223,6 +225,12 @@
     <string name="export_musicxml_desc">MusicXML file for notation programs such as MuseScore.</string>
     <string name="transpose">Transpose</string>
     <string name="semitones">Semitones</string>
+    <string name="fine_tuning">Fine tuning</string>
+    <string name="cents">Cents</string>
+    <plurals name="cents_value">
+        <item quantity="one">%s cent</item>
+        <item quantity="other">%s cents</item>
+    </plurals>
     <string name="higher">Higher</string>
     <string name="lower">Lower</string>
     <string name="apply">Apply</string>

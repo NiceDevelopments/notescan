@@ -658,6 +658,10 @@ def _aufbauen(gruppen, soll, feld, einheit, ergaenzen=True):
                 zeiten.setdefault(t, []).append(q)
                 if not e.pause:
                     zeiten.setdefault(("alt", id(s)), t)
+    # Die Ganztaktpause einer schweigenden Hand bleibt stehen, auch wenn sie in keiner Stimme aufgeht
+    for q in haende.values():
+        if len(q) == 1 and getattr(q[0], "ganzer_takt", False) and id(q[0]) not in vergeben:
+            zeiten.setdefault(0, []).append(q[0])
     # Was keine Dauer hat (Schlüssel, Lautstärke, Vorschläge), bleibt vor der Note, vor der es stand
     neu, vor, wartend = [], {}, []
     for g in gruppen:

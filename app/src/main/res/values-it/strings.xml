@@ -152,6 +152,7 @@
     <string name="untitled_fmt">Spartito del %1$s</string>
     <string name="err_generic_short">Qualcosa è andato storto durante la lettura delle note. Riprova.</string>
     <string name="err_no_notes">Nella foto non sono state trovate note. Fotografa il foglio dritto, dall’alto e ben illuminato.</string>
+    <string name="err_tab">Questo foglio contiene solo intavolatura (TAB). NoteScan legge le note sul pentagramma.</string>
     <string name="err_staff">Non è stato possibile riconoscere con sicurezza i righi. Una foto più nitida e dritta di solito aiuta.</string>
     <string name="err_memory">La memoria non è bastata per questa foto. Chiudi altre app e riprova.</string>
     <string name="err_generic">Qualcosa è andato storto durante la lettura delle note. Riprova: una foto dritta e ben illuminata aiuta.</string>
@@ -159,6 +160,7 @@
     <string name="err_pdf">Impossibile aprire il file PDF.</string>
     <string name="err_camera">Impossibile avviare la fotocamera.</string>
     <string name="err_photo_save">Impossibile salvare la foto.</string>
+    <string name="photo_blurry">La foto è sfocata e potrebbero mancare delle note. Meglio rifarla.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">Acquisto unico, nessun abbonamento. Scansione, riproduzione e correzioni restano gratuite.</string>
@@ -210,6 +212,13 @@
     <string name="export_musicxml_desc">File MusicXML per programmi di notazione come MuseScore.</string>
     <string name="transpose">Trasporta</string>
     <string name="semitones">Semitoni</string>
+    <string name="fine_tuning">Intonazione fine</string>
+    <string name="cents">Cent</string>
+    <plurals name="cents_value">
+        <item quantity="one">%s cent</item>
+        <item quantity="many">%s cent</item>
+        <item quantity="other">%s cent</item>
+    </plurals>
     <string name="higher">Più alto</string>
     <string name="lower">Più basso</string>
     <string name="apply">Applica</string>

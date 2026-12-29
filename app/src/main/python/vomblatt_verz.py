@@ -10,7 +10,7 @@ import sys
 
 import numpy as np
 
-from vomblatt_fein import _gruppen, _hand, _note
+from vomblatt_fein import _gruppen, _hand, _note, _striche
 
 ORN = {
     "doppelschlag": "turn", "doppelschlag_um": "inverted-turn", "doppelschlag_strich": "inverted-turn",
@@ -533,17 +533,24 @@ def _zaesuren(folgen, blatt):
     return n
 
 
-def verzierungen(voices, zeilen_, blatt):
+def verzierungen(voices, zeilen_, blatt, balken=()):
     """alles der Reihe nach; liefert eine kurze Übersicht fürs Protokoll"""
-    folgen = []
+    folgen, ganz = [], {}
     for z in zeilen_:
         o = orte(voices[z.vi], z.a, z.e)
         folgen += [o[h] for h in (0, 1) if o[h]]
+        for h in (0, 1):
+            ganz.setdefault((z.vi, h), []).extend(o[h])
     alle = [o for f in folgen for o in f]
     sicht = Sicht(blatt)
+    import vomblatt_ausklang
+
+    striche = _striche(blatt, balken)
     zahl = {}
     for name, fn in (("Zeichen", lambda: _zeichen(alle, blatt)), ("Trillerlinien", lambda: _trillerlinien(folgen, blatt)), ("Vorschläge", lambda: _vorschlaege(folgen, sicht)),
-                     ("Glissando", lambda: _glissandi(folgen, sicht)), ("Tremolo", lambda: _tremolo(folgen, sicht)), ("Arpeggio", lambda: _arpeggien(alle, sicht)), ("Zäsuren", lambda: _zaesuren(folgen, blatt)), ("Spielzeichen", lambda: _streicher(alle, blatt))):
+                     ("Glissando", lambda: _glissandi(folgen, sicht)), ("Tremolo", lambda: _tremolo(folgen, sicht)), ("Arpeggio", lambda: _arpeggien(alle, sicht)), ("Zäsuren", lambda: _zaesuren(folgen, blatt)), ("Spielzeichen", lambda: _streicher(alle, blatt)),
+                     ("Fingersatz statt Keil", lambda: _ziffern(alle, blatt)),
+                     ("Klingen lassen", lambda: vomblatt_ausklang.klingen(ganz.values(), blatt, striche)), ("Fermate am Taktstrich", lambda: vomblatt_ausklang.strichfermaten(folgen, blatt, striche))):
         try:
             k = fn()
             if k:
@@ -674,9 +681,56 @@ def eintragen(note, text):
         ET.SubElement(nota, art, type=t, number=str(n % 6 + 1))
     for name in v.get("spiel", []):
         ET.SubElement(teil("technical"), name)
+    if v.get("klingen"):
+        ET.SubElement(nota, "tied", type="let-ring")
+    if "strichfermate" in v:
+        note.set("notescan-strichfermate", v["strichfermate"])
     if v.get("zaesur"):
         weg("breath-mark")
         ET.SubElement(teil("articulations"), "caesura")
     if "fermate" in v:
         for e in nota.findall("fermata"):
             e.text = v["fermate"]
+
+
+# --- Keile und Dächer, die in Wahrheit Fingersätze sind -----------------------------------------------------------------------------------
+
+def _form(blatt, k, oben):
+    """Breite an der Notenseite geteilt durch die Breite an der fernen Seite: Ein Keil läuft zur Note spitz zu, ein Dach öffnet sich zu ihr, eine Ziffer ist gleich breit"""
+    m = blatt.ink[k[1]:k[3], k[0]:k[2]] > 0
+    breit = m.sum(axis=1) if oben else m.sum(axis=1)[::-1]
+    q = max(1, len(breit) // 4)
+    return float(np.median(breit[-q:])) / max(1.0, float(np.median(breit[:q])))
+
+
+def _ziffern(alle, blatt):
+    """homr liest die 1 über einer Note oft als Keil (die Note klänge dann nur ein Drittel so lang), die 4 als Dach oder Atemzeichen"""
+    import cv2
+
+    falsch = ("staccatissimo", "accentStrong", "breathMark")
+    orte_ = [(o, {q for s in o.noten for q in (s.articulation or "").split("_") if q in falsch}) for o in alle]
+    orte_ = [(o, q) for o, q in orte_ if q]
+    if not orte_:
+        return 0
+    ls, lsx = blatt.ls, blatt.lsx
+    _, _, st, _ = cv2.connectedComponentsWithStats(blatt.ink, connectivity=8)
+    teile = [(int(x), int(y), int(x + w), int(y + h)) for x, y, w, h, _a in st[1:] if 0.6 * lsx <= w <= 1.3 * lsx and 1.1 * ls <= h <= 1.75 * ls]
+    weg, offen, echt = [], [], 0
+    for o, was in orte_:
+        nah = []
+        for k in teile:
+            y = (k[1] + k[3]) / 2
+            if abs((k[0] + k[2]) / 2 - o.x) < 0.6 * lsx and (0.7 * ls < o.oben - y < 5 * ls or 0.7 * ls < y - o.unten < 5 * ls):
+                nah.append(_form(blatt, k, y < o.oben))
+        if not nah:
+            offen.append((o, was))
+        elif all(0.72 <= f <= 1.8 for f in nah):
+            weg.append((o, was))
+        else:
+            echt += 1
+    if len(weg) >= 3 and not echt:   # ein Blatt voller Fingersätze: auch die, die an einer Linie hängen
+        weg += [(o, was & {"staccatissimo", "accentStrong"}) for o, was in offen]
+    for o, was in weg:
+        for s in o.noten:
+            s.articulation = "_".join(q for q in (s.articulation or "").split("_") if q and q not in was) or "_"
+    return len(weg)

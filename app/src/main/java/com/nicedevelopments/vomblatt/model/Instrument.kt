@@ -5,7 +5,7 @@ import kotlin.math.log10
 import kotlin.math.pow
 
 /**
- * Klang einer Stimme. [low]..[high]: Umfang des Instruments (MIDI); [roots]: aufgenommene Töne im Kleinterz-Abstand.
+ * Klang einer Stimme. [low]..[high]: Umfang des Instruments (MIDI); [roots]: aufgenommene Töne im Abstand [step] (kleine Terz).
  * [damp]: Ausklingen nach dem Loslassen (Zeitkonstante in Sekunden, Flügel siehe PianoEngine).
  * [held]: Der Ton klingt, solange er gehalten wird (Aufnahme mit Schleife). [pedal]: Das Haltepedal hält losgelassene Töne –
  * nur wo es eins gibt oder Saiten nachklingen; bei gehaltenen Klängen liefe sonst alles ineinander.
@@ -13,7 +13,7 @@ import kotlin.math.pow
  */
 enum class Instrument(
     val folder: String, val low: Int, val high: Int, val roots: IntRange, val damp: Double = 0.13,
-    val held: Boolean = false, val pedal: Boolean = !held, val layers: Int = 1, val line: Boolean = false,
+    val held: Boolean = false, val pedal: Boolean = !held, val layers: Int = 1, val line: Boolean = false, val step: Int = 3,
 ) {
     PIANO("piano", 21, 108, 21..108, layers = 3),
     EPIANO("epiano", 28, 99, 29..98, 0.06),
@@ -48,9 +48,12 @@ enum class Instrument(
 
     ACCORDION("accordion", 41, 100, 42..99, 0.05, held = true),
     HARMONICA("harmonica", 55, 96, 56..95, 0.05, held = true),
-    CHOIR("choir", 43, 84, 44..83, 0.15, held = true);
+    CHOIR("choir", 43, 84, 44..83, 0.15, held = true),
 
-    fun rootFor(midi: Int): Int = roots.first + Math.round((midi.coerceIn(roots) - roots.first) / 3f) * 3
+    /** Schlagzeug: jede Taste eine eigene Aufnahme (tools/build_drum_samples.py), sie klingt immer aus. Nicht wählbar – es spielt, was als Schlagzeug notiert ist. */
+    DRUMS("drums", 35, 81, 35..81, 2.5, pedal = false, step = 1);
+
+    fun rootFor(midi: Int): Int = roots.first + Math.round((midi.coerceIn(roots) - roots.first) / step.toFloat()) * step
 }
 
 /** Wer spielt was: Klang je Hand und Gesang, dazu die Begleitung aus den Akkordsymbolen ([band] = ihr Instrument, null = aus). */
@@ -72,6 +75,8 @@ data class Sounds(
         else -> voice
     }
 
+    fun of(n: PlayNote): Instrument = if (n.drum) Instrument.DRUMS else of(n.staff)
+
     /**
      * Lautstärke der Begleitung [notes] (Akkorde, Bass), abgestimmt auf die Melodie dieses Stücks: Aus Anschlag, Dauer und Dichte der Töne
      * lässt sich die Lautheit schätzen (±1 dB gegen die Messung). Ein fester Pegel lag je Stück bis 8 dB daneben – unter einer
@@ -81,7 +86,7 @@ data class Sounds(
         val sec = 60.0 / tempo.coerceIn(20, 400) / TPQ
         fun loud(n: List<PlayNote>) = 10 * log10(n.sumOf { p ->
             val d = p.length * sec
-            10.0.pow(p.velocity * DYNAMIC_DB / 10) * (if (of(p.staff).held) d * HELD else RING * (1 - exp(-d / RING)))
+            10.0.pow(p.velocity * DYNAMIC_DB / 10) * (if (of(p).held) d * HELD else RING * (1 - exp(-d / RING)))
         })
         val main = loud(melody.filter { it.staff < BAND_CHORDS })
         fun gain(staff: Int, want: Double, offset: Double): Float {
@@ -99,8 +104,8 @@ data class Sounds(
      * Ein Bass spielt eine einzelne Linie: von zusammen klingenden Tönen nur den tiefsten, im Ganzen in seine Lage gesetzt.
      */
     fun voicing(notes: List<PlayNote>): IntArray {
-        val out = IntArray(notes.size) { SILENT }
-        for ((staff, idx) in notes.indices.groupBy { notes[it].staff }) {
+        val out = IntArray(notes.size) { if (notes[it].drum) notes[it].midi.coerceIn(Drums.KEYS) else SILENT }
+        for ((staff, idx) in notes.indices.filter { !notes[it].drum }.groupBy { notes[it].staff }) {
             val inst = of(staff)
             if (!inst.line || staff == BAND_BASS) {
                 // für ein paar Randtöne nicht das ganze Stück verlegen: je Oktave müssen über 5 % der Töne gewinnen
@@ -126,6 +131,12 @@ data class Sounds(
         /** Systeme der Begleitung – keine Notensysteme des Stücks. */
         const val BAND_CHORDS = 100
         const val BAND_BASS = 101
+
+        /** Feinstimmung höchstens einen Halbton nach oben und unten (100 Cent); ganze Halbtöne macht das Transponieren. */
+        const val MAX_TUNING = 100
+
+        /** Um so viel schneller laufen die Aufnahmen bei [cents] Feinstimmung. */
+        fun tuningRatio(cents: Int): Double = 2.0.pow(cents / 1200.0)
 
         /** So viel lauter je Stufe der Anschlagstärke (dB): leise bis laut rund 9 dB, für alle Instrumente gleich. */
         const val DYNAMIC_DB = 0.11

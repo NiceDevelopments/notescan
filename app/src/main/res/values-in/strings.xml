@@ -142,6 +142,7 @@
     <string name="untitled_fmt">Partitur %1$s</string>
     <string name="err_generic_short">Terjadi kesalahan saat membaca not. Silakan coba lagi.</string>
     <string name="err_no_notes">Tidak ada not yang ditemukan di foto. Foto lembarannya lurus dari atas dengan cahaya yang cukup.</string>
+    <string name="err_tab">Lembar ini hanya berisi tablatur (TAB). NoteScan membaca not pada paranada lima garis.</string>
     <string name="err_staff">Paranada tidak dapat dikenali dengan pasti. Foto yang lebih tajam dan lurus biasanya membantu.</string>
     <string name="err_memory">Memori tidak cukup untuk foto ini. Tutup aplikasi lain lalu coba lagi.</string>
     <string name="err_generic">Terjadi kesalahan saat membaca not. Coba lagi – foto yang lurus dan terang membantu.</string>
@@ -149,6 +150,7 @@
     <string name="err_pdf">File PDF tidak dapat dibuka.</string>
     <string name="err_camera">Kamera tidak dapat dijalankan.</string>
     <string name="err_photo_save">Foto tidak dapat disimpan.</string>
+    <string name="photo_blurry">Fotonya buram, jadi ada not yang mungkin terlewat. Sebaiknya ambil ulang.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">Sekali beli, tanpa langganan. Memindai, memutar, dan mengoreksi tetap gratis.</string>
@@ -198,6 +200,11 @@
     <string name="export_musicxml_desc">File MusicXML untuk program notasi seperti MuseScore.</string>
     <string name="transpose">Transposisi</string>
     <string name="semitones">Semiton</string>
+    <string name="fine_tuning">Penyetelan halus</string>
+    <string name="cents">Sen</string>
+    <plurals name="cents_value">
+        <item quantity="other">%s sen</item>
+    </plurals>
     <string name="higher">Lebih tinggi</string>
     <string name="lower">Lebih rendah</string>
     <string name="apply">Terapkan</string>

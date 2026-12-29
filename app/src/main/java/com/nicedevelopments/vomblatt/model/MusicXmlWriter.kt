@@ -35,7 +35,7 @@ object MusicXmlWriter {
                 groups.forEachIndexed { k, (from, _, g) -> if (from == i) o.line("<part-group type=\"start\" number=\"${k + 1}\">" +
                     (if (g.sign) "<group-symbol>${if (g.brace) "brace" else "bracket"}</group-symbol>" else "") + "<group-barline>${if (g.bars) "yes" else "no"}</group-barline></part-group>") }
                 val name = e.line(sts[0])?.name?.ifEmpty { null } ?: if (sts.size > 1) "Piano" else "Voice ${i + 1}"
-                o.line("<score-part id=\"P${i + 1}\"><part-name>${esc(name)}</part-name></score-part>")
+                o.line("<score-part id=\"P${i + 1}\"><part-name>${esc(name)}</part-name>${kit(score, "P${i + 1}", sts)}</score-part>")
                 groups.forEachIndexed { k, (_, to, _) -> if (to == i) o.line("<part-group type=\"stop\" number=\"${k + 1}\"/>") }
             }
             o.line("</part-list>")
@@ -45,7 +45,7 @@ object MusicXmlWriter {
             return o.sb.toString()
         }
         voices.forEachIndexed { i, _ -> o.line("""<score-part id="P${i + 1}"><part-name>Voice${if (voices.size > 1) " ${i + 1}" else ""}</part-name></score-part>""") }
-        o.line("""<score-part id="P${voices.size + 1}"><part-name>${if (score.below?.pedal == true) "Organ" else "Piano"}</part-name></score-part>""")
+        o.line("""<score-part id="P${voices.size + 1}"><part-name>${if (score.below?.pedal == true) "Organ" else if (score.drumStaff(piano.firstOrNull() ?: 0)) "Drums" else "Piano"}</part-name>${kit(score, "P${voices.size + 1}", piano)}</score-part>""")
         score.below?.let { o.line("""<score-part id="P${voices.size + 2}"><part-name>${if (it.pedal) "Pedals" else "Bass"}</part-name></score-part>""") }
         o.line("</part-list>")
         voices.forEachIndexed { i, st -> part(o, score, "P${i + 1}", listOf(st), tempo, first = i == 0, directions = false) }
@@ -92,13 +92,14 @@ object MusicXmlWriter {
                     (if (m.repeatStart) """<repeat direction="forward"/>""" else "") + "</barline>")
             }
             val clefs = staves.filter { prev == null || prevClef(prev, it) != m.clefs[it] }
-            val newTime = prev == null || prev.beats != m.beats || prev.beatType != m.beatType || prev.timeSign != m.timeSign
+            val newTime = prev == null || !prev.sameTime(m) || prev.timeSign != m.timeSign
             if (prev == null || prev.fifths != m.fifths || newTime || clefs.isNotEmpty()) {
                 o.line("<attributes>" + (if (prev == null) "<divisions>$TPQ</divisions>" else "") +
                     (if (prev == null || prev.fifths != m.fifths) "<key><fifths>${score.key(staves[0], m)}</fifths></key>" else "") +
-                    (if (newTime) "<time${when (m.timeSign) { 1 -> " symbol=\"common\""; 2 -> " symbol=\"cut\""; else -> "" }}><beats>${m.beats}</beats><beat-type>${m.beatType}</beat-type></time>" else "") +
+                    (if (newTime) "<time${when (m.timeSign) { 1 -> " symbol=\"common\""; 2 -> " symbol=\"cut\""; else -> "" }}><beats>${m.timeTop}</beats><beat-type>${m.beatType}</beat-type></time>" else "") +
                     (if (prev == null && two) "<staves>${staves.size}</staves>" else "") +
                     clefs.joinToString("") { clef(m.clefs[it], if (two) local(it) else 0) } +
+                    (if (prev == null) staves.filter { it in score.oneLine }.joinToString("") { "<staff-details${if (two) " number=\"${local(it)}\"" else ""}><staff-lines>1</staff-lines></staff-details>" } else "") +
                     (if (prev == null && shift != null) transpose(shift) else "") + "</attributes>")
             }
             for (st in staves) if (prev?.same?.get(st) != m.same[st]) {
@@ -139,6 +140,7 @@ object MusicXmlWriter {
                 }
                 for (w in score.words.filter { it.untilMeasure == mi }) dir(w.untilTick, """<dashes type="stop" number="1"/>""", if (w.above) "above" else "below", w.staff.coerceAtMost(staves.max()))
                 for (c in score.chordSymbols.filter { it.measure == mi }) harmony(c.text)?.let { marks.add(At(c.tick, it)) }
+                for (f in score.figures.filter { it.measure == mi }) marks.add(At(f.tick, "<figured-bass>" + f.rows.joinToString("") { FiguredBass.xml(it) } + "</figured-bass>"))
                 for (d in score.dynamics.filter { it.measure == mi }) dir(d.tick,
                     "<dynamics>" + (if (d.text in KNOWN) "<${d.text}/>" else "<other-dynamics>${esc(d.text)}</other-dynamics>") + "</dynamics>", "below", d.staff.coerceAtMost(staves.max()))
                 for ((k, h) in pins) {
@@ -177,9 +179,9 @@ object MusicXmlWriter {
                             if (c.ottava != 0) o.line("""<direction><direction-type><octave-shift type="${if (c.ottava > 0) "down" else "up"}" size="${kotlin.math.abs(c.ottava) * 7 + 1}" number="$num"/></direction-type>${staffTag(staff)}</direction>""")
                             ott[staff] = c.ottava
                         }
-                        chord(o, c, m, v, staffTag(staff), slurFrom[c.id]?.map { it.index } ?: emptyList(), slurTo[c.id]?.map { it.index } ?: emptyList(),
+                        chord(o, if (c.staff in score.oneLine) c.copy(notes = c.notes.map { n -> if (n.drum > 0) n.copy(pitch = n.pitch.shiftDiatonic(-4)) else n }) else c, m, v, staffTag(staff), slurFrom[c.id]?.map { it.index } ?: emptyList(), slurTo[c.id]?.map { it.index } ?: emptyList(),
                             if (staff == sungStaff && !c.isRest) lyrics.remove(mi to c.start) ?: emptyList() else emptyList(), syllabic,
-                            (spanTo[c.id]?.map { Triple(it.value.kind, it.index % 6 + 1, "stop") } ?: emptyList()) + (spanFrom[c.id]?.map { Triple(it.value.kind, it.index % 6 + 1, "start") } ?: emptyList()))
+                            (spanTo[c.id]?.map { Triple(it.value.kind, it.index % 6 + 1, "stop") } ?: emptyList()) + (spanFrom[c.id]?.map { Triple(it.value.kind, it.index % 6 + 1, "start") } ?: emptyList()), id)
                         cursor = c.start + c.duration
                     }
                 }
@@ -213,10 +215,22 @@ object MusicXmlWriter {
 
     private val KNOWN = setOf("p", "pp", "ppp", "pppp", "f", "ff", "fff", "ffff", "mp", "mf", "sf", "sfp", "fp", "rf", "rfz", "sfz", "sffz", "fz")
 
+    /** Schlagzeugzeile: jedes benutzte Instrument mit seiner Taste. */
+    private fun kit(score: Score, id: String, staves: List<Int>): String {
+        val used = score.measures.flatMap { m -> m.chords.filter { it.staff in staves }.flatMap { c -> c.notes.map { it.drum } } }.filter { it > 0 }.toSortedSet()
+        return used.joinToString("") { "<score-instrument id=\"$id-I$it\"><instrument-name>Drum $it</instrument-name></score-instrument>" } +
+            used.joinToString("") { "<midi-instrument id=\"$id-I$it\"><midi-channel>10</midi-channel><midi-unpitched>${it + 1}</midi-unpitched></midi-instrument>" }
+    }
+
+    private fun tone(n: Note) = if (n.drum > 0) "<unpitched><display-step>${"CDEFGAB"[n.pitch.step]}</display-step><display-octave>${n.pitch.octave}</display-octave></unpitched>"
+        else if (n.micro == 0) pitch(n.pitch) else pitch(n.pitch, "${n.quarters / 2f}")
+
+    private fun pitch(p: Pitch, alter: String) = "<pitch><step>${"CDEFGAB"[p.step]}</step><alter>$alter</alter><octave>${p.octave}</octave></pitch>"
+
     private fun pitch(p: Pitch) = "<pitch><step>${"CDEFGAB"[p.step]}</step>${if (p.alter != 0) "<alter>${p.alter}</alter>" else ""}<octave>${p.octave}</octave></pitch>"
 
     private fun chord(o: Out, c: Chord, m: Measure, voice: Int, staff: String, starts: List<Int>, stops: List<Int>, lyrics: List<Lyric>, syllabic: (Lyric) -> String,
-                      spans: List<Triple<SpanKind, Int, String>> = emptyList()) {
+                      spans: List<Triple<SpanKind, Int, String>> = emptyList(), partId: String = "") {
         // Liedtext an der ersten Note des Akkords
         val sung = lyrics.sortedBy { it.verse }.joinToString("") { l ->
             """<lyric number="${l.verse}"><syllabic>${syllabic(l)}</syllabic><text>${esc(l.text)}</text></lyric>"""
@@ -268,8 +282,9 @@ object MusicXmlWriter {
             if (tech.isNotEmpty()) not.append("<technical>$tech</technical>")
             if (Orn.ARPEGGIO in c.orn) not.append(if (Orn.ARPEGGIO_DOWN in c.orn) "<arpeggiate direction=\"down\"/>" else "<arpeggiate/>")
             if (Orn.NON_ARPEGGIO in c.orn && c.notes.size > 1 && (i == 0 || i == c.notes.lastIndex)) not.append("<non-arpeggiate type=\"${if (i == 0) "bottom" else "top"}\"/>")
-            o.line("<note>" + (if (i > 0) "<chord/>" else "") + pitch(n.pitch) + "<duration>${c.duration}</duration>" +
+            o.line("<note>" + (if (i > 0) "<chord/>" else "") + tone(n) + "<duration>${c.duration}</duration>" +
                 (if (n.tieStop) """<tie type="stop"/>""" else "") + (if (n.tieStart) """<tie type="start"/>""" else "") +
+                (if (n.drum > 0) "<instrument id=\"$partId-I${n.drum}\"/>" else "") +
                 "<voice>$voice</voice><type>${c.type.xml}</type>$dots$mod${NoteSigns.headXml(n.head)}$staff" + (if (i == 0) beam else "") +
                 (if (not.isNotEmpty()) "<notations>$not</notations>" else "") + (if (i == 0) sung else "") + "</note>")
         }

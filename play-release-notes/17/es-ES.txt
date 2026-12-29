@@ -1,0 +1,7 @@
+• Piano: ambas manos permanecen juntas aunque falte el borde izquierdo en la foto.
+• Las fotos borrosas o inclinadas se leen mucho mejor. La cámara avisa si la foto está borrosa.
+• Nuevo: notación de batería, cuartos de tono, clusters.
+• Menos errores en cambios de clave, ligaduras de prolongación y cabezas en cruz.
+• Transportar (Pro): afinación fina en cents.
+
+El reconocimiento mejora en las páginas fotografiadas de nuevo.

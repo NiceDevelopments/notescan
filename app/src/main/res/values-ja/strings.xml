@@ -142,6 +142,7 @@
     <string name="untitled_fmt">%1$sの楽譜</string>
     <string name="err_generic_short">音符の読み取り中に問題が発生しました。もう一度お試しください。</string>
     <string name="err_no_notes">写真から音符が見つかりませんでした。楽譜を真上から、明るい場所で撮影してください。</string>
+    <string name="err_tab">この楽譜にはタブ譜（TAB）しかありません。NoteScan が読み取るのは五線譜です。</string>
     <string name="err_staff">五線を確実に認識できませんでした。よりシャープでまっすぐな写真だとうまくいくことが多いです。</string>
     <string name="err_memory">この写真にはメモリが足りませんでした。ほかのアプリを閉じてから、もう一度お試しください。</string>
     <string name="err_generic">音符の読み取り中に問題が発生しました。もう一度お試しください。まっすぐで明るい写真が効果的です。</string>
@@ -149,6 +150,7 @@
     <string name="err_pdf">PDFファイルを開けませんでした。</string>
     <string name="err_camera">カメラを起動できませんでした。</string>
     <string name="err_photo_save">写真を保存できませんでした。</string>
+    <string name="photo_blurry">写真がぼやけているため、音符が抜けることがあります。撮り直しをおすすめします。</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">買い切りで、サブスクリプションではありません。撮影・再生・修正は無料のままです。</string>
@@ -198,6 +200,11 @@
     <string name="export_musicxml_desc">MuseScoreなどの楽譜作成ソフト用のMusicXMLファイル。</string>
     <string name="transpose">移調</string>
     <string name="semitones">半音</string>
+    <string name="fine_tuning">音程の微調整</string>
+    <string name="cents">セント</string>
+    <plurals name="cents_value">
+        <item quantity="other">%sセント</item>
+    </plurals>
     <string name="higher">高く</string>
     <string name="lower">低く</string>
     <string name="apply">適用</string>

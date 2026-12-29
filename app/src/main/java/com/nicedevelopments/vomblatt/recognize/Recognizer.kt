@@ -15,7 +15,11 @@ data class Progress(val phase: Phase, val done: Int = 0, val total: Int = 0) {
 }
 
 /** Was die Erkennung auf dem Foto gefunden hat (Fotokoordinaten), für die Live-Ansicht. */
-class Overlay(val staffLines: List<List<FloatArray>>, val staffBoxes: List<android.graphics.RectF>, val notes: FloatArray, val bars: List<FloatArray> = emptyList()) {
+class Overlay(val staffLines: List<List<FloatArray>>, val staffBoxes: List<android.graphics.RectF>, val notes: FloatArray, val bars: List<FloatArray> = emptyList(),
+    /** Kästen der Tabulatur-Zeilen (TAB) und Griffbilder: Was darin steht, ist kein Text. */
+    val blank: List<android.graphics.RectF> = emptyList()) {
+    fun inBlank(x: Float, y: Float) = blank.any { it.contains(x, y) }
+
     val noteCount: Int get() = notes.size / 2
 
     /** Lage der Klaviersysteme aus den erkannten Notenlinien (je System 5 oder 10 Linien). */
@@ -74,7 +78,8 @@ class Overlay(val staffLines: List<List<FloatArray>>, val staffBoxes: List<andro
                 boxes.add(android.graphics.RectF(b.getDouble(0).toFloat(), b.getDouble(1).toFloat(), b.getDouble(2).toFloat(), b.getDouble(3).toFloat()))
             }
             val n = o.getJSONArray("notes")
-            return Overlay(lines, boxes, FloatArray(n.length()) { n.getDouble(it).toFloat() }, bars)
+            val blank = o.optJSONArray("leer")?.let { a -> (0 until a.length()).map { i -> a.getJSONArray(i).let { b -> android.graphics.RectF(b.getDouble(0).toFloat(), b.getDouble(1).toFloat(), b.getDouble(2).toFloat(), b.getDouble(3).toFloat()) } } }.orEmpty()
+            return Overlay(lines, boxes, FloatArray(n.length()) { n.getDouble(it).toFloat() }, bars, blank)
         }
     }
 }

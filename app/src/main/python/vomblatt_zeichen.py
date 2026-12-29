@@ -247,6 +247,19 @@ def lesen(blatt, sicher=0.9):
         out.append({"art": art, "p": round(p, 3), "l": l, "t": t, "r": r, "b": b, "zeile": ri, "zwischen": zw, "probs": pr})
     # „con Ped.“, „senza Ped.“, „Ped. simile“ sind Anweisungen in Worten (die liest die Texterkennung), kein Pedaltritt an dieser Stelle
     sterne = [o for o in out if o["art"] == "stern"]
+    # wenige vereinzelte „Ped.“ ohne ✽ zwischen zwei Systemen oder dicht über der nächsten Zeile sind schräge Balken, die an ihren Hälsen hängen
+    def fremd(o):
+        ri, zw = o["zeile"], o["zwischen"]
+        if zw < len(blatt.rows[ri]):
+            return True
+        if ri + 1 >= len(blatt.rows):
+            return False
+        x, y = (o["l"] + o["r"]) / 2, (o["t"] + o["b"]) / 2
+        return blatt.rows[ri + 1][0].y(x, 0) - y < y - blatt.rows[ri][-1].y(x, 4)
+
+    tritte = [o for o in out if o["art"] in ("ped", "sost")]
+    if not sterne and len(tritte) <= 3 and all(fremd(o) for o in tritte):
+        out = [o for o in out if o not in tritte]
     return [o for o in out if o["art"] != "ped" or not _im_text(blatt, o, sterne)]
 
 

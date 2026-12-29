@@ -167,6 +167,7 @@
     <string name="untitled_fmt">ورقة نوتة من %1$s</string>
     <string name="err_generic_short">حدث خطأ أثناء قراءة النوتات. يرجى المحاولة مرة أخرى.</string>
     <string name="err_no_notes">لم يُعثر على نوتات في الصورة. صوّر الورقة باستقامة من الأعلى وبإضاءة جيدة.</string>
+    <string name="err_tab">لا تحتوي هذه الورقة إلا على تابلاتشر (TAB). يقرأ NoteScan النوتات على مدرج من خمسة أسطر.</string>
     <string name="err_staff">تعذّر التعرّف على أسطر النوتة بشكل موثوق. صورة أوضح وأكثر استقامة تساعد عادةً.</string>
     <string name="err_memory">لم تكفِ الذاكرة لهذه الصورة. أغلق التطبيقات الأخرى وحاول مرة أخرى.</string>
     <string name="err_generic">حدث خطأ أثناء قراءة النوتات. حاول مرة أخرى – تساعد صورة مستقيمة جيدة الإضاءة.</string>
@@ -174,6 +175,7 @@
     <string name="err_pdf">تعذّر فتح ملف PDF.</string>
     <string name="err_camera">تعذّر تشغيل الكاميرا.</string>
     <string name="err_photo_save">تعذّر حفظ الصورة.</string>
+    <string name="photo_blurry">الصورة غير واضحة وقد تُفقد بعض النغمات. من الأفضل إعادة التقاطها.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">شراء لمرة واحدة بلا اشتراك. يبقى المسح والتشغيل والتصحيح مجانًا.</string>
@@ -233,6 +235,16 @@
     <string name="export_musicxml_desc">ملف MusicXML لبرامج التدوين مثل MuseScore.</string>
     <string name="transpose">نقل الطبقة</string>
     <string name="semitones">أنصاف النغمات</string>
+    <string name="fine_tuning">ضبط دقيق</string>
+    <string name="cents">سنت</string>
+    <plurals name="cents_value">
+        <item quantity="zero">%s سنت</item>
+        <item quantity="one">%s سنت</item>
+        <item quantity="two">%s سنت</item>
+        <item quantity="few">%s سنت</item>
+        <item quantity="many">%s سنت</item>
+        <item quantity="other">%s سنت</item>
+    </plurals>
     <string name="higher">أعلى</string>
     <string name="lower">أخفض</string>
     <string name="apply">تطبيق</string>

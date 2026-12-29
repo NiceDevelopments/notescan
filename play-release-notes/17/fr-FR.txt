@@ -1,0 +1,7 @@
+• Piano : les deux mains restent ensemble, même si le bord gauche manque sur la photo.
+• Les photos floues ou inclinées sont bien mieux lues. L’appareil photo signale le flou.
+• Nouveau : notation de batterie, quarts de ton, clusters.
+• Moins d’erreurs sur les changements de clé, les liaisons de tenue et les têtes en croix.
+• Transposer (Pro) : accord fin en cents.
+
+La reconnaissance s’améliore pour les pages nouvellement photographiées.

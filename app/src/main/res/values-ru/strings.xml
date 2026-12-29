@@ -157,6 +157,7 @@
     <string name="untitled_fmt">Ноты от %1$s</string>
     <string name="err_generic_short">При чтении нот что-то пошло не так. Попробуй ещё раз.</string>
     <string name="err_no_notes">На фото не найдено нот. Сфотографируй лист ровно сверху и при хорошем освещении.</string>
+    <string name="err_tab">На этом листе только табулатура (TAB). NoteScan читает ноты на пяти линейках.</string>
     <string name="err_staff">Не удалось надёжно распознать нотные строки. Обычно помогает более чёткое и ровное фото.</string>
     <string name="err_memory">Для этого фото не хватило памяти. Закрой другие приложения и попробуй ещё раз.</string>
     <string name="err_generic">При чтении нот что-то пошло не так. Попробуй ещё раз – помогает ровное фото при хорошем свете.</string>
@@ -164,6 +165,7 @@
     <string name="err_pdf">Не удалось открыть PDF-файл.</string>
     <string name="err_camera">Не удалось запустить камеру.</string>
     <string name="err_photo_save">Не удалось сохранить фото.</string>
+    <string name="photo_blurry">Фото нечёткое, часть нот может потеряться. Лучше снять ещё раз.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">Разовая покупка, без подписки. Сканирование, воспроизведение и исправления остаются бесплатными.</string>
@@ -219,6 +221,14 @@
     <string name="export_musicxml_desc">Файл MusicXML для нотных редакторов, например MuseScore.</string>
     <string name="transpose">Транспонировать</string>
     <string name="semitones">Полутоны</string>
+    <string name="fine_tuning">Точная настройка</string>
+    <string name="cents">Центы</string>
+    <plurals name="cents_value">
+        <item quantity="one">%s цент</item>
+        <item quantity="few">%s цента</item>
+        <item quantity="many">%s центов</item>
+        <item quantity="other">%s цента</item>
+    </plurals>
     <string name="higher">Выше</string>
     <string name="lower">Ниже</string>
     <string name="apply">Применить</string>

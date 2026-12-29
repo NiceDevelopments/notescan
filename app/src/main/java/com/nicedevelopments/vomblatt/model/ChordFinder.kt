@@ -47,7 +47,7 @@ object ChordFinder {
     private class Part(val measure: Int, val from: Int, val to: Int, val picks: List<Pick>)
     private class Pick(val root: Int, val kind: Kind, val score: Float)
 
-    fun possible(score: Score) = score.measures.any { m -> m.chords.any { it.notes.isNotEmpty() } }
+    fun possible(score: Score) = score.measures.any { m -> m.chords.any { c -> c.notes.any { it.drum == 0 } } }
 
     /** Akkordsymbole aus den Noten, an den Stellen, an denen sie wechseln. */
     fun find(score: Score): List<ChordSymbol> {
@@ -149,6 +149,7 @@ object ChordFinder {
     private fun tones(score: Score): List<List<Tone>> {
         val out = List(score.measures.size) { ArrayList<Tone>() }
         for ((mi, m) in score.measures.withIndex()) for (c in m.chords) for (n in c.notes) {
+            if (n.drum > 0) continue
             val lead = m.full - m.length
             val onBeat = (c.start + lead) % TPQ == 0
             // Durchgänge neben dem Schlag und verzierende Gesangsnoten zählen weniger

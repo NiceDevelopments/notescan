@@ -147,6 +147,7 @@
     <string name="untitled_fmt">%1$s का शीट म्यूज़िक</string>
     <string name="err_generic_short">नोट पढ़ते समय कुछ गड़बड़ हो गई। कृपया फिर कोशिश करें।</string>
     <string name="err_no_notes">फ़ोटो में कोई नोट नहीं मिला। शीट की फ़ोटो सीधे ऊपर से और अच्छी रोशनी में लें।</string>
+    <string name="err_tab">इस शीट पर केवल टैबलेचर (TAB) है। NoteScan पाँच रेखाओं वाले स्टाफ़ के नोट पढ़ता है।</string>
     <string name="err_staff">स्टाफ़ लाइनें भरोसे से पहचानी नहीं जा सकीं। ज़्यादा साफ़ और सीधी फ़ोटो से अक्सर मदद मिलती है।</string>
     <string name="err_memory">इस फ़ोटो के लिए मेमोरी काफ़ी नहीं थी। दूसरे ऐप बंद करके फिर कोशिश करें।</string>
     <string name="err_generic">नोट पढ़ते समय कुछ गड़बड़ हो गई। फिर कोशिश करें – सीधी और अच्छी रोशनी वाली फ़ोटो मदद करती है।</string>
@@ -154,6 +155,7 @@
     <string name="err_pdf">PDF फ़ाइल नहीं खुल सकी।</string>
     <string name="err_camera">कैमरा शुरू नहीं हो सका।</string>
     <string name="err_photo_save">फ़ोटो सेव नहीं हो सकी।</string>
+    <string name="photo_blurry">फ़ोटो धुंधली है, कुछ स्वर छूट सकते हैं। दोबारा फ़ोटो लेना बेहतर है।</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">एक बार की ख़रीद, कोई सदस्यता नहीं। स्कैन करना, बजाना और सुधार करना मुफ़्त रहता है।</string>
@@ -205,6 +207,12 @@
     <string name="export_musicxml_desc">MuseScore जैसे नोटेशन प्रोग्राम के लिए MusicXML फ़ाइल।</string>
     <string name="transpose">ट्रांसपोज़ करें</string>
     <string name="semitones">सेमीटोन</string>
+    <string name="fine_tuning">बारीक ट्यूनिंग</string>
+    <string name="cents">सेंट</string>
+    <plurals name="cents_value">
+        <item quantity="one">%s सेंट</item>
+        <item quantity="other">%s सेंट</item>
+    </plurals>
     <string name="higher">ऊपर</string>
     <string name="lower">नीचे</string>
     <string name="apply">लागू करें</string>

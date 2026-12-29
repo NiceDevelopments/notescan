@@ -647,7 +647,10 @@ def ganze_pausen(voices, geerbt=None):
                 if len(hand) != 1 or not hand[0].rhythm.startswith("rest"):
                     continue
                 d = _dauer(hand[0])
-                if d > soll or d != soll and d >= EINHEIT // 2:
+                # Füllt die andere Hand den Takt, kann eine einzelne kürzere Pause (6/8: „rest_4.“) auch nur die ganze sein
+                andere = [s for s in klang if _hand(s) != h]
+                voll = any(s.rhythm.startswith("note") for s in andere) and _echte_laenge([g for g in ([s for s in g if _hand(s) != h] for g in gruppen[a:e]) if g]) == soll
+                if d > soll or d != soll and (d >= EINHEIT // 2 or voll):
                     passt = max((w for w in PAUSEN if PAUSEN[w] <= soll), key=PAUSEN.get, default=None)
                     if passt:
                         hand[0].rhythm, hand[0]._duration, hand[0].ganzer_takt = "rest_" + passt, None, True

@@ -74,6 +74,7 @@ private val Instrument.label: Int get() = when (this) {
     Instrument.ACCORDION -> R.string.sound_accordion
     Instrument.HARMONICA -> R.string.sound_harmonica
     Instrument.CHOIR -> R.string.sound_choir
+    Instrument.DRUMS -> R.string.sound   // steht nirgends zur Wahl
 }
 
 private val GROUPS = listOf(
@@ -174,10 +175,11 @@ fun SoundDialog(score: Score, sounds: Sounds, onChange: (Sounds) -> Unit, onClos
                     val under = score.third == Third.PEDAL || score.third == Third.BASS
                     if (score.third != null && !under) add(Part.VOICE)
                     if (ens != null && !hands) return@buildList
+                    if (!hands && score.drumStaff(0)) return@buildList   // nur Schlagzeug: Der Klang steht fest
                     if (split) { add(Part.RIGHT); add(Part.LEFT) } else add(Part.ALL)
                     if (under) add(Part.VOICE)
                 }
-                for (v in ens?.voices.orEmpty()) Choice(voiceName(ens!!, v.staff), stringResource(sounds.of(v.staff).label)) { line = v.staff; open = Part.LINE }
+                for (v in ens?.voices.orEmpty().filter { !score.drumStaff(it.staff) }) Choice(voiceName(ens!!, v.staff), stringResource(sounds.of(v.staff).label)) { line = v.staff; open = Part.LINE }
                 for (p in parts) Choice(name(p), stringResource(now(p)!!.label)) { open = p }
                 if (hands) SettingsSwitch(stringResource(R.string.hands_separate), split) { on ->
                     split = on

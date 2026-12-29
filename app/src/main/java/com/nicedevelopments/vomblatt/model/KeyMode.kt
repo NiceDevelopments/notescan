@@ -20,7 +20,8 @@ object KeyMode {
     private fun pc(t: Pair<Int, Int>) = Math.floorMod(Pitch.STEP_SEMITONES[t.first] + t.second, 12)
 
     /** Punkte für Moll (≥ 3 = Moll). Öffentlich für Tests. */
-    fun minorScore(score: Score): Int {
+    fun minorScore(all: Score): Int {
+        val score = all.pitched
         val first = score.measures.firstOrNull() ?: return 0
         val fifths = first.fifths
         val region = score.measures.takeWhile { it.fifths == fifths } // nur der Abschnitt in der Anfangstonart

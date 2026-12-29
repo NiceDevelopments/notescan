@@ -79,7 +79,7 @@ object MusicXml {
     private fun sounding(s: Score, shift: Shift): Score = s.copy(measures = s.measures.map { m ->
         val concert = shift.concertKey(m.fifths)
         m.copy(fifths = concert, chords = m.chords.map { c ->
-            c.copy(notes = c.notes.map { it.copy(pitch = shift.sounding(it.pitch, concert)) }, graces = c.graces.map { g -> g.map { shift.sounding(it, concert) } })
+            c.copy(notes = c.notes.map { if (it.drum > 0) it else it.copy(pitch = shift.sounding(it.pitch, concert)) }, graces = c.graces.map { g -> g.map { shift.sounding(it, concert) } })
         })
     })
 
@@ -129,7 +129,7 @@ object MusicXml {
     private fun ensemble(arr: Arrangement, shifts: Map<Int, Shift>, names: List<String>, groups: List<Group>): Ensemble? {
         val n = arr.systems.size
         val piano = arr.right
-        if (shifts.isEmpty() && (if (piano != null) n < 4 else n < 2)) return null
+        if (shifts.isEmpty() && !(arr.drums && n > 1) && (if (piano != null) n < 4 else n < 2)) return null
         val lines = arr.systems.mapIndexedNotNull { i, sys ->
             val staff = arr.map[sys] ?: return@mapIndexedNotNull null
             val name = names.getOrElse(sys.first) { "" }.takeUnless { arr.fromPhoto || GENERIC.matches(it) }.orEmpty()
@@ -189,9 +189,11 @@ object MusicXml {
     private class Arrangement(
         val map: Map<Pair<Int, Int>, Int>, val count: Int, val under: Pair<Int, Int>? = null,
         val systems: List<Pair<Int, Int>> = emptyList(), val right: Int? = null, val joined: List<Boolean?> = emptyList(), val fromPhoto: Boolean = false,
+        /** Eine Schlagzeugzeile ist dabei. */
+        val drums: Boolean = false,
     )
 
-    private class St(val part: Int, val local: Int, val bass: Boolean, val treble: Boolean, /** Takte mit / ohne Verbindung nach unten */ val yes: Int, val no: Int)
+    private class St(val part: Int, val local: Int, val bass: Boolean, val treble: Boolean, /** Takte mit / ohne Verbindung nach unten */ val yes: Int, val no: Int, val drums: Boolean = false)
 
     private fun systems(parts: List<Element>, page: String): List<St> {
         val all = ArrayList<St>()
@@ -207,7 +209,7 @@ object MusicXml {
             for (k in 0 until n) {
                 val sign = attrs.flatMap { it.children("clef") }.firstOrNull { (it.getAttribute("number").toIntOrNull() ?: 1) - 1 == k }?.child("sign")?.text()?.trim()
                 val joined = ms.map { it.getAttribute(if (k == n - 1) NEXT else INNER) }
-                all.add(St(pi, k, sign == "F", sign == null || sign == "G", joined.count { it == "yes" }, joined.count { it == "no" }))
+                all.add(St(pi, k, sign == "F", sign == null || sign == "G", joined.count { it == "yes" }, joined.count { it == "no" }, sign == "percussion"))
             }
         }
         return all
@@ -268,7 +270,7 @@ object MusicXml {
         for (st in all) if ((st.part to st.local) !in map) { if (extra < MAX_STAVES) map[st.part to st.local] = extra; extra++ }
         val last = if (right != null) all.drop(right + 2).singleOrNull()?.takeIf { it.bass } else null
         return Arrangement(map, minOf(extra, MAX_STAVES), last?.let { l -> map[l.part to l.local]?.let { it to l.part } },
-            all.map { it.part to it.local }, right, joined, joined.any { it != null })
+            all.map { it.part to it.local }, right, joined, joined.any { it != null }, all.any { it.drums })
     }
 
     /** Vom Foto (vomblatt_omr): Laufen die Taktstriche zwischen den beiden Systemen eines Parts bzw. bis zum nächsten Part durch? */
@@ -308,6 +310,8 @@ object MusicXml {
             lyrics = order.maxBy { it.lyrics.size }.lyrics,
             words = order.flatMap { it.words }.distinctBy { listOf(it.measure, it.tick, it.kind, if (it.kind == WordKind.EXPR || it.kind == WordKind.TECHNIQUE) it.text else "", if (it.kind == WordKind.TECHNIQUE) it.staff else 0) }.map { if (it.staff > 1 && it.kind != WordKind.TECHNIQUE) it.copy(staff = 0) else it },
             chordSymbols = order.flatMap { it.chordSymbols }.distinctBy { it.measure to it.tick },
+            figures = order.flatMap { it.figures }.distinctBy { it.measure to it.tick }.sortedWith(compareBy({ it.measure }, { it.tick })),
+            oneLine = all.flatMap { it.oneLine }.toSet(),
         )
     }
 
@@ -316,10 +320,10 @@ object MusicXml {
      * beginnt mit einer Pause, die genau dazu passt, war es keine („(f)“ unter der ersten Note wird als Pause gelesen) – sonst käme sie zu spät.
      */
     private fun agree(m: Measure, here: List<Measure>): Measure {
-        val time = here.groupingBy { it.beats to it.beatType }.eachCount()
+        val time = here.groupingBy { Triple(it.beats, it.beatType, it.groups) }.eachCount()
         val top = time.maxOfOrNull { it.value } ?: return m
-        val (beats, type) = (m.beats to m.beatType).takeIf { time[it] == top } ?: time.entries.first { it.value == top }.key
-        val out = m.copy(beats = beats, beatType = type)
+        val (beats, type, groups) = Triple(m.beats, m.beatType, m.groups).takeIf { time[it] == top } ?: time.entries.first { it.value == top }.key
+        val out = m.copy(beats = beats, beatType = type, groups = groups)
         val rows = out.chords.groupBy { it.staff }
         if (rows.values.count { r -> r.maxOf { it.end } == out.full } * 2 < rows.size) return out
         val drop = HashSet<Long>(); val shift = HashMap<Int, Int>()
@@ -355,11 +359,23 @@ object MusicXml {
         return out
     }
 
+    /** Taktart aus der Datei: „5“/„8“, „3+2“/„8“, auch mehrere Brüche (2/4 + 3/8) – alles in Gruppen des kleinsten Nenners. */
+    internal fun timeOf(tops: List<String>, unders: List<String>): Pair<List<Int>, Int>? {
+        val parts = tops.zip(unders).map { (t, u) ->
+            val g = t.split('+').map { it.trim().toIntOrNull() ?: return null }
+            g to (u.trim().toIntOrNull() ?: return null)
+        }
+        val type = parts.maxOfOrNull { it.second } ?: return null
+        if (parts.any { it.second <= 0 || type % it.second != 0 || it.first.any { n -> n !in 1..64 } }) return null
+        return parts.flatMap { (g, u) -> g.map { it * (type / u) } } to type
+    }
+
     private fun readPart(part: Element, title: String, firstId: Long, staffCount: Int, staffOf: (String, Int) -> Int?): Score {
 
         var divisions = 1
         var beats = 4
         var beatType = 4
+        var groups = emptyList<Int>()
         var fifths = 0
         var timeSign = 0
         val clefs = Array(maxOf(2, staffCount)) { if (it == 1) Clef.BASS else Clef.TREBLE }
@@ -383,7 +399,10 @@ object MusicXml {
         val same = HashMap<Int, Int>()   // Faulenzer: System → Länge des wiederholten Abschnitts in Takten
         val words = mutableListOf<WordMark>()
         val chordSymbols = mutableListOf<ChordSymbol>()
+        val figures = mutableListOf<FiguredBass>()
+        val oneLine = HashSet<Int>()
         val hairpins = mutableListOf<Hairpin>()
+        val kit = Drums.table(part.ownerDocument.documentElement)
         val lyrics = mutableListOf<Lyric>()
         val openWedges = HashMap<String, Triple<Int, Int, Boolean>>()
         val openDashes = HashMap<String, Int>()
@@ -391,6 +410,7 @@ object MusicXml {
             val page = mEl.getAttribute(PAGE)
             fun staffAt(text: String?): Int? = staffOf(page, (text?.trim()?.toIntOrNull() ?: 1) - 1)
             var cursor = 0
+            var figured = 0   // mehrere Bezifferungen nacheinander über demselben Ton
             var lastStart = 0
             var repeatStart = false
             var repeatEnd = false
@@ -421,14 +441,18 @@ object MusicXml {
                         n.child("divisions")?.text()?.toIntOrNull()?.let { divisions = it }
                         n.child("key")?.child("fifths")?.text()?.toIntOrNull()?.let { fifths = it }
                         n.child("time")?.let { t ->
-                            t.child("beats")?.text()?.trim()?.toIntOrNull()?.let { beats = it }
-                            t.child("beat-type")?.text()?.trim()?.toIntOrNull()?.let { beatType = it }
+                            timeOf(t.children("beats").map { it.text() }, t.children("beat-type").map { it.text() })?.let { (g, type) ->
+                                beats = g.sum(); beatType = type; groups = if (g.size > 1) g else emptyList()
+                            }
                             timeSign = when (t.getAttribute("symbol")) { "common" -> if (beats == 4 && beatType == 4) 1 else 0; "cut" -> if (beats == beatType) 2 else 0; else -> 0 }
                         }
                         for (ms in n.children("measure-style")) ms.child("measure-repeat")?.let { r ->
                             val st = (ms.getAttribute("number").takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: (1..4).map { it.toString() }).mapNotNull { staffAt(it) }
                             if (r.getAttribute("type") == "stop") same.keys.removeAll(st.toSet())
                             else st.forEach { same[it] = r.text().trim().toIntOrNull()?.coerceIn(1, 4) ?: 1 }
+                        }
+                        for (d in n.children("staff-details")) d.child("staff-lines")?.text()?.trim()?.toIntOrNull()?.let { k ->
+                            staffAt(d.getAttribute("number"))?.let { if (k == 1) oneLine.add(it) else oneLine.remove(it) }
                         }
                         for (c in n.children("clef")) {
                             val num = staffAt(c.getAttribute("number")) ?: continue
@@ -561,6 +585,11 @@ object MusicXml {
                         if (tempo == 0f) { tempo = b; tempoAt = at }
                         else if (words.none { it.measure == at.first && it.tick == at.second && it.bpm != null }) words.add(WordMark(at.first, at.second, 0, "", WordKind.TEMPO, b))
                     }
+                    "figured-bass" -> {
+                        val rows = n.children("figure").map { f -> FiguredBass.row(f.child("prefix")?.text(), f.child("figure-number")?.text(), f.child("suffix")?.text()) }.filter { it.isNotEmpty() }
+                        if (rows.isNotEmpty()) figures.add(FiguredBass(measures.size, cursor + figured, rows))
+                        figured += ticks(n.child("duration")?.text(), divisions)
+                    }
                     "backup" -> cursor = (cursor - ticks(n.child("duration")?.text(), divisions)).coerceAtLeast(0)
                     "forward" -> cursor += ticks(n.child("duration")?.text(), divisions)
                     "barline" -> {
@@ -583,6 +612,7 @@ object MusicXml {
                         }
                     }
                     "note" -> {
+                        figured = 0
                         if (n.child("cue") != null) continue
                         if (n.child("grace") != null) {
                             // Vorschlag: merken und dem nächsten Akkord derselben Hand mitgeben
@@ -649,19 +679,30 @@ object MusicXml {
 
                         var note: Note? = null
                         if (restEl == null) {
+                            // Schlagzeug: Lage im System und Instrument statt Tonhöhe
+                            val hit = n.child("unpitched")
+                            val head = NoteSigns.head(n.child("notehead")?.text(), n.child("notehead")?.getAttribute("parentheses"))
+                            val drumStaff = clefs[staff] == Clef.PERCUSSION
                             val p = n.child("pitch")
-                            if (p != null) {
+                            if (hit != null) {
+                                val step = hit.child("display-step")?.text()?.trim()?.uppercase()?.let { Pitch.STEP_LETTERS.indexOf(it) }?.takeIf { it >= 0 } ?: 6
+                                // auf einer einzigen Linie zählt die Datei sie als unterste (E4), im Modell ist es die mittlere
+                                val at = Pitch(step, hit.child("display-octave")?.text()?.trim()?.toIntOrNull() ?: 4, 0).let { if (staff in oneLine) it.shiftDiatonic(4) else it }
+                                val pos = imgPos(n)
+                                note = Note(at, imgX = pos?.first, imgY = pos?.second, head = head, finger = signs.finger,
+                                    drum = n.child("instrument")?.getAttribute("id")?.let { kit[it] } ?: if (staff in oneLine && head == Head.NORMAL) Drums.SNARE else Drums.at(at.diatonic, head))
+                            } else if (p != null) {
                                 val step = Pitch.STEP_LETTERS.indexOf(p.child("step")?.text()?.trim()?.uppercase() ?: "C").coerceAtLeast(0)
                                 val oct = p.child("octave")?.text()?.trim()?.toIntOrNull() ?: 4
-                                val alter = p.child("alter")?.text()?.trim()?.toDoubleOrNull()?.toInt() ?: 0
+                                val quarters = p.child("alter")?.text()?.trim()?.toDoubleOrNull()?.let { Math.round(it * 2).toInt() } ?: 0
                                 val ties = n.children("tie").map { it.getAttribute("type") } +
                                     (notations?.children("tied")?.map { it.getAttribute("type") } ?: emptyList())
                                 val pos = imgPos(n)
                                 note = Note(
-                                    Pitch(step, oct, alter),
+                                    Pitch(step, oct, quarters / 2), micro = quarters % 2, drum = if (!drumStaff) 0 else if (staff in oneLine && head == Head.NORMAL) Drums.SNARE else Drums.at(oct * 7 + step, head),
                                     tieStart = "start" in ties, tieStop = "stop" in ties,
                                     imgX = pos?.first, imgY = pos?.second,
-                                    finger = signs.finger, finger2 = signs.finger2, head = NoteSigns.head(n.child("notehead")?.text(), n.child("notehead")?.getAttribute("parentheses")),
+                                    finger = signs.finger, finger2 = signs.finger2, head = head,
                                 )
                             }
                         }
@@ -715,7 +756,7 @@ object MusicXml {
                 chords = emptyList(), repeatStart = repeatStart, repeatEnd = repeatEnd, finalBar = finalBar,
                 volta = measureVolta, voltaClosed = voltaClosed && measureVolta != 0,
                 voltaMore = if (measureVolta != 0) measureMore else emptyList(), times = times, same = same.toMap(),
-                bar = bar, timeSign = timeSign, barFermata = barFermata,
+                bar = bar, timeSign = timeSign, barFermata = barFermata, groups = groups,
             )
             val chords = built.map { b ->
                 val wholeRest = b.rest && (b.measureRest || (b.type == NoteType.WHOLE && b.duration >= m.length) || b.duration == m.length && built.count { it.staff == b.staff } == 1)
@@ -734,7 +775,7 @@ object MusicXml {
         return Score(
             title.trim(), Math.round(tempo).takeIf { it in 20..300 } ?: 100, measures, pedals, dynamics, slurs,
             words = words, chordSymbols = chordSymbols, hairpins = hairpins, lyrics = lyrics.distinctBy { Triple(it.measure, it.tick, it.verse) },
-            spans = spans.distinct(),
+            spans = spans.distinct(), figures = figures, oneLine = oneLine,
         )
     }
 
@@ -785,7 +826,10 @@ object MusicXml {
         val gone = ArrayList<Element>()
         for (p in parts) {
             val count = all(p, "staves").mapNotNull { it.text().trim().toIntOrNull() }.maxOrNull() ?: 1
-            val ossia = all(p, "staff-details").filter { it.child("staff-type")?.text()?.trim() == "ossia" }.map { it.getAttribute("number").toIntOrNull() ?: 1 }.toSet()
+            val tab = all(p, "clef").filter { it.child("sign")?.text()?.trim()?.uppercase() == "TAB" }.map { it.getAttribute("number").toIntOrNull() ?: 1 }.toSet()
+            // Tabulatur unter der Notenzeile ist dieselbe Musik noch einmal; steht sie allein, wird sie als Noten gelesen
+            val ossia = all(p, "staff-details").filter { it.child("staff-type")?.text()?.trim() == "ossia" }.map { it.getAttribute("number").toIntOrNull() ?: 1 }.toSet() +
+                (if (tab.size < count) tab else emptySet())
             if (ossia.isEmpty()) continue
             if (ossia.size >= count) { gone.add(p); continue }
             fun moved(n: Int) = n - ossia.count { it < n }

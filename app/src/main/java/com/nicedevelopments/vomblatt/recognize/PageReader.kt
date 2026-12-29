@@ -124,6 +124,6 @@ class PageReader(
         }
 
         internal fun lastTime(xml: String): String? =
-            Regex("""<beats>(\d+)</beats>\s*<beat-type>(\d+)</beat-type>""").findAll(xml).lastOrNull()?.let { "${it.groupValues[1]}/${it.groupValues[2]}" }
+            Regex("""<beats>([\d+]+)</beats>\s*<beat-type>(\d+)</beat-type>""").findAll(xml).lastOrNull()?.let { "${it.groupValues[1]}/${it.groupValues[2]}" }
     }
 }

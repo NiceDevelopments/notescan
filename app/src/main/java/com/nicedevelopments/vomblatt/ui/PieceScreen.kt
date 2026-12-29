@@ -179,7 +179,7 @@ fun PieceScreen(
         val band = snd.band?.let { com.nicedevelopments.vomblatt.model.Accompaniment.build(s, perf, it, snd.bandFull) }.orEmpty()
         val voicing = snd.voicing(perf.notes)
         val soon = perf.tickOfMeasure(minOf(4, s.measures.size - 1)) + 1
-        val tones = perf.notes.indices.filter { voicing[it] >= 0 }.map { perf.notes[it].tick to (snd.of(perf.notes[it].staff) to voicing[it]) } +
+        val tones = perf.notes.indices.filter { voicing[it] >= 0 }.map { perf.notes[it].tick to (snd.of(perf.notes[it]) to voicing[it]) } +
             band.map { it.tick to (snd.of(it.staff) to it.midi) }
         engine.bank.preload(tones.filter { it.first < soon }.map { it.second }.toSet())
         // inzwischen schon ein anderer Klang gewählt: dieser gilt nicht mehr
@@ -248,10 +248,12 @@ fun PieceScreen(
     var voice by remember { mutableStateOf(play.voice || !isPro) }
     val ens = s.ensemble
     var muted by remember { mutableStateOf(if (isPro) play.muted else emptySet()) }
+    var tuning by remember { mutableIntStateOf(if (isPro) play.tuning else 0) }
+    LaunchedEffect(tuning) { engine.tuning = tuning }
     val firstSounds = remember { sounds }
     LaunchedEffect(sounds) { if (sounds != firstSounds || ready) applySounds(perf, sounds) }
-    LaunchedEffect(tempo, right, left, voice, sounds, muted) {
-        val st = com.nicedevelopments.vomblatt.data.PlayState(tempo.takeIf { it != s.tempo }, right, left, voice, if (isPro) sounds else play.sounds, muted)
+    LaunchedEffect(tempo, right, left, voice, sounds, muted, tuning) {
+        val st = com.nicedevelopments.vomblatt.data.PlayState(tempo.takeIf { it != s.tempo }, right, left, voice, if (isPro) sounds else play.sounds, muted, if (isPro) tuning else play.tuning)
         if (st == play) return@LaunchedEffect
         kotlinx.coroutines.delay(400)
         play = st; library.savePlayState(info, st)
@@ -266,7 +268,8 @@ fun PieceScreen(
     }
     // Klaviatur über den Umfang des Stücks, mindestens drei Oktaven (sonst wären die Tasten riesig)
     val keys = remember(perf) {
-        val lo = (perf.notes.minOfOrNull { it.midi } ?: 48) - 2; val hi = (perf.notes.maxOfOrNull { it.midi } ?: 72) + 2
+        val tones = perf.notes.filter { !it.drum }
+        val lo = (tones.minOfOrNull { it.midi } ?: 48) - 2; val hi = (tones.maxOfOrNull { it.midi } ?: 72) + 2
         val pad = (36 - (hi - lo)).coerceAtLeast(0)
         (lo - pad / 2).coerceAtLeast(21)..(hi + pad - pad / 2).coerceAtMost(108)
     }
@@ -359,7 +362,7 @@ fun PieceScreen(
         save(ns)
     }
     fun preview(chordId: Long, noteIndex: Int, sc: Score = s) {
-        sc.chordById(chordId)?.second?.notes?.getOrNull(noteIndex)?.let { engine.preview(it.pitch.midi, sc.chordById(chordId)!!.second.staff) }
+        sc.chordById(chordId)?.second?.notes?.getOrNull(noteIndex)?.let { engine.preview(it, sc.chordById(chordId)!!.second.staff) }
     }
     /** Änderung, nach der die Auswahl dem Ton folgen soll (Tonhöhe, Oktave, andere Hand …). */
     fun editFollow(f: (Score) -> Pair<Score, Pair<Long, Int>?>) {
@@ -482,7 +485,7 @@ fun PieceScreen(
                     s.title, style = if (long) Type.item.copy(fontSize = 14.sp, lineHeight = 17.sp) else Type.item, color = ink.ink,
                     maxLines = if (long) 2 else 1, overflow = TextOverflow.Ellipsis,
                 )
-                Text(keyLabel(s.measures.firstOrNull()?.fifths ?: 0, s.minor) + " · " + barCount(s).let { pluralStringResource(R.plurals.measures, it, it) }, style = Type.small, color = ink.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text((if (s.keyName.isEmpty()) "" else keyLabel(s.measures.firstOrNull()?.fifths ?: 0, s.minor) + " · ") + barCount(s).let { pluralStringResource(R.plurals.measures, it, it) }, style = Type.small, color = ink.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (info.hasPhoto) Segmented(listOf(stringResource(R.string.view_score), stringResource(R.string.view_photo)), view, { view = it }, tight = narrow)
             Box {
@@ -621,8 +624,8 @@ fun PieceScreen(
                     Column {
                         KeyboardStrip(
                             low = keys.first, high = keys.last,
-                            right = sounding.filter { if (ens == null) it.staff == 0 else it.staff != 1 && it.staff !in muted }.map { it.midi }.toSet(),
-                            left = sounding.filter { it.staff == 1 }.map { it.midi }.toSet(),
+                            right = sounding.filter { !it.drum }.filter { if (ens == null) it.staff == 0 else it.staff != 1 && it.staff !in muted }.map { it.midi }.toSet(),
+                            left = sounding.filter { it.staff == 1 && !it.drum }.map { it.midi }.toSet(),
                         )
                         Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -677,8 +680,15 @@ fun PieceScreen(
     }
     if (export) ExportDialog(s, perf, tempo) { export = false }
     if (choosingSound) SoundDialog(s, sounds, { sounds = it }) { choosingSound = false }
-    if (transposing) TransposeDialog(s, onClose = { transposing = false }) { n ->
+    LaunchedEffect(transposing) { if (transposing) withContext(Dispatchers.IO) { engine.prepareReference() } }
+    if (transposing) TransposeDialog(
+        s, tuning,
+        // sofort hörbar: im laufenden Stück gleich mit, sonst als Vergleichston
+        onTune = { engine.tuning = it; if (!playing) engine.referenceTone() },
+        onClose = { transposing = false; engine.tuning = tuning },
+    ) { n, cents ->
         transposing = false
+        tuning = cents
         if (n != 0) edit { com.nicedevelopments.vomblatt.model.Transpose.apply(it, n) }
     }
     if (confirmDelete) {
@@ -781,12 +791,63 @@ private fun VoiceChips(e: com.nicedevelopments.vomblatt.model.Ensemble, muted: S
 /** Zahl der Takte, wie sie im Notenbild gezählt werden (ein Auftakt zählt nicht). */
 private fun barCount(s: Score): Int = s.numbers.lastOrNull()?.takeIf { it > 0 } ?: s.measures.size
 
-/** Transponieren: Halbtöne wählen, die neue Tonart steht darunter. */
+/** Runder Knopf für − und +: antippen = ein Schritt, gedrückt halten = zehn. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun TransposeDialog(s: Score, onClose: () -> Unit, onApply: (Int) -> Unit) {
+private fun StepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean = true, onStep: (Int) -> Unit) {
+    val ink = LocalInk.current
+    Box(
+        Modifier.alpha(if (enabled) 1f else 0.35f).size(36.dp).clip(CircleShape).background(ink.raised)
+            .combinedClickable(onClickLabel = label, onLongClick = { onStep(10) }) { onStep(1) },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = ink.ink, modifier = Modifier.size(18.dp)) }
+}
+
+/** „−14“, „0“, „+3“ mit richtigem Minus. */
+private fun signed(n: Int) = (if (n > 0) "+" else if (n < 0) "−" else "") + kotlin.math.abs(n)
+
+/**
+ * Feinstimmung: anfangs nur eine Zeile mit dem Wert; ein Tipp ersetzt sie durch − und + (Gideon 29.12.: die Knöpfe sieht nur, wer wirklich
+ * stimmen will). Beide sind gleich hoch, der Dialog springt also nicht.
+ */
+@Composable
+private fun FineTuning(cents: Int, onChange: (Int) -> Unit) {
+    val ink = LocalInk.current
+    var open by remember { mutableStateOf(false) }
+    val max = com.nicedevelopments.vomblatt.model.Sounds.MAX_TUNING
+    fun step(by: Int) { val v = (cents + by).coerceIn(-max, max); if (v != cents) onChange(v) }
+    AnimatedContent(open, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "Feinstimmung") { tuning ->
+        if (tuning) Row(
+            Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+        ) {
+            StepButton(Icons.Outlined.Remove, stringResource(R.string.lower), cents > -max) { step(-it) }
+            Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(signed(cents), style = Type.number, color = if (cents == 0) ink.ink else ink.accent)
+                Text(stringResource(R.string.cents), style = Type.small, color = ink.ink2)
+            }
+            StepButton(Icons.Outlined.Add, stringResource(R.string.higher), cents < max) { step(it) }
+        } else Row(
+            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(8.dp)).clickable { open = true },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.fine_tuning), style = Type.body, color = ink.ink, modifier = Modifier.weight(1f))
+            Text(
+                pluralStringResource(R.plurals.cents_value, kotlin.math.abs(cents), signed(cents)),
+                style = Type.body, color = if (cents == 0) ink.ink2 else ink.accent,
+            )
+            Icon(Icons.Outlined.KeyboardArrowDown, null, tint = ink.ink2, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+        }
+    }
+}
+
+/** Transponieren: Halbtöne wählen, die neue Tonart steht darunter; ganz unten die Feinstimmung, die nur den Klang ändert. */
+@Composable
+private fun TransposeDialog(s: Score, tuning: Int, onTune: (Int) -> Unit, onClose: () -> Unit, onApply: (Int, Int) -> Unit) {
     val ink = LocalInk.current
     val range = remember(s) { com.nicedevelopments.vomblatt.model.Transpose.range(s) }
     var n by remember { mutableIntStateOf(0) }
+    var cents by remember { mutableIntStateOf(tuning) }
     val from = s.measures.firstOrNull()?.fifths ?: 0
     AlertDialog(
         onDismissRequest = onClose,
@@ -795,7 +856,7 @@ private fun TransposeDialog(s: Score, onClose: () -> Unit, onApply: (Int) -> Uni
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     IconAction(Icons.Outlined.Remove, stringResource(R.string.lower), { if (n > range.first) n-- }, Modifier.alpha(if (n > range.first) 1f else 0.35f), filled = true)
-                    Text((if (n > 0) "+" else if (n < 0) "−" else "") + kotlin.math.abs(n), style = Type.display, color = ink.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(92.dp))
+                    Text(signed(n), style = Type.display, color = ink.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(92.dp))
                     IconAction(Icons.Outlined.Add, stringResource(R.string.higher), { if (n < range.last) n++ }, Modifier.alpha(if (n < range.last) 1f else 0.35f), filled = true)
                 }
                 Text(stringResource(R.string.semitones), style = Type.label, color = ink.ink2)
@@ -804,9 +865,12 @@ private fun TransposeDialog(s: Score, onClose: () -> Unit, onApply: (Int) -> Uni
                     keyLabel(from, s.minor) + if (n != 0) "  →  " + keyLabel(com.nicedevelopments.vomblatt.model.Transpose.key(from, n), s.minor) else "",
                     style = Type.item, color = ink.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
+                Spacer(Modifier.height(18.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(ink.line))
+                FineTuning(cents) { cents = it; onTune(it) }
             }
         },
-        confirmButton = { TextButton({ onApply(n) }, enabled = n != 0) { Text(stringResource(R.string.apply)) } },
+        confirmButton = { TextButton({ onApply(n, cents) }, enabled = n != 0 || cents != tuning) { Text(stringResource(R.string.apply)) } },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
     )
 }
@@ -922,8 +986,9 @@ private fun ScoreArea(
             notes?.let { (b, sc, g) -> runCatching { noteMarks(b, sc, g, s) }.onFailure { android.util.Log.w("VomBlatt", "Notizen", it) }.getOrDefault(emptyList()) } ?: emptyList()
         }
         val keep = remember(marks) { keepTogether(marks) }
+        val room = remember(marks) { pictureRoom(marks, photoSystems, s) }
         val dynamicLines = remember { ctx.getSharedPreferences("app", android.content.Context.MODE_PRIVATE).getInt("lineMode", 0) == 1 }
-        val layout = remember(s, w, constraints.maxHeight, keep, photoSystems) { engrave(s, w, density, font, uiFont, keep, photoSystems, dynamicLines, constraints.maxHeight.toFloat()) }
+        val layout = remember(s, w, constraints.maxHeight, keep, room, photoSystems) { engrave(s, w, density, font, uiFont, keep, room, photoSystems, dynamicLines, constraints.maxHeight.toFloat()) }
         val cursor = located?.let { (mi, t) -> playCursor(layout, mi, t + frac, jump) }
         val sysIndex = cursor?.let { c -> layout.measures.firstOrNull { it.index == c.measure }?.system }
         // Mitscrollen beim Abspielen, gleichmäßig nach der Zeit (ReadingView); bei Sprüngen gleitet der Ausschnitt weich mit

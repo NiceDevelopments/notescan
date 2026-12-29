@@ -19,7 +19,7 @@ object ScoreEdit {
             c.copy(notes = c.notes.mapIndexed { i, n ->
                 if (i != noteIndex) n else {
                     val p = n.pitch.shiftDiatonic(steps)
-                    n.copy(pitch = p.copy(alter = keyAlter(fifths, p.step)))
+                    n.moved(p.copy(alter = keyAlter(fifths, p.step)))
                 }
             }.sortedBy { it.pitch.diatonic })
         }
@@ -31,7 +31,7 @@ object ScoreEdit {
             val shift = score.ensemble?.line(c.staff)?.shift
             val key = score.measures[score.measureOf(chordId)].fifths
             fun set(p: Pitch) = if (shift == null) p.copy(alter = alter) else shift.sounding(shift.written(p, key).copy(alter = alter), key)
-            c.copy(notes = c.notes.mapIndexed { i, n -> if (i == noteIndex) n.copy(pitch = set(n.pitch)) else n })
+            c.copy(notes = c.notes.mapIndexed { i, n -> if (i == noteIndex && n.drum == 0) n.copy(pitch = set(n.pitch), micro = 0) else n })
         }
 
     /**
@@ -103,9 +103,13 @@ object ScoreEdit {
             val base = c.notes.maxByOrNull { it.pitch.diatonic }?.pitch?.shiftDiatonic(2)
                 ?: (m.clefAt(c.staff, c.start).bottom + 4).let { score.sounding(it, c.staff, m) }
             val p = base.copy(alter = keyAlter(m.fifths, base.step))
-            c.copy(notes = (c.notes + Note(p)).sortedBy { it.pitch.diatonic })
+            c.copy(notes = (c.notes + fresh(m, c.staff, c.start, p)).sortedBy { it.pitch.diatonic })
         }
     }
+
+    /** Neuer Ton – auf einer Schlagzeugzeile ein Schlag. */
+    private fun fresh(m: Measure, staff: Int, tick: Int, p: Pitch) =
+        if (m.clefAt(staff, tick) == Clef.PERCUSSION) Note(p, drum = Drums.at(p.diatonic, Head.NORMAL)) else Note(p)
 
     /** Pedal an Taktstelle setzen oder – wenn dort schon dieselbe Art steht – entfernen. */
     fun togglePedal(score: Score, measure: Int, tick: Int, press: Boolean): Score {
@@ -219,7 +223,7 @@ object ScoreEdit {
         fun withNote(c: Chord, p: Pitch): Chord {
             val sounding = Pitch(p.step, p.octave + c.ottava, p.alter) // Tonhöhen sind klingend gespeichert
             if (c.notes.any { it.pitch.midi == sounding.midi }) return c
-            return c.copy(notes = (c.notes + Note(sounding)).sortedBy { it.pitch.diatonic }, wholeMeasureRest = false)
+            return c.copy(notes = (c.notes + fresh(m, staff, t, sounding)).sortedBy { it.pitch.diatonic }, wholeMeasureRest = false)
         }
         fun result(s: Score, id: Long, p: Pitch): Pair<Score, Pair<Long, Int>?> {
             val c = s.chordById(id)?.second ?: return s to null
@@ -241,7 +245,7 @@ object ScoreEdit {
             for ((ty, d) in pieces(t)) { add.add(Chord(nextId++, staff, voice, at, ty, d, emptyList())); at += dotted(ty.ticks, d) }
             val (ty, d) = largest(minOf(want, m.length - t))
             val id = nextId++
-            add.add(Chord(id, staff, voice, t, ty, d, listOf(Note(pitch))))
+            add.add(Chord(id, staff, voice, t, ty, d, listOf(fresh(m, staff, t, pitch))))
             return result(score.updateMeasure(measure) { it.copy(chords = it.chords + add).rebeam() }, id, pitch)
         }
         val cs = if (cover.wholeMeasureRest) 0 else cover.start
@@ -259,7 +263,7 @@ object ScoreEdit {
             for ((ty, d) in pieces(t - cs)) { newChords.add(Chord(nextId++, staff, cover.voice, at, ty, d, emptyList())); at += dotted(ty.ticks, d) }
             val (ty, d) = largest(minOf(want, ce - t))
             selId = if (t == cs) cover.id else nextId++
-            newChords.add(Chord(selId, staff, cover.voice, t, ty, d, listOf(Note(pitch))))
+            newChords.add(Chord(selId, staff, cover.voice, t, ty, d, listOf(fresh(m, staff, t, pitch))))
             at = t + dotted(ty.ticks, d)
             for ((ty2, d2) in pieces(ce - at)) { newChords.add(Chord(nextId++, staff, cover.voice, at, ty2, d2, emptyList())); at += dotted(ty2.ticks, d2) }
         } else {
@@ -270,7 +274,7 @@ object ScoreEdit {
             var at = t
             val (tn, dn) = largest(minOf(want, ce - t))
             selId = nextId++
-            newChords.add(Chord(selId, staff, cover.voice, at, tn, dn, listOf(Note(pitch))))
+            newChords.add(Chord(selId, staff, cover.voice, at, tn, dn, listOf(fresh(m, staff, t, pitch))))
             at += dotted(tn.ticks, dn)
             for ((ty2, d2) in pieces(ce - at)) { newChords.add(Chord(nextId++, staff, cover.voice, at, ty2, d2, emptyList())); at += dotted(ty2.ticks, d2) }
         }

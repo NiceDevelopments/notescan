@@ -152,6 +152,7 @@
     <string name="untitled_fmt">Partition du %1$s</string>
     <string name="err_generic_short">Un problème est survenu pendant la lecture des notes. Réessaie.</string>
     <string name="err_no_notes">Aucune note trouvée sur la photo. Photographie la feuille bien droite, d’en haut et bien éclairée.</string>
+    <string name="err_tab">Cette feuille ne contient que de la tablature (TAB). NoteScan lit les notes sur portée de cinq lignes.</string>
     <string name="err_staff">Les portées n’ont pas pu être reconnues avec certitude. Une photo plus nette et plus droite aide souvent.</string>
     <string name="err_memory">La mémoire n’a pas suffi pour cette photo. Ferme d’autres apps et réessaie.</string>
     <string name="err_generic">Un problème est survenu pendant la lecture des notes. Réessaie – une photo droite et bien éclairée aide.</string>
@@ -159,6 +160,7 @@
     <string name="err_pdf">Impossible d’ouvrir le fichier PDF.</string>
     <string name="err_camera">Impossible de démarrer l’appareil photo.</string>
     <string name="err_photo_save">Impossible d’enregistrer la photo.</string>
+    <string name="photo_blurry">La photo est floue, des notes peuvent manquer. Mieux vaut la reprendre.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">Achat unique, sans abonnement. La numérisation, la lecture et les corrections restent gratuites.</string>
@@ -210,6 +212,13 @@
     <string name="export_musicxml_desc">Fichier MusicXML pour les logiciels de notation comme MuseScore.</string>
     <string name="transpose">Transposer</string>
     <string name="semitones">Demi-tons</string>
+    <string name="fine_tuning">Accord fin</string>
+    <string name="cents">Cents</string>
+    <plurals name="cents_value">
+        <item quantity="one">%s cent</item>
+        <item quantity="many">%s cents</item>
+        <item quantity="other">%s cents</item>
+    </plurals>
     <string name="higher">Plus haut</string>
     <string name="lower">Plus bas</string>
     <string name="apply">Appliquer</string>

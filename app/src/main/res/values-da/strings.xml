@@ -147,6 +147,7 @@
     <string name="untitled_fmt">Nodeark fra %1$s</string>
     <string name="err_generic_short">Noget gik galt under læsningen af noderne. Prøv igen.</string>
     <string name="err_no_notes">Der blev ikke fundet noder på fotoet. Fotografér arket lige oppefra og i godt lys.</string>
+    <string name="err_tab">Dette ark indeholder kun tabulatur (TAB). NoteScan læser noder på fem linjer.</string>
     <string name="err_staff">Nodelinjerne kunne ikke genkendes sikkert. Et skarpere, mere lige foto hjælper som regel.</string>
     <string name="err_memory">Hukommelsen rakte ikke til dette foto. Luk andre apps, og prøv igen.</string>
     <string name="err_generic">Noget gik galt under læsningen af noderne. Prøv igen – et lige, godt belyst foto hjælper.</string>
@@ -154,6 +155,7 @@
     <string name="err_pdf">PDF-filen kunne ikke åbnes.</string>
     <string name="err_camera">Kameraet kunne ikke startes.</string>
     <string name="err_photo_save">Fotoet kunne ikke gemmes.</string>
+    <string name="photo_blurry">Billedet er uskarpt, og der kan mangle noder. Tag det helst igen.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">Engangskøb, intet abonnement. Scanning, afspilning og rettelser er stadig gratis.</string>
@@ -205,6 +207,12 @@
     <string name="export_musicxml_desc">MusicXML-fil til nodeprogrammer som MuseScore.</string>
     <string name="transpose">Transponér</string>
     <string name="semitones">Halvtoner</string>
+    <string name="fine_tuning">Finstemning</string>
+    <string name="cents">Cent</string>
+    <plurals name="cents_value">
+        <item quantity="one">%s cent</item>
+        <item quantity="other">%s cent</item>
+    </plurals>
     <string name="higher">Højere</string>
     <string name="lower">Lavere</string>
     <string name="apply">Anvend</string>

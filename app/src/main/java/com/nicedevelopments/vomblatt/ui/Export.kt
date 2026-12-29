@@ -90,7 +90,7 @@ fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Uni
     val sheet by produceState<ChordSheet?>(null, score, tempo, found, lyrics) { value = withContext(Dispatchers.Default) { ChordSheet.of(score.copy(tempo = tempo), found, lyrics) } }
     val possible = !chords || sheet != null
     val first = score.measures.firstOrNull()
-    val subtitle = keyLabel(first?.fifths ?: 0, score.minor) + (first?.let { " · ${it.beats}/${it.beatType}" } ?: "") + " · ♩ = $tempo"
+    val subtitle = listOfNotNull(if (score.keyName.isEmpty()) null else keyLabel(first?.fifths ?: 0, score.minor), first?.let { "${it.timeTop}/${it.beatType}" }, "♩ = $tempo").joinToString(" · ")
     val name = MidiFile.fileName(score.title).removeSuffix(".mid") + (if (format == Format.CHORD_PDF) " - " + stringResource(R.string.chords) else "") + "." + format.ext
     fun bytes(): ByteArray = when (format) {
         Format.PDF -> scorePdf(context, score)

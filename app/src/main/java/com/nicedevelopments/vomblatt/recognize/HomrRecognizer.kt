@@ -138,10 +138,15 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         val original = File(photo.parentFile, photo.name + ".orig")
         runCatching { photo.copyTo(original, overwrite = true) }
         val bmp = Library.decodeUpright(photo, 2600)
-        val workWidth = bmp.width
         // daneben schreiben und umbenennen: Die Oberfläche zeigt das Foto vielleicht gerade
         File(photo.parentFile, photo.name + ".tmp").let { t -> t.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }; if (!t.renameTo(photo)) { t.copyTo(photo, overwrite = true); t.delete() } }
         bmp.recycle()
+        // Schief aufgenommene Blätter dreht Python in beiden Dateien gerade, bevor irgendwer Lagen darin misst (kleine Drehungen lässt es)
+        if (!photo.name.startsWith("pdf_")) runCatching {
+            val turned = loading.await().callAttr("gerade_ruecken", photo.absolutePath, original.absolutePath).toDouble()
+            if (turned != 0.0) android.util.Log.d("VomBlatt", "Blatt gerade gedreht: %.1f Grad".format(turned))
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; android.util.Log.w("VomBlatt", "Gerade drehen", it) }
+        val workWidth = BitmapFactory.Options().apply { inJustDecodeBounds = true; BitmapFactory.decodeFile(photo.absolutePath, this) }.outWidth
         val overlay = CompletableDeferred<Overlay?>()
         val sink = ProgressSink(onProgress, { o -> overlay.complete(o); onOverlay(o) }, isCancelled)
         // PDF-Seiten (gerendert, „pdf_…“) enthalten keine Bleistift-Notizen: nur Fingersatz-Kandidaten suchen
@@ -231,11 +236,12 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         // Text um die Systeme gründlich lesen (auch vergrößert) – für Akkordsymbole und um Druck von Notizen zu trennen
         var lines = sheet.lines
         var signs = emptyList<OcrText>()
-        val b = sheet.bmp
+        val b = if (ov.blank.isEmpty()) sheet.bmp else whitened(sheet.bmp, ov.blank)
         runCatching {
             clock.run("Text") {
                 lines = TitleReader.linesWithBands(b, 1f, Overlay.bands(systems), lines)
                 lines = TitleReader.names(b, 1f, Overlay.names(systems), lines)
+                if (ov.blank.isNotEmpty()) lines = lines.filterNot { ov.inBlank(it.cx, it.cy) }
             }
             ensureActive()
             clock.run("Liedtext/Akkorde") {
@@ -244,6 +250,7 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
                 if (eye != null) lines = TitleReader.looks(b, 1f, lines, eye)
                 lines = lines + TitleReader.chords(b, 1f, systems, lines, eye)
                 lines = TitleReader.beats(b, lines)
+                if (ov.blank.isNotEmpty()) lines = lines.filterNot { ov.inBlank(it.cx, it.cy) }
             }
             signs = signWords(sink.signs.await(), b, lines)
             b.recycle()
@@ -255,6 +262,20 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         // Segno/Coda als Grafik gefunden: wie gelesene Wörter weiterreichen (Zuordnung zum Takt, Druck-Rahmen,
         // mehrere Seiten – alles wie bei Text)
         Page(head, lines + signs)
+    }
+
+    /** Griffbilder und Tabulatur vor dem Nachlesen weiß übermalen: ML Kit hält das Gitter für Buchstaben und übersieht dafür das Akkordsymbol darunter. */
+    private fun whitened(bmp: android.graphics.Bitmap, boxes: List<android.graphics.RectF>): android.graphics.Bitmap {
+        val out = if (bmp.isMutable) bmp else (bmp.copy(android.graphics.Bitmap.Config.ARGB_8888, true) ?: return bmp).also { bmp.recycle() }
+        val canvas = android.graphics.Canvas(out)
+        val paint = android.graphics.Paint()
+        for (r in boxes) {
+            // Papierfarbe gleich neben dem Kasten
+            val x = (r.left - 3).toInt().coerceIn(0, out.width - 1); val y = r.centerY().toInt().coerceIn(0, out.height - 1)
+            paint.color = out.getPixel(x, y)
+            canvas.drawRect(r, paint)
+        }
+        return out
     }
 
     /** Fingersätze und Notiz-Ebene; Python hat damit schon begonnen (vomblatt_omr._nachher) und braucht dafür den gelesenen Text. */
@@ -339,6 +360,7 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
     }
 
     private fun explain(msg: String): String = when {
+        "Only tablature" in msg -> context.getString(R.string.err_tab)
         "No noteheads or clefs" in msg -> context.getString(R.string.err_no_notes)
         "staff" in msg.lowercase() -> context.getString(R.string.err_staff)
         "MemoryError" in msg || "OutOfMemory" in msg -> context.getString(R.string.err_memory)

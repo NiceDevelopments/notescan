@@ -282,8 +282,8 @@ def verformen(rng, g, z):
     return o[y.min():y.max() + 1, x.min():x.max() + 1] if len(x) else None
 
 
-def aufnahme(rng, c, kasten, ls=None):
-    """gesetzte Szene (weiß auf schwarz, LS je Linienabstand) → Foto; liefert Graubild, Kasten, Linienabstand x/y"""
+def aufnahme(rng, c, kasten, ls=None, weich=0.0):
+    """gesetzte Szene (weiß auf schwarz, LS je Linienabstand) → Foto; liefert Graubild, Kasten, Linienabstand x/y. [weich]: zusätzliche Unschärfe in Linienabständen"""
     ls = ls or rng.choice([7, 8, 9, 10, 11, 12, 13, 15, 17, 20])
     q = rng.uniform(0.55, 1.5) if rng.random() < 0.4 else 1.0  # homrs Arbeitsbild ist oft in der Breite verzerrt
     lsx, lsy = ls * q, float(ls)
@@ -294,7 +294,7 @@ def aufnahme(rng, c, kasten, ls=None):
     M[0, 2] += rng.random(); M[1, 2] += rng.random()
     vor = cv2.GaussianBlur(c.astype(np.float32), (0, 0), sigmaX=0.42 * LS / lsx, sigmaY=0.42 * LS / lsy)
     o = cv2.warpAffine(vor, M[:2], (max(8, int(c.shape[1] * lsx / LS)), max(8, int(c.shape[0] * lsy / LS))), flags=cv2.INTER_LINEAR)
-    s = rng.choice([0, 0.3, 0.5, 0.8, 1.1]) * ls / 13
+    s = max(rng.choice([0, 0.3, 0.5, 0.8, 1.1]) * ls / 13, weich * ls)
     if s > 0:
         o = cv2.GaussianBlur(o, (0, 0), s)
     o = np.clip(o / 255, 0, 1) ** rng.uniform(0.75, 1.3)
@@ -369,6 +369,8 @@ def linien(rng, c, y):
 
 # Ankerpunkt (Höhe des Tons) im Zeichen, als Anteil von oben
 VORZEICHEN = {"kreuz": ("E262", 0.5), "be": ("E260", 0.72), "aufloes": ("E261", 0.5), "doppelkreuz": ("E263", 0.5), "doppelbe": ("E264", 0.72)}
+# dazu die vier gebräuchlichen Vierteltonzeichen (Stein-Zimmermann): eigenes Netz, damit gewöhnliche Vorzeichen bleiben, wie sie sind
+VIERTEL = {**VORZEICHEN, "viertelkreuz": ("E282", 0.5), "viertelbe": ("E280", 0.72), "dreikreuz": ("E283", 0.5), "dreibe": ("E281", 0.72)}
 
 
 def ziffer(rng):
@@ -393,7 +395,7 @@ def vorzeichen(rng, klasse, formen):
     def stelle(k, x, y):
         g = z(k)
         if g is not None:
-            setzen(c, g, x, y + (0.5 - VORZEICHEN[k][1]) * g.shape[0])
+            setzen(c, g, x, y + (0.5 - VIERTEL[k][1]) * g.shape[0])
         return g
     dx = rng.uniform(1.15, 2.0) * LS   # Abstand zur Kopfmitte
     if klasse == "nichts":
@@ -456,7 +458,7 @@ def vorzeichen(rng, klasse, formen):
     else:
         stelle(klasse, cx, cy)
     if rng.random() < 0.95:   # die Note selbst, Hals, Hilfslinien, Akkordtöne mit eigenen Vorzeichen
-        nx = cx + dx + (0.35 * LS if klasse in ("doppelbe",) else 0)
+        nx = cx + dx + (0.35 * LS if klasse in ("doppelbe", "dreibe") else 0)
         for k in [0] + rng.sample([-7, -6, -5, -4, -3, 3, 4, 5, 6, 7], rng.choice([0, 0, 0, 1, 2])):
             g = kopf(); y = cy + k * LS / 2
             if g is not None:
@@ -728,11 +730,104 @@ def taktart(rng, klasse, formen):
     return takt_patch(y, k[0] + rng.uniform(-0.3, 0.3) * lsx, k[1] + rng.gauss(0, 0.1) * lsy, lsx, lsy)
 
 
+def _kreuz_gezeichnet():
+    """einfaches × in verschiedenen Größen und Strichstärken (manche Hefte setzen kein Notenzeichen)"""
+    out = []
+    for b, h, s in ((0.9, 0.9, 0.12), (1.05, 0.95, 0.16), (0.8, 0.85, 0.2), (1.15, 1.0, 0.1)):
+        w, u, d = int(b * LS), int(h * LS), max(2, int(s * LS)); a = np.zeros((u + 2 * d, w + 2 * d), np.uint8)
+        cv2.line(a, (d, d), (d + w, d + u), 255, d, cv2.LINE_AA); cv2.line(a, (d, d + u), (d + w, d), 255, d, cv2.LINE_AA); out.append(a)
+    return out
+
+
+# Köpfe in Schlagzeugnoten
+KOPF = {"voll": lambda: smufl("E0A4"), "hohl": lambda: smufl("E0A3") + smufl("E0A2"), "x": lambda: smufl("E0A9") * 2 + _kreuz_gezeichnet(), "circle-x": lambda: smufl("E0B3"),
+        "diamond": lambda: smufl("E0DB") + smufl("E0D9") + smufl("E0DD"), "triangle": lambda: smufl("E0BE") + smufl("E0BD")}
+
+
+def schlagkopf(rng, klasse, formen):
+    """Kopf einer Schlagzeugnote mit Hals (oft an einem zweiten Kopf vorbei), Balken und Notenlinien; „nichts“ = Hals, Linie, Balkenende, Fähnchen, Pause …"""
+    B, H = LS * 14, LS * 16; c = np.zeros((H, B), np.uint8); cx, cy = B // 2, H // 2
+    pos = rng.randint(-7, 8); d = linien(rng, c, cy + pos * LS / 2)
+    if pos in (6, 7, 8, -6, -7) and rng.random() < 0.8:   # Hilfslinie
+        for p in range(6, abs(pos) + 1, 2):
+            y = cy + (pos - (p if pos > 0 else -p)) * LS // 2
+            cv2.line(c, (cx - int(0.95 * LS), y), (cx + int(0.95 * LS), y), 255, d)
+    dh = max(2, int(LS * rng.uniform(0.09, 0.16)))
+
+    def kopf(k, x, y):
+        g = verformen(rng, rng.choice(formen[k]), rng.uniform(0.85, 1.1))
+        if g is not None:
+            setzen(c, g, x, y)
+            return g.shape[1] / 2
+        return 0.55 * LS
+
+    def balken(x, y, auf):
+        for b in range(rng.choice([0, 1, 1, 1, 2, 2, 3])):
+            yy = y + (b if auf else -b) * int(0.75 * LS); n = rng.uniform(-0.25, 0.25)
+            for s in rng.choice([(-1,), (1,), (-1, 1)]):
+                cv2.line(c, (int(x), int(yy)), (int(x + s * 6 * LS), int(yy + s * n * 6 * LS)), 255, max(3, int(0.45 * LS)))
+
+    def saeule(x, y, k):
+        """Kopf mit Hals und Balken, darüber oder darunter vielleicht ein zweiter Kopf am selben Hals"""
+        auf = rng.random() < 0.75
+        r = kopf(k, x, y) if k else 0.5 * LS
+        sx = int(x + (r - dh / 2) * (1 if auf else -1))
+        ende = int(y - (1 if auf else -1) * rng.uniform(2.3, 5) * LS)
+        zurueck = 0
+        if rng.random() < 0.55:
+            zurueck = rng.randint(2, 9) * LS // 2 * (1 if auf else -1)
+            kopf(rng.choice(["voll", "voll", "voll", "x", "hohl"]), x, y + zurueck)
+        if rng.random() < 0.93 or not k:
+            cv2.line(c, (sx, y + zurueck), (sx, ende), 255, dh)
+            balken(sx, ende, auf)
+        return sx, ende, zurueck
+    x, y = cx, cy
+    if klasse != "nichts":
+        saeule(cx, cy, klasse)
+        x += rng.gauss(0, 0.1) * LS; y += rng.gauss(0, 0.09) * LS
+    else:
+        q = rng.random()
+        if q < 0.45:   # auf einem Hals, neben dem Kopf, am Balkenende
+            sx, ende, zurueck = saeule(cx, cy, None if rng.random() < 0.6 else rng.choice(["voll", "x", "hohl"]))
+            u, o = sorted((cy + zurueck, ende))
+            r = rng.random()
+            if r < 0.6:
+                y = rng.uniform(u + 0.7 * LS, max(u + 0.8 * LS, o - 0.7 * LS)); x = sx + rng.uniform(-0.75, 0.4) * LS
+                if abs(y - cy) < 0.7 * LS:
+                    y = cy - math_sign(cy - ende) * 1.2 * LS
+            elif r < 0.85:
+                y = ende + rng.uniform(-0.4, 0.5) * LS; x = sx + rng.uniform(-0.6, 0.6) * LS
+            else:
+                x = cx + rng.choice([-1, 1]) * rng.uniform(0.75, 1.4) * LS; y = cy + rng.uniform(-0.3, 0.3) * LS
+        elif q < 0.6:   # knapp daneben: über oder unter einem Kopf
+            saeule(cx, cy, rng.choice(["voll", "x", "x", "hohl", "circle-x"]))
+            y = cy + rng.choice([-1, 1]) * rng.uniform(0.65, 1.2) * LS; x = cx + rng.uniform(-0.4, 0.4) * LS
+        elif q < 0.9:
+            g = verformen(rng, rng.choice(smufl(rng.choice("E4E5 E4E5 E4E6 E4E6 E4E7 E4E3 E4E4 E4A0 E4A0 E4AC E4A2 E4A4 E240 E242 E241 E262 E261 E880 E881 E883 E220 E221 E222 E084 E082 E4C0 E566".split())) or _kreuz_gezeichnet()) if rng.random() < 0.8 else nichts(rng), rng.uniform(0.85, 1.1))
+            if g is not None:
+                setzen(c, g, cx, cy)
+        elif rng.random() < 0.5:   # Taktstrich
+            for e in range(rng.choice([1, 1, 2])):
+                cv2.line(c, (cx + int(e * 0.5 * LS), cy + int((pos / 2 - 2) * LS)), (cx + int(e * 0.5 * LS), cy + int((pos / 2 + 2) * LS)), 255, max(2, int(rng.choice([0.14, 0.18, 0.5]) * LS)))
+            x += rng.uniform(-0.5, 0.5) * LS
+    for s in (-1, 1):   # Nachbarn
+        if rng.random() < 0.6:
+            saeule(cx + int(s * rng.uniform(1.6, 4) * LS), cy + rng.randint(-5, 5) * LS // 2, rng.choice(["voll", "x", "x", "hohl"]))
+    b, k, lsx, lsy = aufnahme(rng, c, (x, y, x, y), rng.choice([6.5, 7, 7.5, 8, 9, 10, 12, 14, 17]), rng.uniform(0.08, 0.3) if rng.random() < 0.5 else 0.0)
+    return vor_patch(b, k[0], k[1], lsx, lsy)
+
+
+def math_sign(v):
+    return 1 if v >= 0 else -1
+
+
 NETZE = {   # Formen, Szene, Anteil „nichts“
     "pause": (PAUSEN, pause, 0.45),
     "dyn": (DYNAMIK, dynamik, 0.35),
     "frei": (FREI, frei, 0.5),
     "vor": ({k: (lambda c=c: smufl(c)) for k, (c, _) in VORZEICHEN.items()}, vorzeichen, 0.5),
+    "viertel": ({k: (lambda c=c: smufl(c)) for k, (c, _) in VIERTEL.items()}, vorzeichen, 0.45),
+    "kopf": (KOPF, schlagkopf, 0.42),
     "linien": (LINIEN, im_system, 0.5),
     "takt": ({k: (lambda k=k: taktziffern(k)) for k in TAKTE}, taktart, 0.45),
     "strich": (STRICH, frei, 0.6),

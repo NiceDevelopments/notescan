@@ -1,0 +1,7 @@
+• Piano: as duas mãos ficam juntas mesmo que a borda esquerda não apareça na foto.
+• Fotos borradas e inclinadas são lidas muito melhor. A câmera avisa quando a foto está borrada.
+• Novo: notação de bateria, quartos de tom, clusters.
+• Menos erros em mudanças de clave, ligaduras de prolongamento e cabeças em x.
+• Transpor (Pro): afinação fina em cents.
+
+O reconhecimento melhora nas páginas fotografadas novamente.

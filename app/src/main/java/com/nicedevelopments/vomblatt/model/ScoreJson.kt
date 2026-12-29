@@ -31,6 +31,8 @@ object ScoreJson {
         if (s.chordSymbols.isNotEmpty()) put("harm", JSONArray().apply {
             for (c in s.chordSymbols) put(JSONObject().put("m", c.measure).put("t", c.tick).put("x", c.text))
         })
+        if (s.figures.isNotEmpty()) put("fig", JSONArray().apply { for (f in s.figures) put(JSONArray().put(f.measure).put(f.tick).put(f.rows.joinToString("/"))) })
+        if (s.oneLine.isNotEmpty()) put("one", JSONArray(s.oneLine.sorted()))
         if (s.hairpins.isNotEmpty()) put("pins", JSONArray().apply {
             for (h in s.hairpins) put(JSONArray().put(h.measure).put(h.tick).put(h.endMeasure).put(h.endTick).put(h.cresc))
         })
@@ -51,7 +53,7 @@ object ScoreJson {
         })
         put("measures", JSONArray().apply {
             for (m in s.measures) put(JSONObject().apply {
-                put("beats", m.beats); put("beatType", m.beatType); put("fifths", m.fifths)
+                put("beats", m.beats); put("beatType", m.beatType); if (m.groups.isNotEmpty()) put("grp", JSONArray(m.groups)); put("fifths", m.fifths)
                 put("clefs", JSONArray(m.clefs.map { it.name }))
                 if (m.repeatStart) put("repStart", true)
                 if (m.repeatEnd) put("repEnd", true)
@@ -110,6 +112,8 @@ object ScoreJson {
         n.imgX?.let { put("x", it.toDouble()) }
         n.imgY?.let { put("y", it.toDouble()) }
         if (n.printed) put("pr", true)
+        if (n.micro != 0) put("mi", n.micro)
+        if (n.drum > 0) put("dr", n.drum)
         n.at?.let { put("at", it.toDouble()) }
     }
 
@@ -123,7 +127,7 @@ object ScoreJson {
         fingerDy = if (n.has("fy")) n.getDouble("fy").toFloat() else null,
         imgX = if (n.has("x")) n.getDouble("x").toFloat() else null,
         imgY = if (n.has("y")) n.getDouble("y").toFloat() else null,
-        printed = n.optBoolean("pr"), at = if (n.has("at")) n.getDouble("at").toFloat() else null,
+        printed = n.optBoolean("pr"), micro = n.optInt("mi"), drum = n.optInt("dr"), at = if (n.has("at")) n.getDouble("at").toFloat() else null,
     )
 
     fun read(text: String): Score {
@@ -138,6 +142,7 @@ object ScoreJson {
                 beats = m.getInt("beats"), beatType = m.getInt("beatType"), fifths = m.getInt("fifths"),
                 clefs = (0 until clefs.length()).map { Clef.valueOf(clefs.getString(it)) },
                 repeatStart = m.optBoolean("repStart"), repeatEnd = m.optBoolean("repEnd"), finalBar = m.optBoolean("final"),
+                groups = m.optJSONArray("grp")?.let { a -> (0 until a.length()).map(a::getInt) } ?: emptyList(),
                 volta = m.optInt("volta"), voltaClosed = m.optBoolean("voltaEnd"), actual = m.optInt("len") * tk,
                 voltaMore = m.optJSONArray("voltas")?.let { a -> (0 until a.length()).map(a::getInt) } ?: emptyList(), times = m.optInt("times"),
                 bar = BarStyle.entries.firstOrNull { it.name == m.optString("bar") } ?: BarStyle.NORMAL, timeSign = m.optInt("tsign"), barFermata = m.optBoolean("bferm"), sheet = m.optJSONObject("sheet")?.let(Sheet::read),
@@ -196,6 +201,8 @@ object ScoreJson {
         val harm = if (hs == null) emptyList() else (0 until hs.length()).map { i ->
             hs.getJSONObject(i).let { ChordSymbol(it.getInt("m"), it.getInt("t") * tk, it.getString("x")) }
         }
+        val figures = o.optJSONArray("fig")?.let { a -> (0 until a.length()).map { i -> a.getJSONArray(i).let { FiguredBass(it.getInt(0), it.getInt(1) * tk, it.getString(2).split("/")) } } }.orEmpty()
+        val oneLine = o.optJSONArray("one")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() }.orEmpty()
         val ps2 = o.optJSONArray("pins")
         val pins = if (ps2 == null) emptyList() else (0 until ps2.length()).map { i ->
             ps2.getJSONArray(i).let { Hairpin(it.getInt(0), it.getInt(1) * tk, it.getInt(2), it.getInt(3) * tk, it.getBoolean(4)) }
@@ -214,7 +221,7 @@ object ScoreJson {
                     } },
                     (0 until groups.length()).map { i -> groups.getJSONArray(i).let { PartGroup(it.getInt(0), it.getInt(1), it.getBoolean(2), it.getBoolean(3), it.getBoolean(4)) } },
                 )
-            }, spans)
+            }, spans, figures = figures, oneLine = oneLine)
     }
 
     /** Vor den Nachschlägen und Vorschlag-Akkorden stand hier nur [Stufe, Oktave, Vorzeichen]. */

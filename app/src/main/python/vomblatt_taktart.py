@@ -40,6 +40,92 @@ def _ohne_striche(blatt):
     return gray
 
 
+def _plus(gray, s, x0, x1):
+    """Steht zwischen den Ziffern bei x0 und x1 ein Pluszeichen? Ober- oder unterhalb der Notenlinie muss dort ein eigener dunkler Strich mit hellen
+    Lücken zu beiden Ziffern stehen – so gemessen auch auf unscharfen Fotos, wo das kleine Zeichen nur noch ein Fleck ist."""
+    m = (x0 + x1) / 2
+    ls = s.gap(m)
+    xs = np.arange(m - 1.0 * ls, m + 1.0 * ls + 1).astype(int)
+    if xs[0] < 0 or xs[-1] >= gray.shape[1]:
+        return False
+    for a, b in ((-0.5, -0.2), (0.2, 0.5)):
+        y = s.y(m, 1)
+        zeilen = np.arange(int(round(y + a * ls)), int(round(y + b * ls)) + 1)
+        if zeilen[0] < 0 or zeilen[-1] >= gray.shape[0]:
+            continue
+        p = gray[np.ix_(zeilen, xs)].astype(np.float32).mean(axis=0)
+        n = len(p)
+        mitte = slice(int(0.25 * n), int(0.75 * n) + 1)
+        k = mitte.start + int(p[mitte].argmin())
+        hell = min(p[max(0, k - int(0.9 * ls)):k + 1].max(), p[k:k + int(0.9 * ls) + 1].max())
+        if hell - p[k] >= 24:
+            return True
+    return False
+
+
+def _summe(gray, s, x, lsx, lesen, takt_patch):
+    """„3+2“ über einem Nenner bei x: Ziffern der Reihe nach mit Pluszeichen dazwischen, das Ganze mittig darüber; sonst None"""
+    raster = np.arange(x - 5.5 * lsx, x + 5.5 * lsx, 0.15 * lsx)
+    bilder = [takt_patch(gray, u, s.y(u, 1), lsx, s.gap(u)) for u in raster]
+    da = [i for i, p in enumerate(bilder) if p is not None]
+    treffer = []
+    for i, (z, p, _) in zip(da, lesen("takt", [bilder[i] for i in da])):
+        if z not in ("nichts", "16", "12") and p >= 0.5:
+            treffer.append((p, float(raster[i]), z))
+    ziffern = []
+    for p, u, z in sorted(treffer, reverse=True):
+        if all(abs(u - v) > 1.3 * lsx for _, v, _ in ziffern):
+            nah = [(q, w) for q, w, y in treffer if y == z and abs(w - u) < 0.8 * lsx]
+            ziffern.append((z, float(np.average([w for _, w in nah], weights=[q for q, _ in nah])), len(nah)))
+    ziffern = sorted((z for z in ziffern if z[2] >= 2), key=lambda z: z[1])
+    beste = None
+    for a in range(len(ziffern)):
+        for e in range(a + 2, min(len(ziffern), a + 4) + 1):
+            teil = ziffern[a:e]
+            if max(max(q for q, w, y in treffer if y == z and abs(w - u) < 0.8 * lsx) for z, u, _ in teil) < 0.95:
+                continue
+            if abs((teil[0][1] + teil[-1][1]) / 2 - x) > 0.9 * lsx or not all(2.1 * lsx < q[1] - p[1] < 4.5 * lsx for p, q in zip(teil, teil[1:])):
+                continue
+            if all(_plus(gray, s, p[1], q[1]) for p, q in zip(teil, teil[1:])):
+                if beste is None or len(teil) > len(beste):
+                    beste = teil
+    return [int(z) for z, _, _ in beste] if beste else None
+
+
+def zusammengesetzt(blatt, gray):
+    """[(Zeile, x, Gruppen, Nenner)]: Taktarten wie 3+2/8. Der Nenner steht mittig darunter – dort, wo oben ein Pluszeichen oder nichts Lesbares ist."""
+    from vomblatt_eye import lesen, takt_patch
+
+    out, lsx = [], blatt.lsx
+    for ri, row in enumerate(blatt.rows):
+        funde = []
+        for si, s in enumerate(row):
+            a, b = float(s.xs[0]), float(s.xs[-1])
+            orte = [float(x) for x in np.arange(a + 2 * lsx, b - 0.5 * lsx, 0.3 * lsx)]
+            if len(row) == 2 and si == 1:   # beide Hände zeigen sie: unten nur dort nachsehen, wo oben eine steht
+                orte = [x for x in orte if any(abs(x - f[1]) < 2.2 * lsx for f in funde)]
+
+            def nenner(orte):
+                bilder = [(x, takt_patch(gray, x, s.y(x, 3), lsx, s.gap(x))) for x in orte]
+                bilder = [q for q in bilder if q[1] is not None]
+                return [(x, alle) for (x, _), (_, _, alle) in zip(bilder, lesen("takt", [p for _, p in bilder]))]
+            grob = [x for x, alle in nenner(orte[::2]) if max(alle.get(n, 0) for n in ("4", "8", "16")) > 0.1]   # erst jede zweite Stelle, genau nur um die Treffer
+            stellen = [(p, x, n) for x, alle in nenner([x for x in orte if any(abs(x - q) < 0.65 * lsx for q in grob)]) for p, n in [max((v, k) for k, v in alle.items())] if n in ("4", "8", "16") and p >= 0.9]
+            weg = []
+            for p, x, n in sorted(stellen, reverse=True):
+                if any(abs(x - w) < 2 * lsx for w in weg):
+                    continue
+                weg.append(x)
+                g = _summe(gray, s, x, lsx, lesen, takt_patch)
+                if g:
+                    funde.append((si, x, g, n))
+        for si, x, g, n in funde:
+            gleich = [f for f in funde if abs(f[1] - x) < 2 * lsx]
+            if (len(gleich) >= 2 or len(row) == 1) and all(f[2:] == (g, n) for f in gleich) and gleich[0][0] == si:
+                out.append((ri, x, g, n))
+    return sorted(out, key=lambda f: f[:2])
+
+
 def finden(blatt, striche):
     """[(Zeile, x, Zähler, Nenner, Güte)]; [striche]: x der Taktstriche je Zeile im Arbeitsbild"""
     from vomblatt_eye import lesen, takt_patch
@@ -102,6 +188,10 @@ def finden(blatt, striche):
                     continue
             if len(gleich) >= 2 and f[4] >= 0.8 or f[4] >= (0.95 if len(row) > 1 else 0.9):
                 out.append((ri, float(np.median([g[1] for g in gleich])), f[2], f[3], f[4]))
+    # „3+2/8“: die Lesung einzelner Ziffern an derselben Stelle („2/8“) gilt dann nicht
+    for ri, x, g, n in zusammengesetzt(blatt, gray):
+        out = [f for f in out if f[0] != ri or abs(f[1] - x) > 5 * lsx]
+        out.append((ri, x, "+".join(map(str, g)), n, 1.0))
     return sorted(out)
 
 
@@ -111,6 +201,41 @@ def _klingt(s):
 
 def _strich(s):
     return "barline" in s.rhythm or s.rhythm.startswith("repeat")
+
+
+def _gegenprobe(voices, wechsel):
+    """
+    Auf unscharfen Fotos wird aus der 3 leicht eine 2. Haben die Takte ab der gelesenen Angabe fast alle dieselbe andere Länge und geht
+    keiner so auf, wie es dort stünde, gilt die Länge der Takte.
+    """
+    from collections import Counter
+
+    from vomblatt_fein import _gruppen, _laenge
+
+    laengen = []           # je Stimme die Länge jedes klingenden Takts, gezählt wie in taktzahl
+    for seq in voices:
+        liste, takt = [], []
+        for g in [[seq[i] for i in g] for g in _gruppen(seq)] + [None]:
+            if g is None or any(_strich(s) for s in g):
+                if any(_klingt(s) for t in takt for s in t):
+                    liste.append(None if any(s.rhythm.startswith("measureRest") or s.rhythm.endswith("m") for t in takt for s in t) else _laenge(takt))
+                takt = []
+            else:
+                takt.append(g)
+        laengen.append(liste)
+    orte = sorted(wechsel)
+    for i, k in enumerate(orte):
+        z, n = wechsel[k]
+        bis = orte[i + 1] if i + 1 < len(orte) else 10 ** 6
+        zaehlt = Counter(l for liste in laengen for l in liste[k:bis] if l)
+        soll = Fraction(sum(int(q) for q in z.split("+")), int(n))
+        if not zaehlt:
+            continue
+        da, wie_oft = zaehlt.most_common(1)[0]
+        zahl, neu = sum(zaehlt.values()), da * int(n)
+        if da != soll and wie_oft >= 5 and wie_oft >= 0.6 * zahl and zaehlt[soll] <= 0.08 * zahl and neu.denominator == 1 and _moeglich(str(neu), n):
+            print(f"Taktart {z}/{n} passt zu keinem Takt, {wie_oft} von {zahl} haben {neu}/{n}", file=sys.stderr)
+            wechsel[k] = (str(neu), n)
 
 
 def anwenden(voices, zeilen, feld, funde):
@@ -153,6 +278,8 @@ def anwenden(voices, zeilen, feld, funde):
             nach = next(i for i in range(anfang, da + 1) if _klingt(seq[i]))
             wechsel[taktzahl(seq, nach)] = (z, n)
             break
+    if wechsel:
+        _gegenprobe(voices, wechsel)
     zahl = 0
     for seq in voices:
         fertig = set()
@@ -177,7 +304,8 @@ def anwenden(voices, zeilen, feld, funde):
                         neu = EncodedSymbol(f"timeSignature/{nenner}")
                         seq.insert(i, neu); i += 1
                         zahl += 1
-                    neu.zaehler = int(z)
+                    neu.gruppen = z if "+" in z else None
+                    neu.zaehler = sum(int(k) for k in z.split("+"))
             elif _strich(s) and da:
                 n += 1; da = False
             i += 1
@@ -207,3 +335,11 @@ def patch_erzeuger(g):
         return teilung, zaehler
 
     g.find_division_and_time_signature_nominators = finden_
+    zeichnen = g.build_time_signature
+
+    def build_time_signature(symbol, attributes, state):
+        zeichnen(symbol, attributes, state)
+        if getattr(symbol, "gruppen", None):
+            attributes.findall("time")[-1].find("beats").text = symbol.gruppen
+
+    g.build_time_signature = build_time_signature

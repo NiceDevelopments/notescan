@@ -147,6 +147,7 @@
     <string name="untitled_fmt">Noteark fra %1$s</string>
     <string name="err_generic_short">Noe gikk galt under lesingen av notene. Prøv igjen.</string>
     <string name="err_no_notes">Fant ingen noter på bildet. Fotografer arket rett ovenfra og med godt lys.</string>
+    <string name="err_tab">Dette arket inneholder bare tabulatur (TAB). NoteScan leser noter på fem linjer.</string>
     <string name="err_staff">Notelinjene kunne ikke gjenkjennes sikkert. Et skarpere, rettere bilde hjelper som regel.</string>
     <string name="err_memory">Minnet strakk ikke til for dette bildet. Lukk andre apper og prøv igjen.</string>
     <string name="err_generic">Noe gikk galt under lesingen av notene. Prøv igjen – et rett, godt opplyst bilde hjelper.</string>
@@ -154,6 +155,7 @@
     <string name="err_pdf">PDF-filen kunne ikke åpnes.</string>
     <string name="err_camera">Kameraet kunne ikke startes.</string>
     <string name="err_photo_save">Bildet kunne ikke lagres.</string>
+    <string name="photo_blurry">Bildet er uskarpt, og noter kan mangle. Ta det gjerne på nytt.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">Engangskjøp, ikke abonnement. Skanning, avspilling og rettelser er fortsatt gratis.</string>
@@ -205,6 +207,12 @@
     <string name="export_musicxml_desc">MusicXML-fil for noteprogrammer som MuseScore.</string>
     <string name="transpose">Transponer</string>
     <string name="semitones">Halvtoner</string>
+    <string name="fine_tuning">Finstemming</string>
+    <string name="cents">Cent</string>
+    <plurals name="cents_value">
+        <item quantity="one">%s cent</item>
+        <item quantity="other">%s cent</item>
+    </plurals>
     <string name="higher">Høyere</string>
     <string name="lower">Lavere</string>
     <string name="apply">Bruk</string>

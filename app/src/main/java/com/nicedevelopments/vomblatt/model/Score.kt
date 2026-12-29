@@ -20,6 +20,8 @@ enum class Clef(val bottom: Int, val sign: String, val line: Int, val octave: In
             "F" -> when { line == 3 -> BARITONE; line == 5 -> SUBBASS; octave < 0 -> BASS_8; octave > 0 -> BASS_UP; else -> BASS }
             "C" -> when (line) { 1 -> SOPRANO; 2 -> MEZZO; 4 -> TENOR; 5 -> BARITONE; else -> ALTO }
             "PERCUSSION" -> PERCUSSION
+            // Tabulatur ohne Notenzeile: als Noten, wie Gitarre (sechs Saiten) bzw. Bass (vier) sie sonst hätten
+            "TAB" -> if (line == 4) BASS_8 else TREBLE_8
             else -> when { octave < 0 -> TREBLE_8; octave > 0 -> TREBLE_UP; line == 1 -> FRENCH; else -> TREBLE }
         }
     }
@@ -120,10 +122,27 @@ data class Note(
     /** Nur auf Blättern mit [Sheet]: Vorzeichen gedruckt, Kopfmitte ab Taktanfang in Linienabständen. */
     val printed: Boolean = false,
     val at: Float? = null,
-)
+    /** Viertelton zusätzlich zum Vorzeichen des Tons: +1 = einen Viertelton höher, −1 = tiefer (Kreuz und +1 = Dreiviertelton). */
+    val micro: Int = 0,
+    /** Schlagzeug: Taste nach General MIDI, 0 = gewöhnlicher Ton ([Drums]). [pitch] ist dann nur die Lage im System. */
+    val drum: Int = 0,
+) {
+    /** Vorzeichen in Vierteltönen. */
+    val quarters: Int get() = 2 * pitch.alter + micro
+    /** Eine Taste bzw. Trommel – dafür gelten Haltebögen und Wiederanschlag. */
+    val sound: Int get() = if (drum > 0) 1000 + drum else 2 * pitch.midi + micro
+
+    /** Was die Wiedergabe anschlägt: MIDI-Ton oder Trommel. */
+    val key: Int get() = if (drum > 0) drum else pitch.midi
+
+    /** Anderer Ton an dieser Stelle; auf der Trommelzeile ein anderes Instrument. */
+    fun moved(p: Pitch): Note = copy(pitch = p, micro = 0, drum = if (drum > 0) Drums.at(p.diatonic, head) else 0)
+}
 
 /** Kopfform: Kreuz (Geräusch, Sprechgesang), Raute (Flageolett), Dreieck, Schrägstrich (Rhythmus), Klammern (Ton nur angedeutet) … */
-enum class Head { NORMAL, CROSS, CIRCLE_X, DIAMOND, TRIANGLE, SLASH, SQUARE, PAREN }
+enum class Head { NORMAL, CROSS, CIRCLE_X, DIAMOND, TRIANGLE, SLASH, SQUARE, PAREN,
+    /** Oberster und unterster Ton eines Clusters: Dazwischen klingt jede Taste, gezeichnet wird ein Balken. */
+    CLUSTER }
 
 /**
  * Vorschlag vor einem Akkord (oder Nachschlag dahinter, [after]). [slash]: durchgestrichen = ganz kurz vor dem Schlag;
@@ -229,7 +248,18 @@ data class Measure(
     val barFermata: Boolean = false,
     /** Gedruckte Systeme und Zeichen, wenn sich das Blatt nicht auf zwei Systeme bringen lässt. */
     val sheet: Sheet? = null,
+    /** Zusammengesetzte Taktart „3+2/8“: die Gruppen in Zählzeiten ([beats] ist ihre Summe), sonst leer. */
+    val groups: List<Int> = emptyList(),
 ) {
+    /** Zähler, wie er gedruckt ist: „5“ oder „3+2“. */
+    val timeTop: String get() = if (groups.size > 1) groups.joinToString("+") else "$beats"
+
+    /** Steht hier dieselbe Taktart wie in [o]? */
+    fun sameTime(o: Measure): Boolean = beats == o.beats && beatType == o.beatType && groups == o.groups
+
+    /** Anfang jeder Gruppe einer zusammengesetzten Taktart in Ticks ab Taktbeginn. */
+    val groupStarts: List<Int> get() = if (groups.size < 2) emptyList() else groups.dropLast(1).runningFold(0) { a, g -> a + g * (TPQ * 4 / beatType) }
+
     /** Durchgänge, in denen dieser Schluss gespielt wird (leer = keine Klammer). */
     val voltas: List<Int> get() = if (volta == 0) emptyList() else listOf(volta) + voltaMore
 
@@ -328,6 +358,9 @@ data class Score(
     /** Mehrstimmiger Satz mit eigenen Namen, Klammern und transponierenden Instrumenten – null: Klavier, höchstens mit einer weiteren Stimme. */
     val ensemble: Ensemble? = null,
     val spans: List<Span> = emptyList(),
+    val figures: List<FiguredBass> = emptyList(),
+    /** Schlagzeugzeilen auf einer einzigen Linie. Im Modell liegt sie auf der mittleren der fünf. */
+    val oneLine: Set<Int> = emptySet(),
 ) {
     /** Klaviersatz über mehr als zwei Systeme ([Sheet]): gerade Systeme rechte Hand, ungerade linke. */
     val grand: Boolean by lazy { measures.any { it.sheet != null } }
@@ -339,11 +372,23 @@ data class Score(
             ?: (staves.filter { it >= 2 && it != below?.staff } + staves.filter { it < 2 } + listOfNotNull(below?.staff?.takeIf { it in staves }))
     }
 
+    /** Ohne Schlagzeug – für alles, was Tonhöhen deutet. */
+    val pitched: Score by lazy {
+        if (measures.none { m -> m.chords.any { c -> c.notes.any { it.drum > 0 } } }) this
+        else copy(measures = measures.map { m -> m.copy(chords = m.chords.map { c -> c.copy(notes = c.notes.filter { it.drum == 0 }) }) })
+    }
+
+    /** Zeile nur mit Schlagzeug: keine Tonhöhen, kein eigenes Instrument. */
+    fun drumStaff(staff: Int): Boolean = staff in drumStaves
+    private val drumStaves: Set<Int> by lazy {
+        measures.flatMap { it.chords }.filter { !it.isRest }.groupBy { it.staff }.filter { (_, cs) -> cs.all { c -> c.notes.all { it.drum > 0 } } }.keys
+    }
+
     /** Systeme, deren tiefster Ton als Bass zählt (Akkorde, Tonart). */
     val bassStaves: Set<Int> by lazy {
         if (grand) return@lazy setOf(1, 3)
         if (ensemble == null) setOfNotNull(1, below?.staff)
-        else if (1 in rows) rows.drop(rows.indexOf(1)).toSet() else setOfNotNull(rows.lastOrNull())
+        else if (1 in rows) rows.drop(rows.indexOf(1)).filter { !drumStaff(it) }.toSet() else setOfNotNull(rows.lastOrNull { !drumStaff(it) })
     }
 
     /** Notierte Vorzeichen im System [staff] (transponierende Instrumente haben eigene). */
@@ -361,7 +406,7 @@ data class Score(
         if (shifts.isEmpty()) this else copy(measures = measures.map { m ->
             m.copy(chords = m.chords.map { c ->
                 val s = shifts[c.staff] ?: return@map c
-                c.copy(notes = c.notes.map { it.copy(pitch = s.written(it.pitch, m.fifths)) }, graces = c.graces.map { g -> g.map { s.written(it, m.fifths) } })
+                c.copy(notes = c.notes.map { if (it.drum > 0) it else it.copy(pitch = s.written(it.pitch, m.fifths)) }, graces = c.graces.map { g -> g.map { s.written(it, m.fifths) } })
             })
         })
     }
@@ -431,7 +476,8 @@ data class Score(
     val minor: Boolean by lazy { KeyMode.isMinor(this) }
 
     /** Tonart deutsch, so in meta.json gespeichert: „Fis-Dur“ bzw. „fis-Moll“. */
-    val keyName: String get() = keyName(measures.firstOrNull()?.fifths ?: 0, minor)
+    /** Leer bei reinem Schlagzeug: Das hat keine Tonart. */
+    val keyName: String get() = if (rows.all { drumStaff(it) }) "" else keyName(measures.firstOrNull()?.fifths ?: 0, minor)
 
     companion object {
         private val MAJOR = arrayOf("Ces", "Ges", "Des", "As", "Es", "B", "F", "C", "G", "D", "A", "E", "H", "Fis", "Cis")

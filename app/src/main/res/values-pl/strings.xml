@@ -157,6 +157,7 @@
     <string name="untitled_fmt">Nuty z %1$s</string>
     <string name="err_generic_short">Podczas odczytu nut coś poszło nie tak. Spróbuj ponownie.</string>
     <string name="err_no_notes">Na zdjęciu nie znaleziono nut. Sfotografuj kartkę prosto z góry, w dobrym świetle.</string>
+    <string name="err_tab">Na tej kartce jest tylko tabulatura (TAB). NoteScan czyta nuty na pięciolinii.</string>
     <string name="err_staff">Nie udało się pewnie rozpoznać pięciolinii. Zwykle pomaga ostrzejsze, prostsze zdjęcie.</string>
     <string name="err_memory">Zabrakło pamięci dla tego zdjęcia. Zamknij inne aplikacje i spróbuj ponownie.</string>
     <string name="err_generic">Podczas odczytu nut coś poszło nie tak. Spróbuj ponownie – pomaga proste, dobrze oświetlone zdjęcie.</string>
@@ -164,6 +165,7 @@
     <string name="err_pdf">Nie udało się otworzyć pliku PDF.</string>
     <string name="err_camera">Nie udało się uruchomić aparatu.</string>
     <string name="err_photo_save">Nie udało się zapisać zdjęcia.</string>
+    <string name="photo_blurry">Zdjęcie jest nieostre, może brakować nut. Lepiej zrobić je ponownie.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">Jednorazowy zakup, bez subskrypcji. Skanowanie, odtwarzanie i poprawki pozostają bezpłatne.</string>
@@ -219,6 +221,14 @@
     <string name="export_musicxml_desc">Plik MusicXML do programów nutowych, takich jak MuseScore.</string>
     <string name="transpose">Transponuj</string>
     <string name="semitones">Półtony</string>
+    <string name="fine_tuning">Dostrojenie</string>
+    <string name="cents">Centy</string>
+    <plurals name="cents_value">
+        <item quantity="one">%s cent</item>
+        <item quantity="few">%s centy</item>
+        <item quantity="many">%s centów</item>
+        <item quantity="other">%s centa</item>
+    </plurals>
     <string name="higher">Wyżej</string>
     <string name="lower">Niżej</string>
     <string name="apply">Zastosuj</string>

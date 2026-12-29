@@ -147,6 +147,7 @@
     <string name="untitled_fmt">Nuottiarkki %1$s</string>
     <string name="err_generic_short">Nuottien luvussa meni jokin vikaan. Yritä uudelleen.</string>
     <string name="err_no_notes">Kuvasta ei löytynyt nuotteja. Kuvaa arkki suoraan ylhäältä hyvässä valossa.</string>
+    <string name="err_tab">Tällä arkilla on vain tabulatuuria (TAB). NoteScan lukee nuotteja viisiviivaiselta viivastolta.</string>
     <string name="err_staff">Nuottirivejä ei voitu tunnistaa varmasti. Terävämpi ja suorempi kuva auttaa yleensä.</string>
     <string name="err_memory">Muisti ei riittänyt tälle kuvalle. Sulje muita sovelluksia ja yritä uudelleen.</string>
     <string name="err_generic">Nuottien luvussa meni jokin vikaan. Yritä uudelleen – suora, hyvin valaistu kuva auttaa.</string>
@@ -154,6 +155,7 @@
     <string name="err_pdf">PDF-tiedostoa ei voitu avata.</string>
     <string name="err_camera">Kameraa ei voitu käynnistää.</string>
     <string name="err_photo_save">Kuvaa ei voitu tallentaa.</string>
+    <string name="photo_blurry">Kuva on epätarkka, ja nuotteja voi puuttua. Ota kuva mieluiten uudelleen.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">Kertaosto, ei tilausta. Skannaus, toisto ja korjaukset pysyvät ilmaisina.</string>
@@ -205,6 +207,12 @@
     <string name="export_musicxml_desc">MusicXML-tiedosto nuotinnusohjelmiin, kuten MuseScoreen.</string>
     <string name="transpose">Transponoi</string>
     <string name="semitones">Puolisävelaskelta</string>
+    <string name="fine_tuning">Hienoviritys</string>
+    <string name="cents">Senttiä</string>
+    <plurals name="cents_value">
+        <item quantity="one">%s sentti</item>
+        <item quantity="other">%s senttiä</item>
+    </plurals>
     <string name="higher">Ylemmäs</string>
     <string name="lower">Alemmas</string>
     <string name="apply">Käytä</string>

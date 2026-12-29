@@ -157,6 +157,7 @@
     <string name="untitled_fmt">Noty ze dne %1$s</string>
     <string name="err_generic_short">Při čtení not se něco pokazilo. Zkus to znovu.</string>
     <string name="err_no_notes">Na fotce nebyly nalezeny žádné noty. Vyfoť list rovně shora a při dobrém světle.</string>
+    <string name="err_tab">Na tomto listu je jen tabulatura (TAB). NoteScan čte noty na pětilinkové osnově.</string>
     <string name="err_staff">Notové řádky se nepodařilo spolehlivě rozpoznat. Obvykle pomůže ostřejší a rovnější fotka.</string>
     <string name="err_memory">Na tuto fotku nestačila paměť. Zavři jiné aplikace a zkus to znovu.</string>
     <string name="err_generic">Při čtení not se něco pokazilo. Zkus to znovu – pomůže rovná, dobře osvětlená fotka.</string>
@@ -164,6 +165,7 @@
     <string name="err_pdf">Soubor PDF se nepodařilo otevřít.</string>
     <string name="err_camera">Fotoaparát se nepodařilo spustit.</string>
     <string name="err_photo_save">Fotku se nepodařilo uložit.</string>
+    <string name="photo_blurry">Fotka je rozmazaná a některé noty mohou chybět. Raději ji vyfoťte znovu.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">Jednorázový nákup, žádné předplatné. Skenování, přehrávání a opravy zůstávají zdarma.</string>
@@ -219,6 +221,14 @@
     <string name="export_musicxml_desc">Soubor MusicXML pro notační programy, například MuseScore.</string>
     <string name="transpose">Transponovat</string>
     <string name="semitones">Půltóny</string>
+    <string name="fine_tuning">Jemné ladění</string>
+    <string name="cents">Centy</string>
+    <plurals name="cents_value">
+        <item quantity="one">%s cent</item>
+        <item quantity="few">%s centy</item>
+        <item quantity="many">%s centu</item>
+        <item quantity="other">%s centů</item>
+    </plurals>
     <string name="higher">Výš</string>
     <string name="lower">Níž</string>
     <string name="apply">Použít</string>

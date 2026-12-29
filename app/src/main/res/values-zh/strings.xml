@@ -142,6 +142,7 @@
     <string name="untitled_fmt">%1$s 的乐谱</string>
     <string name="err_generic_short">读取音符时出错。请重试。</string>
     <string name="err_no_notes">照片中没有找到音符。请在光线充足处从正上方拍摄乐谱。</string>
+    <string name="err_tab">这张谱只有六线谱（TAB）。NoteScan 识别的是五线谱。</string>
     <string name="err_staff">无法可靠地识别谱表。更清晰、更端正的照片通常会有帮助。</string>
     <string name="err_memory">内存不足以处理这张照片。请关闭其他应用后重试。</string>
     <string name="err_generic">读取音符时出错。请重试——端正、光线充足的照片会有帮助。</string>
@@ -149,6 +150,7 @@
     <string name="err_pdf">无法打开 PDF 文件。</string>
     <string name="err_camera">无法启动相机。</string>
     <string name="err_photo_save">无法保存照片。</string>
+    <string name="photo_blurry">照片模糊，可能会漏掉音符。建议重新拍摄。</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">一次性购买，不是订阅。拍摄、播放和修改仍然免费。</string>
@@ -198,6 +200,11 @@
     <string name="export_musicxml_desc">适用于 MuseScore 等制谱软件的 MusicXML 文件。</string>
     <string name="transpose">移调</string>
     <string name="semitones">半音</string>
+    <string name="fine_tuning">微调音高</string>
+    <string name="cents">音分</string>
+    <plurals name="cents_value">
+        <item quantity="other">%s音分</item>
+    </plurals>
     <string name="higher">升高</string>
     <string name="lower">降低</string>
     <string name="apply">应用</string>

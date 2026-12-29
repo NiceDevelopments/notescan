@@ -313,7 +313,7 @@ private fun PieceRow(p: PieceInfo, modifier: Modifier, selecting: Boolean, check
         Column(Modifier.weight(1f)) {
             Text(p.title, style = Type.item, color = ink.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
-            Text((MusicNames.keyOfStored(p.key)?.let { (f, minor) -> keyLabel(f, minor) } ?: p.key) + " · ${p.time} · " + pluralStringResource(R.plurals.measures, p.measures, p.measures), style = Type.label, color = ink.ink2)
+            Text((MusicNames.keyOfStored(p.key)?.let { (f, minor) -> keyLabel(f, minor) } ?: p.key).let { if (it.isBlank()) "" else "$it · " } + "${p.time} · " + pluralStringResource(R.plurals.measures, p.measures, p.measures), style = Type.label, color = ink.ink2)
         }
     }
 }

@@ -31,6 +31,8 @@ LOW_BAND = ("steel", "electric", "epiano")  # E-Bass, sonst Kontrabass
 def instruments():
     out = {}
     for m in re.finditer(r'^    [A-Z]+\("(\w+)", (\d+), (\d+), (\d+)\.\.(\d+)(.*?)\)[,;]', KT.read_text(encoding="utf-8"), re.M):
+        if m[1] == "drums":
+            continue  # eigene Pegel, siehe build_drum_samples.py
         damp = re.match(r", ([\d.]+)", m[6])
         out[m[1]] = dict(lo=int(m[4]), hi=int(m[5]), damp=float(damp[1]) if damp else 0.13, held="held = true" in m[6],
                          layers=3 if "layers = 3" in m[6] else 1)
@@ -169,7 +171,8 @@ def write(pool, files):
 
 
 def save(gain):
-    (OUT / "levels.txt").write_text("".join(f"{k} {10 ** (g / 20):.3f}\n" for k, g in gain.items()), encoding="utf-8", newline="\n")
+    drums = "".join(l for l in open(OUT / "levels.txt") if l.startswith("drums/"))
+    (OUT / "levels.txt").write_text("".join(f"{k} {10 ** (g / 20):.3f}\n" for k, g in gain.items()) + drums, encoding="utf-8", newline="\n")
 
 
 def played(f):

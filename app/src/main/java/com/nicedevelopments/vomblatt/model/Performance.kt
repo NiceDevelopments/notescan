@@ -12,6 +12,10 @@ data class PlayNote(
     val chordId: Long,
     /** Etwas später anschlagen (Millisekunden) – die Saiten eines Gitarrenschlags. */
     val delayMs: Int = 0,
+    /** Vierteltöne: so viele Hundertstel Halbton neben [midi]. */
+    val cents: Int = 0,
+    /** Schlagzeug: [midi] ist die Taste nach General MIDI, keine Tonhöhe. */
+    val drum: Boolean = false,
 )
 
 /**
@@ -533,24 +537,29 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 for (c in m.chords) if (Orn.TREMOLO_TO in c.orn) m.chords.firstOrNull { it.staff == c.staff && it.voice == c.voice && it.start == c.end && Orn.TREMOLO_FROM in it.orn }?.let { partner[c.id] = it }
                 val second = partner.values.map { it.id }.toSet()
                 val beatTicks = TPQ * 4 / m.beatType
+                val groupStarts = m.groupStarts
                 val (nPts, pPts) = timeMap(score, mi, tempo)
                 val lead = Upbeat.offset(score.measures, mi)
                 val pm = PlayedMeasure(mi, t, pPts.last(), beatTicks, nPts, pPts, lead, m.full)
                 timeline.add(pm)
                 fun at(n: Int) = t + pm.toPlayed(swing.at(mi, n, lead))
-                fun add(start: Int, end: Int, midi: Int, vel: Int, c: Chord): Int {
+                fun add(start: Int, end: Int, midi: Int, vel: Int, c: Chord, n: Note? = null): Int {
                     val s = at(start).coerceAtLeast(0)
-                    notes.add(PlayNote(s, (at(end) - s).coerceAtLeast(TPQ / 12), midi, vel.coerceIn(16, 127), if (score.grand) c.staff % 2 else if (c.staff == low && score.third != Third.PEDAL && score.third != Third.BASS) 1 else c.staff, c.id))
+                    notes.add(PlayNote(s, (at(end) - s).coerceAtLeast(TPQ / 12), midi, vel.coerceIn(16, 127), if (score.grand) c.staff % 2 else if (c.staff == low && score.third != Third.PEDAL && score.third != Third.BASS) 1 else c.staff, c.id,
+                        cents = (n?.micro ?: 0) * 50, drum = n != null && n.drum > 0))
                     return notes.size - 1
                 }
                 for (c in m.chords.sortedBy { it.start }) {
                     if (c.isRest || c.id in second) continue
+                    val hit = c.notes.any { it.drum > 0 }
+                    // Vorschläge auf der Trommel („Flam“): dasselbe Instrument wie an dieser Stelle üblich
+                    fun grace(s: Int, e: Int, p: Pitch, v: Int) = if (hit) Drums.at(p.diatonic, Head.NORMAL).let { add(s, e, it, v, c, Note(p, drum = it)) } else add(s, e, p.midi, v, c)
                     val absPos = score.abs(mi, c.start)
                     val onBeatOne = c.start + lead == 0
                     val onBeat = (c.start + lead) % beatTicks == 0
                     var base = levels.at(absPos)
                     if (c.level > 0) base = c.level       // jede Stimme hat ihr eigenes Zeichen, Schwerpunkte gibt es dort nicht
-                    else if (onBeatOne) base += 8 else if (onBeat) base += 3 else base -= 4
+                    else if (onBeatOne) base += 8 else if (if (groupStarts.isEmpty()) onBeat else c.start + lead in groupStarts) base += 3 else base -= 4
                     if (c.accent) base += 20
                     if (Orn.MARCATO in c.orn) base += 6
                     base += punches.filter { it.measure == mi && it.tick == c.start }
@@ -577,7 +586,7 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                         // schneller Wechsel zwischen beiden Akkorden über ihre gemeinsame Dauer
                         val step = tremoloStep(c).coerceAtMost(c.duration)
                         val n = ((o.end - c.start) / step).coerceAtLeast(2)
-                        for (k in 0 until n) for (x in (if (k % 2 == 0) c else o).notes) add(c.start + k * step, c.start + (k + 1) * step, x.pitch.midi, base + (if (k == 0) 0 else -6) + rnd.nextInt(-2, 3), if (k % 2 == 0) c else o)
+                        for (k in 0 until n) for (x in (if (k % 2 == 0) c else o).notes) add(c.start + k * step, c.start + (k + 1) * step, x.key, base + (if (k == 0) 0 else -6) + rnd.nextInt(-2, 3), if (k % 2 == 0) c else o, x)
                     }
                     if (c.id in partner) continue
 
@@ -585,26 +594,26 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                     val before = c.graces.filter { !it.after }
                     val long = before.singleOrNull()?.takeIf { !it.slash && it.type.ticks >= TPQ / 2 && c.duration > TPQ / 4 }
                     val late = if (long == null) 0 else minOf(long.type.ticks, if (c.dots > 0) c.duration * 2 / 3 else c.duration / 2)
-                    if (long != null) for (p in long.notes) add(c.start, c.start + late, p.midi, base, c)
+                    if (long != null) for (p in long.notes) grace(c.start, c.start + late, p, base)
                     else before.forEachIndexed { k, g ->
                         val gs = c.start - (before.size - k) * TPQ / 12
-                        for (p in g.notes) add(gs, gs + TPQ / 12, p.midi, base - 10, c)
+                        for (p in g.notes) grace(gs, gs + TPQ / 12, p, base - 10)
                     }
                     // Nachschläge: am Ende der Note, unmittelbar vor der nächsten
                     val after = c.graces.filter { it.after }
                     val afterStep = if (after.isEmpty()) 0 else minOf(TPQ / 8, c.duration / 2 / after.size)
-                    after.forEachIndexed { k, g -> for (p in g.notes) (c.end - (after.size - k) * afterStep).let { s -> add(s, s + afterStep, p.midi, base - 8, c) } }
+                    after.forEachIndexed { k, g -> for (p in g.notes) (c.end - (after.size - k) * afterStep).let { s -> grace(s, s + afterStep, p, base - 8) } }
                     val mainEnd = if (after.isEmpty()) soundEnd else minOf(soundEnd, c.end - after.size * afterStep)
                     slides[c.id]?.let { (target, kind) -> glide(c, target, kind) { s, e, midi -> add(s, e, midi, base - 12, c) } }
 
                     val top = c.notes.maxByOrNull { it.pitch.midi }
                     val sorted = c.notes.sortedBy { it.pitch.midi }
                     val roll = if (Orn.ARPEGGIO in c.orn) minOf(TPQ / 8, (c.duration / 2) / maxOf(1, sorted.size)) else 0
-                    for (n in c.notes) {
+                    for (n in Cluster.fill(c.notes)) {
                         // Schrägköpfe geben nur den Rhythmus an, ihre Lage ist keine Tonhöhe
                         if (n.head == Head.SLASH) continue
-                        val vel = base + rnd.nextInt(-3, 4) - (if (n.head == Head.CROSS) 18 else 0)
-                        val key = c.staff to n.pitch.midi
+                        val vel = base + rnd.nextInt(-3, 4) - (if (n.head == Head.CROSS && n.drum == 0) 18 else 0) - (if (n.head == Head.CLUSTER) 12 else 0)
+                        val key = c.staff to n.sound
                         val tied = openTies[key]
                         // Steht der gehaltene Ton in zwei Stimmen, gehören beide Köpfe zu dem einen klingenden Ton
                         val twin = heldTies[key]?.takeIf { it.at == at(c.start) }
@@ -620,19 +629,20 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                             heldTies[key] = HeldTie(sounding, at(c.start), goesOn)
                             continue
                         }
-                        val rank = sorted.indexOf(n)
+                        val rank = sorted.indexOf(n).coerceAtLeast(0)
                         val start = c.start + late + roll * (if (Orn.ARPEGGIO_DOWN in c.orn) sorted.size - 1 - rank else rank)
                         // Kreuzköpfe: gedämpft oder gesprochen – leise und kurz
-                        val soundEnd = maxOf(if (n.head == Head.CROSS && !n.tieStart) minOf(mainEnd, start + TPQ / 6) else mainEnd, start + TPQ / 24)
+                        val soundEnd = maxOf(if (n.head == Head.CROSS && n.drum == 0 && !n.tieStart) minOf(mainEnd, start + TPQ / 6) else mainEnd, start + TPQ / 24)
                         val upper = n.pitch.shiftDiatonic(1).let { it.copy(alter = c.ornAbove ?: keyAlter(m.fifths, it.step)) }.midi
                         val lower = n.pitch.shiftDiatonic(-1).let { it.copy(alter = c.ornBelow ?: keyAlter(m.fifths, it.step)) }.midi
-                        val main = n.pitch.midi
-                        val orn = if (n === top) c.orn else emptySet()
+                        val main = n.key
+                        // Auf der Trommel ist ein Triller ein Wirbel; Verzierungen mit Nebennoten gibt es dort nicht
+                        val orn = if (n !== top) emptySet() else if (n.drum > 0) c.orn.intersect(setOf(Orn.TRILL)) else c.orn
                         val step = if (c.duration >= TPQ / 2) TPQ / 8 else TPQ / 12
                         val figure: List<Int>? = when {
                             (Orn.TRILL in orn || n === top && c.id in trilled) && c.duration >= 2 * step -> {
                                 val count = (soundEnd - start) / step
-                                List(count.coerceAtLeast(2)) { if (it % 2 == 0) main else upper }
+                                List(count.coerceAtLeast(2)) { if (it % 2 == 0 || n.drum > 0) main else upper }
                             }
                             Orn.MORDENT in orn -> if (Orn.PRALL_LONG in orn) listOf(main, lower, main, lower, main) else listOf(main, lower, main)
                             Orn.PRALL in orn -> if (Orn.PRALL_LONG in orn) listOf(main, upper, main, upper, main) else listOf(main, upper, main)
@@ -649,13 +659,13 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                             figure.forEachIndexed { k, midi ->
                                 val last = k == figure.size - 1
                                 val e = if (last) soundEnd else minOf(s + turnStep, soundEnd)
-                                val idx = add(s, e, midi, if (k == 0) vel else vel - 8, c)
+                                val idx = add(s, e, midi, if (k == 0) vel else vel - 8, c, n)
                                 if (last && n.tieStart) openTies[key] = idx
                                 s = e
                             }
                             continue
                         }
-                        val idx = add(start, soundEnd, main, vel, c)
+                        val idx = add(start, soundEnd, main, vel, c, n)
                         // Bogen ins Leere: Der Ton klingt weiter, als er notiert ist
                         if (Orn.LET_RING in c.orn) notes[idx] = notes[idx].let { it.copy(length = it.length + 2 * TPQ) }
                         if (n.tieStart) openTies[key] = idx
@@ -664,7 +674,7 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 t += pm.length
             }
             // Einklang zweier Stimmen ist eine Taste: Sie klingt so lange wie die längere (sonst schneidet die kürzere sie ab)
-            for (same in notes.indices.groupBy { Triple(notes[it].tick, notes[it].staff, notes[it].midi) }.values) {
+            for (same in notes.indices.groupBy { Triple(notes[it].tick, notes[it].staff, notes[it].midi * 100 + notes[it].cents) }.values) {
                 if (same.size < 2) continue
                 val longest = same.maxOf { notes[it].length }
                 for (i in same) notes[i] = notes[i].copy(length = longest)

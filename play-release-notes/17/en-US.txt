@@ -1,0 +1,7 @@
+• Piano: both hands stay together even if the left edge is missing from the photo.
+• Blurry and tilted photos are read much better. The camera warns if a photo is blurry.
+• New: drum notation, quarter tones, clusters.
+• Fewer mistakes with clef changes, ties and x noteheads.
+• Transpose (Pro): fine tuning in cents.
+
+Recognition improves for newly photographed pages.

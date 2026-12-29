@@ -58,6 +58,8 @@ data class PlayState(
     val sounds: com.nicedevelopments.vomblatt.model.Sounds = com.nicedevelopments.vomblatt.model.Sounds(),
     /** Stumme Stimmen eines mehrstimmigen Satzes. */
     val muted: Set<Int> = emptySet(),
+    /** Feinstimmung in Cent. */
+    val tuning: Int = 0,
 )
 
 /** Ablage im App-Speicher: je Stück ein Ordner mit Foto, Original-MusicXML und bearbeiteter Fassung. */
@@ -102,6 +104,7 @@ class Library(context: Context) {
             com.nicedevelopments.vomblatt.model.Sounds(sound("rightSound") ?: piano, sound("leftSound") ?: piano, sound("voiceSound") ?: piano, sound("band"), o.optBoolean("bandFull"),
                 o.optJSONObject("parts")?.let { p -> p.keys().asSequence().mapNotNull { k -> com.nicedevelopments.vomblatt.model.Instrument.entries.firstOrNull { it.folder == p.optString(k) }?.let { i -> k.toInt() to i } }.toMap() } ?: emptyMap()),
             o.optJSONArray("muted")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
+            o.optInt("tuning").coerceIn(-com.nicedevelopments.vomblatt.model.Sounds.MAX_TUNING, com.nicedevelopments.vomblatt.model.Sounds.MAX_TUNING),
         )
     }.getOrDefault(PlayState(null))
 
@@ -112,6 +115,7 @@ class Library(context: Context) {
                     val s = st.sounds
                     put("rightSound", s.right.folder); put("leftSound", s.left.folder); put("voiceSound", s.voice.folder); s.band?.let { put("band", it.folder) }; put("bandFull", s.bandFull)
                     if (s.parts.isNotEmpty()) put("parts", JSONObject().apply { for ((k, i) in s.parts) put("$k", i.folder) })
+                    if (st.tuning != 0) put("tuning", st.tuning)
                     if (st.muted.isNotEmpty()) put("muted", org.json.JSONArray(st.muted.toList()))
                 }.toString())
             }
@@ -637,7 +641,7 @@ class Library(context: Context) {
             .put("created", created)
             .put("measures", score.numbers.lastOrNull()?.takeIf { it > 0 } ?: score.measures.size)
             .put("key", score.keyName)
-            .put("time", first?.let { "${it.beats}/${it.beatType}" } ?: "")
+            .put("time", first?.let { "${it.timeTop}/${it.beatType}" } ?: "")
             .put("sourceW", w).put("sourceH", h)
         // Merker „Text gelesen“ bei späteren Speicherungen erhalten
         val old = runCatching { JSONObject(File(dir, "meta.json").readText()) }.getOrNull()

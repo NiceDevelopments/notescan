@@ -128,7 +128,7 @@ class AccompanimentTest {
         assertEquals(Instrument.entries.filter { it.held }.flatMap { i -> (i.roots step 3).map { "${i.folder}/$it" } }.toSet(), loops.keys)
         // jede Aufnahme hat einen Pegel – sonst klänge sie lauter oder leiser als alle anderen
         val levels = java.io.File(dir, "levels.txt").readLines().filter { it.isNotBlank() }.map { it.split(' ') }.associate { it[0] to it[1].toFloat() }
-        for (i in Instrument.entries) for (r in i.roots step 3) for (l in if (i.layers == 1) listOf("m") else listOf("p", "m", "f")) assertTrue("${i.folder}/${r}_$l", levels["${i.folder}/${r}_$l"]!! in 0.1f..8f)
+        for (i in Instrument.entries) for (r in i.roots step i.step) for (l in if (i.layers == 1) listOf("m") else listOf("p", "m", "f")) assertTrue("${i.folder}/${r}_$l", levels["${i.folder}/${r}_$l"]!! in 0.1f..8f)
         for ((k, l) in loops) assertTrue(k, l.first > 0 && l.second - l.first > 22050)
         for (i in Instrument.entries) {
             // jeder Ton höchstens einen Halbton neben einer Aufnahme (Randtöne der Gitarre und tiefe des Tenorsaxophons ausgenommen), Umfang mindestens eine Oktave
@@ -168,7 +168,7 @@ class AccompanimentTest {
         for ((name, s) in pieces) {
             val p = Performance.build(s)
             fun text(n: List<PlayNote>, m: (Int) -> Int) = n.indices.filter { m(it) >= 0 }.joinToString("\n") { "${n[it].tick} ${n[it].length} ${m(it)} ${n[it].velocity} ${n[it].staff} ${n[it].delayMs}" }
-            for (inst in Instrument.entries) {
+            for (inst in Instrument.entries - Instrument.DRUMS) {
                 val v = Sounds(inst, inst, inst).voicing(p.notes)
                 java.io.File(dir, "$name.${inst.folder}.main.txt").writeText(text(p.notes) { v[it] })
                 if (inst in Sounds.FOR_BAND) for (full in listOf(false, true)) {
@@ -177,5 +177,12 @@ class AccompanimentTest {
                 }
             }
         }
+    }
+
+    @Test fun feinstimmung_ist_logarithmisch() {
+        assertEquals(1.0, Sounds.tuningRatio(0), 1e-12)
+        // 100 Cent = ein Halbton: aus a′ = 440 Hz wird b′ = 466,16 Hz
+        assertEquals(466.16, 440 * Sounds.tuningRatio(100), 0.01)
+        assertEquals(1.0, Sounds.tuningRatio(-37) * Sounds.tuningRatio(37), 1e-12)
     }
 }

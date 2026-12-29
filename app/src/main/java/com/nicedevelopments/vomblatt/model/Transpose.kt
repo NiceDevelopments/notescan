@@ -60,7 +60,7 @@ object Transpose {
             measures = score.measures.map { m ->
                 m.copy(fifths = key(m.fifths, semitones), chords = m.chords.map { c ->
                     c.copy(
-                        notes = c.notes.map { it.copy(pitch = pitch(it.pitch, m.fifths, semitones)) }.sortedBy { it.pitch.diatonic },
+                        notes = c.notes.map { if (it.drum > 0) it else it.copy(pitch = pitch(it.pitch, m.fifths, semitones)) }.sortedBy { it.pitch.diatonic },
                         graces = c.graces.map { g -> g.map { pitch(it, m.fifths, semitones) } },
                     )
                 })
@@ -71,7 +71,7 @@ object Transpose {
 
     /** Größter Schritt nach unten und oben, bei dem das Stück auf der Klaviatur bleibt. */
     fun range(score: Score): IntRange {
-        val all = score.measures.flatMap { m -> m.chords.flatMap { c -> c.notes.map { it.pitch.midi } } }
+        val all = score.measures.flatMap { m -> m.chords.flatMap { c -> c.notes.filter { it.drum == 0 }.map { it.pitch.midi } } }
         val lo = all.minOrNull() ?: 60; val hi = all.maxOrNull() ?: 60
         return -(lo - 21).coerceIn(0, 12)..(108 - hi).coerceIn(0, 12)
     }

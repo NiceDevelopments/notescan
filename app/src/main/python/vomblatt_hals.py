@@ -37,9 +37,10 @@ def verbunden(feld, p, q):
     return da >= 22
 
 
-def haelse(feld, l, andere=()):
+def haelse(feld, l, andere=(), masse=None):
     """
     {"auf": n, "ab": n} mit der Zahl der Balken/Fähnchen am Ende jedes Halses, der an diesem Kopf hängt; None = Hals da, Zahl unsicher.
+    [masse]: Schwärze je Bildpunkt (0 … 1). Auf kleinen, weichen Bildern ist eine Notenlinie so breit wie ein halber Balken, aber viel blasser.
     [andere]: Lagen der übrigen Köpfe an derselben Stelle – der Hals eines Akkords läuft an ihnen vorbei und gehört allen.
     """
     b = feld.blatt
@@ -50,7 +51,7 @@ def haelse(feld, l, andere=()):
         if hals is None:
             continue
         x, ende = hals
-        out["auf" if auf else "ab"] = _balken(ink, x, l.y, ende, ls, lsx, auf)
+        out["auf" if auf else "ab"] = _balken(ink, x, l.y, ende, ls, lsx, auf, masse)
     return out
 
 
@@ -79,7 +80,7 @@ def _hals(ink, l, ls, lsx, auf):
     return best and (best[1], best[2])
 
 
-def _balken(ink, x, kopf, ende, ls, lsx, auf):
+def _balken(ink, x, kopf, ende, ls, lsx, auf, masse=None):
     """zählt die dicken Striche neben dem Hals, vom freien Ende her; links und rechts getrennt, es gilt die größere Zahl"""
     hoch, breit = ink.shape
     richtung = 1 if auf else -1                 # vom Ende zurück zum Kopf
@@ -103,6 +104,10 @@ def _balken(ink, x, kopf, ende, ls, lsx, auf):
             n, letzte = 0, None
             for s, e in laeufe:                 # vom freien Ende her; der Abstand von Balken zu Balken ist etwa ¾ Linienabstand
                 dick = (e - s) / ls
+                if masse is not None:
+                    p, r = (s, e) if auf else (len(sp) - e, len(sp) - s)
+                    dick = float(masse[max(0, y0 + p - 1):y0 + r + 1, q].sum()) / ls
+                    dick = 0.0 if dick < 0.3 else dick
                 if dick < 0.27:                 # Notenlinie
                     continue
                 if n == 0 and s > 1.4 * ls or letzte is not None and s - letzte > 0.75 * ls:

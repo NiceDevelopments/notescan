@@ -67,7 +67,7 @@ internal object NoteSigns {
 
     fun head(text: String?, paren: String?): Head = when (text?.trim()) {
         "x", "cross" -> Head.CROSS; "circle-x", "circled" -> Head.CIRCLE_X; "diamond" -> Head.DIAMOND
-        "triangle", "inverted triangle", "do", "fa", "fa up" -> Head.TRIANGLE; "slash" -> Head.SLASH; "square", "rectangle", "la" -> Head.SQUARE
+        "triangle", "inverted triangle", "do", "fa", "fa up" -> Head.TRIANGLE; "slash" -> Head.SLASH; "square", "rectangle", "la" -> Head.SQUARE; "cluster" -> Head.CLUSTER
         else -> if (paren == "yes") Head.PAREN else Head.NORMAL
     }
 

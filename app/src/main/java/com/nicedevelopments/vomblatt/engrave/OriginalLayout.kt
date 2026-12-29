@@ -243,7 +243,7 @@ object OriginalLayout {
         // Dreiergruppen bekommen dafür schmalere Takte. Höchstens 1,5 × die Größe des freien Satzes.
         fun count(line: List<Seg>) = line.sumOf { it.k1 - it.k0 }
         val usual = lines.filter { count(it) <= perLine }.ifEmpty { lines }
-        val headerSp = headSp(maxFifths, true)
+        val headerSp = headSp(maxFifths, true) + wideTime(score.measures[0])
         val spaces = score.measures.indices.map { spacing(score, it, unit) }
         fun chgSp(mi: Int, inLine: Int) =
             if (inLine > 0) changeSp(score.measures.getOrNull(mi - 1), score.measures[mi]).let { if (it > 0f) it + 1f else 0f } else 0f
@@ -288,8 +288,8 @@ object OriginalLayout {
             // er kürzer); der gewonnene Platz gehört den Noten des ersten Takts – die Taktstriche bleiben in allen
             // Zeilen übereinander
             val m0 = ms.first()
-            val headTime = m0 == 0 || score.measures[m0 - 1].let { it.beats != score.measures[m0].beats || it.beatType != score.measures[m0].beatType }
-            barX[0] = minOf(barX[0], margin + sp * headSp(shownKey(score.measures.getOrNull(m0 - 1), score.measures[m0]), headTime))
+            val headTime = m0 == 0 || !score.measures[m0 - 1].sameTime(score.measures[m0])
+            barX[0] = minOf(barX[0], margin + sp * headSp(shownKey(score.measures.getOrNull(m0 - 1), score.measures[m0]), headTime) + (if (headTime) sp * wideTime(score.measures[m0]) else 0f))
             val slots = HashMap<Int, Map<Int, Float>>()
             var k = 0 // Takt in der Zeile
             line.forEachIndexed { si, sg ->

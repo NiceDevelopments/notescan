@@ -16,6 +16,10 @@ object MidiFile {
 
     private fun ppq(ticks: Int): Int = Math.round(ticks.toDouble() * PPQ / TPQ).toInt()
 
+    /** Kanäle, die dauerhaft einen Viertelton höher bzw. tiefer stehen. */
+    private const val BENT_UP = 14
+    private const val BENT_DOWN = 15
+
     /** Reihenfolge bei gleicher Zeit: Metadaten, Ton aus, Pedal, Ton an. */
     private class Ev(val tick: Int, val order: Int, val data: ByteArray)
 
@@ -37,32 +41,39 @@ object MidiFile {
         val staves = perf.notes.map { it.staff }.distinct().sortedBy { score.rows.indexOf(it) }
         for (staff in staves) {
             // Kanal 10 (9) gehört dem Schlagzeug
-            val ch = (if (score.ensemble == null) staff else staves.indexOf(staff)).let { if (it >= 9) it + 1 else it }.coerceIn(0, 15)
+            val ch = (if (score.ensemble == null) staff else staves.indexOf(staff)).let { if (it >= 9) it + 1 else it }.coerceIn(0, 13)
             val evs = ArrayList<Ev>()
             val e = score.ensemble
             val name = if (staves.size == 1) score.title else if (e != null && (staff > 1 || 1 !in staves)) e.line(staff)?.name?.ifEmpty { null } ?: "Voice ${e.voices.indexOfFirst { it.staff == staff } + 1}"
             else when (staff) { 0 -> "Right hand"; 1 -> "Left hand"; score.below?.staff -> if (score.below.pedal) "Pedals" else "Bass"; else -> "Voice" + if (staves.count { it >= 2 } > 1) " ${staff - 1}" else "" }
             evs.add(Ev(0, 0, meta(3, name.toByteArray())))
             evs.add(Ev(0, 0, byteArrayOf((0xC0 or ch).toByte(), 0))) // Flügel
+            val mine = perf.notes.filter { it.staff == staff }
+            val bent = listOfNotNull(BENT_UP.takeIf { mine.any { it.cents > 0 } }, BENT_DOWN.takeIf { mine.any { it.cents < 0 } })
+            // Tonrad: ±8192 sind zwei Halbtöne, ein Viertelton also 2048
+            for (b in bent) { evs.add(Ev(0, 0, byteArrayOf((0xC0 or b).toByte(), 0))); evs.add(Ev(0, 0, (if (b == BENT_UP) 8192 + 2048 else 8192 - 2048).let { v -> byteArrayOf((0xE0 or b).toByte(), (v and 127).toByte(), (v shr 7).toByte()) })) }
             for (p in perf.pedals) {
                 val t = midiTick(p.tick)
-                fun cc(at: Int, v: Int) = evs.add(Ev(at, 2, byteArrayOf((0xB0 or ch).toByte(), 64, v.toByte())))
+                fun cc(at: Int, v: Int) { for (k in bent + ch) evs.add(Ev(at, 2, byteArrayOf((0xB0 or k).toByte(), 64, v.toByte()))) }
                 when (p.type) {
                     PedalType.DOWN -> cc(t, 127)
                     PedalType.UP -> cc(t, 0)
                     PedalType.CHANGE -> { cc(t, 0); cc(minOf(t + PPQ / 16, end), 127) }
                 }
             }
-            if (perf.pedals.isNotEmpty()) evs.add(Ev(end, 2, byteArrayOf((0xB0 or ch).toByte(), 64, 0)))
-            for ((midi, same) in perf.notes.filter { it.staff == staff }.groupBy { it.midi }) {
+            if (perf.pedals.isNotEmpty()) for (k in bent + ch) evs.add(Ev(end, 2, byteArrayOf((0xB0 or k).toByte(), 64, 0)))
+            for ((key, same) in perf.notes.filter { it.staff == staff }.groupBy { it.midi to if (it.drum) null else it.cents }) {
+                val (midi, cents) = key
                 if (midi !in 0..127) continue
+                // Vierteltöne: eigener Kanal, der dauerhaft verstimmt ist
+                val on = if (cents == null) Drums.CHANNEL else if (cents == 0) ch else if (cents > 0) BENT_UP else BENT_DOWN
                 // Gleicher Ton im selben Kanal darf sich nicht überlappen – sonst schaltet das „aus“ des ersten den zweiten ab
                 val spans = same.map { Triple(midiTick(it.tick), midiTick(it.tick + it.length), it.velocity) }
                     .groupBy { it.first }.map { (_, g) -> g.maxBy { it.second } }.sortedBy { it.first }
                 spans.forEachIndexed { i, (s, e, v) ->
                     val stop = minOf(maxOf(e, s + PPQ / 24), spans.getOrNull(i + 1)?.first ?: Int.MAX_VALUE)
-                    evs.add(Ev(s, 3, byteArrayOf((0x90 or ch).toByte(), midi.toByte(), v.coerceIn(1, 127).toByte())))
-                    evs.add(Ev(stop, 1, byteArrayOf((0x80 or ch).toByte(), midi.toByte(), 64)))
+                    evs.add(Ev(s, 3, byteArrayOf((0x90 or on).toByte(), midi.toByte(), v.coerceIn(1, 127).toByte())))
+                    evs.add(Ev(stop, 1, byteArrayOf((0x80 or on).toByte(), midi.toByte(), 64)))
                 }
             }
             tracks.add(evs)

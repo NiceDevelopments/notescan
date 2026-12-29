@@ -142,6 +142,7 @@
     <string name="untitled_fmt">โน้ตเพลงวันที่ %1$s</string>
     <string name="err_generic_short">เกิดข้อผิดพลาดขณะอ่านโน้ต โปรดลองอีกครั้ง</string>
     <string name="err_no_notes">ไม่พบโน้ตในภาพ ถ่ายภาพแผ่นโน้ตให้ตรงจากด้านบนและมีแสงเพียงพอ</string>
+    <string name="err_tab">แผ่นนี้มีเฉพาะแท็บ (TAB) NoteScan อ่านโน้ตบนบรรทัดห้าเส้น</string>
     <string name="err_staff">ไม่สามารถจดจำบรรทัดโน้ตได้อย่างแน่ชัด ภาพที่คมชัดและตรงกว่ามักช่วยได้</string>
     <string name="err_memory">หน่วยความจำไม่พอสำหรับภาพนี้ โปรดปิดแอปอื่นแล้วลองอีกครั้ง</string>
     <string name="err_generic">เกิดข้อผิดพลาดขณะอ่านโน้ต โปรดลองอีกครั้ง – ภาพที่ตรงและมีแสงดีจะช่วยได้</string>
@@ -149,6 +150,7 @@
     <string name="err_pdf">เปิดไฟล์ PDF ไม่ได้</string>
     <string name="err_camera">เปิดกล้องไม่ได้</string>
     <string name="err_photo_save">บันทึกภาพไม่ได้</string>
+    <string name="photo_blurry">รูปไม่ชัด อาจมีโน้ตตกหล่น ควรถ่ายใหม่อีกครั้ง</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">ซื้อครั้งเดียว ไม่ใช่การสมัครสมาชิก การสแกน การเล่น และการแก้ไขยังใช้ฟรี</string>
@@ -198,6 +200,11 @@
     <string name="export_musicxml_desc">ไฟล์ MusicXML สำหรับโปรแกรมเขียนโน้ต เช่น MuseScore</string>
     <string name="transpose">เปลี่ยนคีย์</string>
     <string name="semitones">ครึ่งเสียง</string>
+    <string name="fine_tuning">ปรับเสียงละเอียด</string>
+    <string name="cents">เซนต์</string>
+    <plurals name="cents_value">
+        <item quantity="other">%s เซนต์</item>
+    </plurals>
     <string name="higher">สูงขึ้น</string>
     <string name="lower">ต่ำลง</string>
     <string name="apply">นำไปใช้</string>

@@ -1,0 +1,7 @@
+• Klavír: obě ruce zůstanou pohromadě, i když na fotce chybí levý okraj.
+• Rozmazané a šikmé fotky se čtou mnohem lépe. Fotoaparát na rozmazání upozorní.
+• Nově: zápis pro bicí, čtvrttóny, clustery.
+• Méně chyb u změn klíče, ligatur a křížkových hlaviček not.
+• Transponovat (Pro): jemné ladění v centech.
+
+Lepší rozpoznávání platí pro nově vyfocené stránky.

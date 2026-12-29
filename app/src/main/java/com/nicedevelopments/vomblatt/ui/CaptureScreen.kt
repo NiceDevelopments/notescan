@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.nicedevelopments.vomblatt.data.Library
+import com.nicedevelopments.vomblatt.model.Sharpness
 import com.nicedevelopments.vomblatt.ui.theme.LocalInk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -94,6 +95,7 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
     var review by remember { mutableStateOf<File?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
+    var warning by remember { mutableStateOf<Int?>(null) }
     var ready by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
@@ -167,6 +169,11 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
             val bmp by produceState<android.graphics.Bitmap?>(null, shown) {
                 value = withContext(Dispatchers.IO) { runCatching { Library.decodeUpright(shown, 1800) }.getOrNull() }
             }
+            // Unscharfes Foto gleich melden, solange das Blatt noch daliegt
+            val blurry by produceState(false, bmp) {
+                value = bmp?.let { b -> withContext(Dispatchers.Default) { runCatching { blurry(b) }.getOrDefault(false) } } ?: false
+            }
+            LaunchedEffect(blurry) { warning = if (blurry) R.string.photo_blurry else null }
             bmp?.let { Image(it.asImageBitmap(), stringResource(R.string.photo_of_page), area, contentScale = ContentScale.Fit) }
         } else if (granted) {
             AndroidView({ previewView }, area)
@@ -187,7 +194,7 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
                 if (pages.isNotEmpty()) stringResource(R.string.capture_page_count, pages.size + 1, pages.size) else stringResource(R.string.capture_page, pages.size + 1),
                 color = Color.White, fontSize = 16.sp,
             )
-            error?.let {
+            (error ?: warning.takeIf { shown != null })?.let {
                 Text(
                     stringResource(it), color = Color.White, fontSize = 15.sp,
                     modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xE6222222)).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -237,6 +244,15 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
             finish()
         }
     }
+}
+
+private fun blurry(photo: android.graphics.Bitmap): Boolean {
+    val k = Sharpness.SIDE.toFloat() / minOf(photo.width, photo.height)
+    val b = if (k < 0.98f) android.graphics.Bitmap.createScaledBitmap(photo, (photo.width * k).toInt(), (photo.height * k).toInt(), true) else photo
+    val px = IntArray(b.width * b.height)
+    b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+    for (i in px.indices) { val c = px[i]; px[i] = ((c shr 16 and 255) * 77 + (c shr 8 and 255) * 150 + (c and 255) * 29) shr 8 }
+    return Sharpness.blurred(px, b.width, b.height)
 }
 
 @Composable

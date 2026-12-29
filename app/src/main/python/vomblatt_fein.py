@@ -98,14 +98,55 @@ def zeilen(voices, feld):
     return out
 
 
+def endlos(voices, feld):
+    """
+    Auf sehr unscharfen Zeilen bleibt homrs Decoder manchmal hängen und schreibt dieselbe Note hundertfach. Steht am Zeilenende eine lange Kette
+    gleicher Noten und hat die Zeile weit mehr Noten als das Bild Köpfe, fällt die Kette weg.
+    """
+    import cv2
+
+    b = feld.blatt
+    n, _, st, mi = cv2.connectedComponentsWithStats((np.asarray(b.koepfe) > 0).astype(np.uint8), connectivity=8)
+    koepfe_ = [mi[i] for i in range(1, n) if st[i][2] > 0.5 * b.lsx and st[i][3] > 0.4 * b.ls]
+    weg = 0
+    for z in reversed(zeilen(voices, feld)):
+        seq = voices[z.vi]
+        gr = [[z.a + i for i in g] for g in _gruppen(seq[z.a:z.e])]
+        noten = [g for g in gr if any(_note(seq[i]) for i in g)]
+        if len(noten) < 30:
+            continue
+        da = sum(any(y is not None and y.y(x, 0) - 5 * b.ls < h < y.y(x, 4) + 5 * b.ls for y in z.systeme) for x, h in koepfe_)
+        if len(noten) <= 1.5 * da + 8:
+            continue
+
+        def art(g):
+            return tuple((seq[i].rhythm.split("_")[0], seq[i].pitch) for i in g)
+        k = len(gr)
+        while k and not any(_note(seq[i]) for i in gr[k - 1]):
+            k -= 1
+        letzte, a = art(gr[k - 1]), k - 1
+        while a and (art(gr[a - 1]) == letzte or a > 1 and art(gr[a - 2]) == letzte):
+            a -= 1
+        if k - a < 20:
+            continue
+        a = min(a + 1, k)
+        ab, bis = gr[a][0], gr[k - 1][-1] + 1
+        while ab > z.a and seq[ab - 1].rhythm == "chord":
+            ab -= 1
+        weg += k - a
+        del seq[ab:bis]
+    return weg
+
+
 SPRUNG = 0.6      # Mindestabstand zweier Anschläge in Linienabständen
 FEHLT = -0.35     # so viel kostet es, eine Note nicht wiederzufinden
 
 
-def kopfformen(blatt, dichte):
+def kopfformen(blatt, dichte, schlag=(), koepfe_=None):
     """
     Kreuzköpfe (gedämpft, gesprochen) und Schrägköpfe (nur Rhythmus): (art, x, y, güte). Die Segmentierung hält sie nicht für Notenköpfe, deshalb
     fände [koepfe] sie nicht; gesucht wird die Form selbst, nur in den Systemen und einzelne Hilfslinien darüber und darunter.
+    Schlagzeugsysteme ([schlag]) durchsucht vomblatt_schlag genauer (→ [koepfe_]).
     """
     import cv2
 
@@ -151,15 +192,19 @@ def kopfformen(blatt, dichte):
                     cx, cy = a + x + w / 2, t + y + h / 2
                     if dichte[min(H - 1, int(cy)), min(W - 1, int(cx))] < 0.35:   # dort steht ein gewöhnlicher Notenkopf
                         out.append((art, float(cx), float(cy), float(r[y, x]), sy))
+    if schlag:
+        import vomblatt_schlag
+
+        koepfe_ += vomblatt_schlag.kreuze(blatt, ink, [sy for row in blatt.rows for sy in row if id(sy) in schlag])
     # solche Köpfe stehen nie allein: mindestens drei gleiche in einem System, einzelne sind Zufall (Vorzeichen, Schlüssel, Bleistift)
-    gut = []
+    gut, kreuze = [], []
     for art in ("x", "slash"):
         je = {}
         for q in out:
             if q[0] == art and all(abs(q[1] - z[1]) > 0.5 * lsx or abs(q[2] - z[2]) > 0.5 * ls for z in je.get(id(q[4]), [])):
                 je.setdefault(id(q[4]), []).append(q)
         for v in je.values():
-            if len(v) < 3:
+            if len(v) < 3 or id(v[0][4]) in schlag:
                 continue
             # dazwischen überwiegen gewöhnliche Köpfe: doch nur Zufallstreffer
             a, b = int(min(q[1] for q in v)), int(max(q[1] for q in v)) + 1
@@ -167,7 +212,58 @@ def kopfformen(blatt, dichte):
             band = (dichte[int(max(0, sy.lines[0].min() - 2 * ls)):int(sy.lines[4].max() + 2 * ls), a:b] > 0.6).any(axis=0).astype(int)
             if int((np.diff(np.concatenate([[0], band, [0]])) == 1).sum()) <= len(v):
                 gut += v
-    return gut
+                if art == "x":
+                    kreuze.append((sy, v))
+    # Vereinzelte „Kreuze“ sind meist kleine ♯ oder Vorschlagsköpfe (Skrjabin S. 19: vier); erst eine Seite mit vielen hat wirklich Kreuzköpfe
+    if sum(len(v) for _, v in kreuze) >= 8:
+        for sy, v in kreuze:
+            gut += _gestapelt(blatt, bild, dichte, sy, v)
+    return gut + [q for q in koepfe_ or () if q[0] not in ("voll", "hohl")]
+
+
+def _gestapelt(blatt, bild, dichte, sy, da):
+    """
+    Kreuze in Akkorden: Im Terzabstand ragen die Nachbarn ins Suchfenster von [kopfformen], dort fallen die meisten durch. In einem System mit
+    sicheren Kreuzen ([da]) deshalb noch einmal mit einem Fenster ohne Rand, nur genau auf einer Stufe.
+    """
+    import cv2
+
+    ls, lsx = blatt.ls, blatt.lsx
+    H, W = bild.shape[:2]
+    a, b = int(max(0, sy.xs[0] + 3 * lsx)), int(min(W, sy.xs[-1]))
+    t, u = int(max(0, sy.lines[0].min() - 4 * ls)), int(min(H, sy.lines[4].max() + 4 * ls))
+    # Vorlage aus den sicheren Kreuzen dieses Systems selbst: gleiche Schrift, gleiche Schärfe
+    w, h = max(5, int(round(0.95 * lsx))), max(5, int(round(0.8 * ls)))
+    # auf einer Linie sehen sie anders aus als im Zwischenraum (die Linie ist herausgenommen): je eine Vorlage
+    lage = [int(round(2 * (sy.y(q[1], 2) - q[2]) / sy.gap(q[1]))) % 2 for q in da]
+    r = None
+    xs = np.arange(a, b - w + 1) + (w - 1) / 2; ys = np.arange(t, u - h + 1) + (h - 1) / 2
+    mitte = np.interp(xs, sy.xs, sy.lines[2]); g = np.interp(xs, sy.xs, sy.lines[4] - sy.lines[0]) / 4
+    stufen = 2 * (mitte[None] - ys[:, None]) / g[None]
+    for art in (0, 1):
+        teile = [cv2.getRectSubPix(bild, (w, h), (q[1], q[2])) for q, l in zip(da, lage) if l == art]
+        if len(teile) < 2:
+            continue
+        s = cv2.matchTemplate(bild[t:u, a:b], np.median(np.stack(teile), axis=0).astype(np.uint8), cv2.TM_CCOEFF_NORMED)
+        s = np.where(np.round(stufen) % 2 == art, s, -1).astype(np.float32)
+        r = s if r is None else np.maximum(r, s)
+    if r is None:
+        return []
+    gross = cv2.dilate(r, np.ones((max(3, int(0.8 * ls)) | 1, max(3, int(lsx)) | 1), np.uint8))
+    neu = []
+    for y, x in sorted(np.argwhere((r >= 0.65) & (r == gross)).tolist(), key=lambda q: -r[q[0], q[1]]):
+        cx, cy = a + x + (w - 1) / 2, t + y + (h - 1) / 2
+        # ein schwächerer Treffer zählt nur im Terz- bis Quintabstand genau über oder unter einem anderen Kreuz
+        if r[y, x] < 0.72 and not any(abs(cx - q[1]) < 0.3 * lsx and 0.8 * ls < abs(cy - q[2]) < 2.3 * ls for q in da + neu):
+            continue
+        stufe = 2 * (sy.y(cx, 2) - cy) / sy.gap(cx)
+        # die Segmentierung macht aus gestapelten Kreuzen gern einen Kopf: Ist die Form sehr klar, zählt sie mehr
+        if abs(stufe - round(stufe)) > 0.36 or r[y, x] < 0.8 and dichte[min(H - 1, int(cy)), min(W - 1, int(cx))] >= 0.35:
+            continue
+        if any(abs(cx - q[1]) < 0.6 * lsx and abs(cy - q[2]) < 0.45 * ls for q in da):
+            continue
+        neu.append(("x", float(cx), float(cy), float(r[y, x]), sy))
+    return neu
 
 
 def koepfe(voices, feld):
@@ -179,7 +275,11 @@ def koepfe(voices, feld):
     blatt = feld.blatt
     lsx, H, W = blatt.lsx, *blatt.gray.shape[:2]
     out = zeilen(voices, feld)
-    feld.formen = kopfformen(blatt, feld.dichte)
+    import vomblatt_schlag
+
+    feld.schlag = vomblatt_schlag.systeme(blatt)
+    feld.schlagkoepfe = []
+    feld.formen = kopfformen(blatt, feld.dichte, feld.schlag, feld.schlagkoepfe)
     for _, x, y, _, _ in feld.formen:   # damit die Zuordnung sie findet wie jeden anderen Kopf
         cv2.ellipse(feld.dichte, (int(round(x)), int(round(y))), (max(1, int(0.35 * lsx)), max(1, int(0.3 * blatt.ls))), 0, 0, 360, 1.0, -1)
     schritt = max(1, int(lsx / 5))
@@ -451,6 +551,66 @@ def _vor_sehen(blatt, lagen, dichte=None):
     return out
 
 
+VIERTEL = {"viertelkreuz": 1, "viertelbe": -1, "dreikreuz": 3, "dreibe": -3}   # Vierteltöne über bzw. unter dem Stammton
+
+
+def vierteltoene(voices, blatt, dichte=None):
+    """
+    Vierteltonzeichen (halbes ♯, dreistrichiges ♯, gespiegeltes ♭, ♭ mit gespiegeltem ♭) kennt homr nicht. Sie gelten nur, wenn auf dem Blatt
+    mindestens sechs davon klar zu sehen sind und halb so viele wie gewöhnliche – einzelne sind eher unscharf gedruckte ♯ und ♭. An die Note kommt „viertel“ (Vierteltöne gegenüber dem Stammton).
+    """
+    from vomblatt_eye import lesen, vor_patch
+    from vomblatt_omr import _ALTER_LIFT, _LIFT_ALTER
+
+    noten = [s for seq in voices for s in seq if _note(s) and getattr(s, "lage", None) and s.lage.sicher and "G" not in s.rhythm and not getattr(s, "schlag", False)]
+    stellen, bilder = [], []
+    for n, s in enumerate(noten):
+        l = s.lage
+        for dx in np.arange(1.0, 2.7, 0.2):
+            x, y = int(l.x - dx * blatt.lsx), int(l.y)
+            if dichte is not None and 0 <= x < dichte.shape[1] and 0 <= y < dichte.shape[0] and dichte[y, x] > 0.45:
+                continue
+            p = vor_patch(blatt.gray, l.x - dx * blatt.lsx, l.y, blatt.lsx, l.system.gap(l.x))
+            if p is not None:
+                stellen.append(n); bilder.append(p)
+    summe = {}
+    for n, (art, p, pr) in zip(stellen, lesen("viertel", bilder)):
+        q = summe.setdefault(n, {})
+        for k, v in pr.items():
+            if k != "nichts" and v >= 0.5:
+                q.setdefault(k, []).append(v)
+    gesehen = {}
+    for n, q in summe.items():
+        if not q:
+            continue
+        # das Zeichen, das an den meisten Stellen klar zu sehen ist
+        art = max(q, key=lambda k: sum(q[k]))
+        if max(q[art]) >= 0.95 and sum(v >= 0.8 for v in q[art]) >= 2:
+            gesehen[id(noten[n])] = art
+    klar = sum(a in VIERTEL for a in gesehen.values())
+    if klar < 6 or klar * 25 < len(noten) or klar * 2 < len(gesehen) - klar:
+        return 0
+    zahl = 0
+    for seq in voices:
+        takt = {}
+        for s in seq:
+            if _ist_strich(s) or s.rhythm == "newline":
+                takt = {}
+            if not _note(s):
+                continue
+            k, art = (_hand(s), s.pitch), gesehen.get(id(s))
+            if art in VIERTEL:
+                takt[k] = VIERTEL[art]
+                zahl += 1
+            elif art is not None or s.lift not in ("_", "", None) and _LIFT_ALTER.get(s.lift, 0) * 2 != takt.get(k, 99):
+                if art in ALTER:
+                    s.lift, s.gesehen = _ALTER_LIFT[ALTER[art]], True
+                takt.pop(k, None)
+            if k in takt:   # gilt wie jedes Vorzeichen bis zum Taktende
+                s.viertel, s.gesehen, s.lift = takt[k], True, _ALTER_LIFT[int(takt[k] / 2)]
+    return zahl
+
+
 def vorzeichen(voices, blatt, dichte=None):
     """
     Doppelkreuz und Doppel-♭ kennt homr zwar, liest sie aber fast nie; auch ein ♮ geht öfter verloren. Wo das Auge an der Note klar ein
@@ -687,6 +847,7 @@ def fehlende_striche(voices, zeilen_, feld, balken):
     from collections import Counter
 
     from homr.transformer.vocabulary import EncodedSymbol
+    from vomblatt_unscharf import unscharf
 
     blatt, zahl = feld.blatt, 0
     striche = feld.striche = _striche(blatt, balken)
@@ -714,6 +875,48 @@ def fehlende_striche(voices, zeilen_, feld, balken):
     def klingt(seq, g):
         return any(seq[i].rhythm.startswith(("note", "rest")) for i in g)
 
+    def gesehene_striche(vi, seq, t, lang, soll):
+        """
+        Mehrere Takte ohne Strich, einzelne Notenwerte darin falsch gelesen: Dann geht die Zählung nicht auf. Die Striche, die homr im Bild
+        gefunden hat, gelten trotzdem, wenn sie das Stück in lauter Takte von ungefähr der richtigen Länge teilen.
+        """
+        if lang < soll * Fraction(16, 10):
+            return []
+        schnitte, vorige = [], None      # vorige = (Zeile, größtes x der Gruppe)
+        matt = unscharf(feld)
+
+        def steht(z, x):
+            # Hälse von Kreuzköpfen gelten bei homr als Taktstriche: Ein echter läuft von der obersten bis zur untersten Linie
+            row = [s for s in z.systeme if s is not None]
+            return matt or max(_senkrecht(blatt, row, x + d) for d in range(-3, 4)) >= 0.85
+
+        for n, g in enumerate(t):
+            if seq[g[0]].rhythm == "newline":
+                if vorige is not None:
+                    schnitte.append(n)
+                vorige = None
+                continue
+            if not klingt(seq, g):
+                continue
+            z = next((q for q in zeilen_ if q.vi == vi and q.a <= g[0] <= q.e), None)
+            system = next((s for s in z.systeme if s is not None), None) if z else None
+            xs = [x for i in g for x in [ort(seq[i])] if x is not None]
+            if system is None or not xs:
+                continue
+            if vorige is not None and vorige[0] is z and any(vorige[1] + 0.4 * blatt.lsx < x < min(xs) + 0.2 * blatt.lsx and steht(z, x) for x in striche[system.row][1:-1]):
+                schnitte.append(n)
+            vorige = (z, max(xs))
+        grenzen = [0] + schnitte + [len(t)]
+        teile = [laenge(seq, t[a:b]) or 0 for a, b in zip(grenzen, grenzen[1:])]
+        if schnitte and not teile[-1]:
+            schnitte.pop(); teile.pop()
+        # auf unscharfen Fotos fehlen den Noten oft noch Punkte, und Halbe stehen als Viertel da (vomblatt_unscharf sieht danach nach)
+        if schnitte and matt and all(soll * Fraction(3, 10) <= l <= 2 * soll for l in teile):
+            return [t[n][0] for n in schnitte]
+        if schnitte and all(soll * Fraction(6, 10) <= l <= soll * Fraction(14, 10) for l in teile) and abs(lang - len(teile) * soll) <= soll * Fraction(len(teile), 5):
+            return [t[n][0] for n in schnitte]
+        return []
+
     for vi, seq in enumerate(voices):
         alle = takte(seq)
         laengen = [laenge(seq, t) for t in alle]
@@ -725,7 +928,7 @@ def fehlende_striche(voices, zeilen_, feld, balken):
             soll = max(nah, key=lambda l: (nah[l] + 0.2 * zaehlt[l], -l))
             if nah[soll] < 3 or laengen[k] < soll * Fraction(5, 4):
                 continue
-            seit = 0      # ab dieser Gruppe zählt der laufende Takt
+            seit, vorher = 0, len(neu)      # seit = ab dieser Gruppe zählt der laufende Takt
             for n in range(1, len(t)):
                 if not klingt(seq, t[n]) and seq[t[n][0]].rhythm != "newline":
                     continue
@@ -763,6 +966,9 @@ def fehlende_striche(voices, zeilen_, feld, balken):
                     neu.append(t[n - 1][0]); seit = n - 1   # voll war der Takt schon eine Note früher: homr hat sie zu weit links verortet
                 elif gut:
                     neu.append(t[n][0]); seit = n
+            gesehene = gesehene_striche(vi, seq, t, laengen[k], soll) if len(neu) == vorher else []
+            if gesehene:
+                neu += gesehene; print(f"Taktstriche ergänzt, die im Bild stehen (Takt {k + 1}): {len(gesehene)}", file=sys.stderr)
         for i in sorted(set(neu), reverse=True):
             seq.insert(i, EncodedSymbol("barline"))
         zahl += len(set(neu))
@@ -803,7 +1009,9 @@ def _strichart(blatt, row, x):
         return None
     laenge, luecke = aus - an, an[1:] - aus[:-1]
     # gleichmäßig: gleich lange Striche, gleich weite Lücken (Ränder dürfen angeschnitten sein)
-    if len(row) > 1 and (laenge[1:-1].max() > 2.2 * max(1, laenge[1:-1].min()) or luecke.max() > 2.2 * max(1, luecke.min())):
+    # ein blasser Taktstrich zerfällt im Foto in ungleiche Stücke; am einzelnen System schneiden die Notenlinien mit
+    spiel = 2.2 if len(row) > 1 else 3.0
+    if laenge[1:-1].max() > spiel * max(1, laenge[1:-1].min()) or luecke.max() > spiel * max(1, luecke.min()):
         return None
     return "dashed" if np.median(laenge) >= 0.42 * ls else "dotted"
 
@@ -1122,6 +1330,16 @@ def _patch_erzeuger():
         if getattr(s, "kopfform", None) and x.find("notehead") is None:
             h = ET.Element("notehead"); h.text = s.kopfform
             x.insert(next((i + 1 for i, c in enumerate(x) if c.tag == "type"), len(x)), h)
+        if getattr(s, "viertel", None) and x.find("pitch") is not None:
+            q = x.find("pitch")
+            a = q.find("alter")
+            if a is None:
+                a = ET.Element("alter"); q.insert(1, a)
+            a.text = str(s.viertel / 2)
+            for v in x.findall("accidental"):
+                x.remove(v)
+        if getattr(s, "schlag", False):
+            x.set("notescan-schlag", "1")
         if getattr(s, "ganzer_takt", False) and x.find("rest") is not None:
             x.find("rest").set("measure", "yes")
         if getattr(s, "verz", None):
@@ -1169,13 +1387,24 @@ def ergaenzen(root):
         if text:
             vomblatt_verz.eintragen(n, text)
     for part in root.iter("part"):
+        trommeln = [n for n in part.iter("note") if n.attrib.pop("notescan-schlag", None)]
+        if len(trommeln) * 2 > sum(1 for _ in part.iter("note")):
+            for a in part.iter("attributes"):
+                for c in a.findall("clef"):
+                    c.find("sign").text = "percussion"
+                for f in a.findall("key/fifths"):
+                    f.text = "0"
         offen = {}
         for m in part.findall("measure"):
-            strich, takt = None, None
+            strich, takt, halt = None, None, None
             for n in m.findall("note"):
                 strich, takt = n.attrib.pop("notescan-strich", None) or strich, n.attrib.pop("notescan-takt", None) or takt
+                halt = n.attrib.pop("notescan-strichfermate", halt)
             if strich and not any(b.get("location", "right") == "right" for b in m.findall("barline")):
                 ET.SubElement(ET.SubElement(m, "barline", location="right"), "bar-style").text = strich
+            if halt is not None:
+                b = next((b for b in m.findall("barline") if b.get("location", "right") == "right"), None)
+                ET.SubElement(b if b is not None else ET.SubElement(m, "barline", location="right"), "fermata").text = halt
             for t in m.iter("time"):
                 if takt and (t.findtext("beats"), t.findtext("beat-type")) == (("4", "4") if takt == "common" else ("2", "2")):
                     t.set("symbol", takt)

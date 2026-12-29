@@ -1,0 +1,7 @@
+• Klavier: Beide Hände bleiben zusammen, auch wenn der linke Rand auf dem Foto fehlt.
+• Unscharfe und schräge Fotos werden deutlich besser gelesen. Die Kamera warnt bei Unschärfe.
+• Neu: Schlagzeugnoten, Vierteltöne, Cluster.
+• Weniger Fehler bei Schlüsselwechseln, Haltebögen und Kreuzköpfen.
+• Transponieren (Pro): Feinstimmung in Cent.
+
+Die Erkennung verbessert sich für neu fotografierte Seiten.

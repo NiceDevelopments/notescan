@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import com.nicedevelopments.vomblatt.model.Drums
 import com.nicedevelopments.vomblatt.model.Instrument
 import com.nicedevelopments.vomblatt.model.Performance
 import com.nicedevelopments.vomblatt.model.PlayNote
@@ -41,7 +42,7 @@ class PianoEngine(context: Context) {
     private var perf: Performance? = null
     private var tick = 0.0
     private var nextIdx = 0
-    private var sounds = Sounds()
+    @Volatile private var sounds = Sounds()
     /** Klingende Tonhöhe je Ton von [perf] mit den Klängen [sounds]. */
     private var voicing = IntArray(0)
     private var band: List<PlayNote> = emptyList()
@@ -68,6 +69,8 @@ class PianoEngine(context: Context) {
     /** Stumme Stimmen eines mehrstimmigen Satzes (Systeme). */
     @Volatile var muted: Set<Int> = emptySet()
     @Volatile var metronome = false
+    /** Feinstimmung in Cent; wirkt sofort, auch auf klingende Töne. Schlagzeug und Metronom bleiben, wie sie sind. */
+    @Volatile var tuning = 0
     /** Vor dem Start einen Takt vorzählen. */
     @Volatile var withCountIn = false
     @Volatile var loop: IntRange? = null
@@ -179,9 +182,18 @@ class PianoEngine(context: Context) {
     fun seek(t: Int) = post { countIn = 0; stopAll(fast = true); seekInternal(t.toDouble()) }
 
     /** Einzelnen Ton sofort anspielen, z. B. beim Antippen einer Note. */
-    fun preview(midi: Int, staff: Int = 0, velocity: Int = 80, seconds: Double = 0.9) = post {
-        val inst = sounds.of(staff)
-        startNote(inst, Sounds.fit(midi, inst), velocity, endTick = Double.NaN, staff = -1, releaseAfterFrames = (seconds * sr).toInt())
+    fun preview(note: com.nicedevelopments.vomblatt.model.Note, staff: Int = 0, velocity: Int = 80, seconds: Double = 0.9) = post {
+        val inst = if (note.drum > 0) Instrument.DRUMS else sounds.of(staff)
+        startNote(inst, if (note.drum > 0) note.drum else Sounds.fit(note.key, inst), velocity, endTick = Double.NaN, staff = -1, releaseAfterFrames = (seconds * sr).toInt(), cents = note.micro * 50)
+    }
+
+    /** Lädt die Aufnahme für [referenceTone] – sonst bliebe der erste Vergleichston stumm. Nicht im Audio-Thread aufrufen. */
+    fun prepareReference() { val inst = sounds.of(0); bank.preload(setOf(inst to Sounds.fit(69, inst))) }
+
+    /** Vergleichston a′ im Klang des Stücks, zum Feinstimmen ohne laufende Wiedergabe. */
+    fun referenceTone() = post {
+        val inst = sounds.of(0)
+        startNote(inst, Sounds.fit(69, inst), 80, endTick = Double.NaN, staff = -1, releaseAfterFrames = (1.4 * sr).toInt())
     }
 
     private fun post(cmd: () -> Unit) {
@@ -309,7 +321,7 @@ class PianoEngine(context: Context) {
                 val n = notes[i]
                 if ((n.staff == 0 && !playRight) || (n.staff == 1 && !playLeft) || (n.staff >= 2 && !playVoice) || n.staff in muted) continue
                 val midi = voicing[i]
-                if (midi != Sounds.SILENT) startNote(sounds.of(n.staff), midi, n.velocity, (n.tick + n.length).toDouble(), n.staff, 0)
+                if (midi != Sounds.SILENT) startNote(sounds.of(n), midi, n.velocity, (n.tick + n.length).toDouble(), n.staff, 0, cents = n.cents)
             }
             while (nextBand < band.size && band[nextBand].tick < end) {
                 val n = band[nextBand++]
@@ -393,7 +405,7 @@ class PianoEngine(context: Context) {
         else -> 0.16
     }
 
-    private fun startNote(inst: Instrument, midi: Int, velocity: Int, endTick: Double, staff: Int, releaseAfterFrames: Int, level: Float = 1f, delay: Int = 0) {
+    private fun startNote(inst: Instrument, midi: Int, velocity: Int, endTick: Double, staff: Int, releaseAfterFrames: Int, level: Float = 1f, delay: Int = 0, cents: Int = 0) {
         val root = inst.rootFor(midi)
         // Anschlagstufen überblenden: leise ↔ mittel ↔ kräftig
         val v = velocity.coerceIn(1, 127)
@@ -409,12 +421,14 @@ class PianoEngine(context: Context) {
         val b = if (lb == la) null else (bank.get(inst, root, lb) ?: run { bank.requestAsync(inst, root, lb); null })
         // Gleicher Ton erneut angeschlagen: alte Stimme schnell abdämpfen
         for (o in voices) if (o.active && o.midi == midi && o.inst == inst && !o.releasing && (o.staff >= Sounds.BAND_CHORDS) == (staff >= Sounds.BAND_CHORDS)) o.release(0.05)
+        // die geschlossene Hi-Hat bringt die offene zum Schweigen
+        if (inst == Instrument.DRUMS && midi in Drums.HIHAT) for (o in voices) if (o.active && o.inst == inst && o.midi in Drums.HIHAT) o.release(0.03)
         val voice = voices.firstOrNull { !it.active } ?: voices.minByOrNull { it.env * (if (it.releasing) 0.1f else 1f) }!!
         // Alle Aufnahmen sind auf einen Pegel gebracht; die Lautstärke kommt für jedes Instrument gleich aus der Anschlagstärke
         val fine = 10.0.pow((v - 70) * Sounds.DYNAMIC_DB / 20)
         voice.start(
             a, b, if (b == null) 0f else mix,
-            step = 2.0.pow((midi - root) / 12.0),
+            step = 2.0.pow((midi - root + cents / 100.0) / 12.0),
             gain = (fine * MASTER).toFloat() * level,
             midi = midi, endTick = endTick, staff = staff, autoRelease = releaseAfterFrames,
             releaseTau = damperTau(inst, midi), inst = inst, delay = delay,
@@ -506,6 +520,7 @@ class PianoEngine(context: Context) {
             // beide Stufen eines Klangs haben gleich viele Kanäle; bei einem Kanal steht rechts dasselbe wie links
             val ch = sa.channels; val o = ch - 1
             val from = minOf(wait, frames); wait -= from
+            val step = if (tuning == 0 || midi < 0 || inst == Instrument.DRUMS) step else step * Sounds.tuningRatio(tuning)
             val loopEnd = sa.loopEnd; val loopLength = loopEnd - sa.loopStart
             for (f in from until frames) {
                 if (loopEnd > 0 && pos >= loopEnd) pos -= loopLength

@@ -154,6 +154,7 @@
 
     <string name="err_generic_short">Beim Lesen der Noten ist etwas schiefgegangen. Bitte noch einmal versuchen.</string>
     <string name="err_no_notes">Auf dem Foto wurden keine Noten gefunden. Fotografiere das Blatt gerade von oben und gut ausgeleuchtet.</string>
+    <string name="err_tab">Auf diesem Blatt steht nur Tabulatur (TAB). NoteScan liest Noten auf fünf Linien.</string>
     <string name="err_staff">Die Notenzeilen ließen sich nicht sicher erkennen. Ein schärferes, gerades Foto hilft meistens.</string>
     <string name="err_memory">Für dieses Foto reichte der Arbeitsspeicher nicht. Bitte andere Apps schließen und noch einmal versuchen.</string>
     <string name="err_generic">Beim Lesen der Noten ist etwas schiefgegangen. Bitte noch einmal versuchen – ein gerades, gut ausgeleuchtetes Foto hilft.</string>
@@ -161,6 +162,7 @@
     <string name="err_pdf">Die PDF-Datei ließ sich nicht öffnen.</string>
     <string name="err_camera">Die Kamera ließ sich nicht starten.</string>
     <string name="err_photo_save">Das Foto ließ sich nicht speichern.</string>
+    <string name="photo_blurry">Das Foto ist unscharf, es können Noten fehlen. Am besten noch einmal aufnehmen.</string>
 
     <!-- NoteScan Pro -->
     <string name="pro_lead">Einmaliger Kauf, kein Abo. Fotografieren, Abspielen und Korrigieren bleiben kostenlos.</string>
@@ -212,6 +214,12 @@
     <string name="export_musicxml_desc">MusicXML-Datei für Notenprogramme wie MuseScore.</string>
     <string name="transpose">Transponieren</string>
     <string name="semitones">Halbtöne</string>
+    <string name="fine_tuning">Feinstimmung</string>
+    <string name="cents">Cent</string>
+    <plurals name="cents_value">
+        <item quantity="one">%s Cent</item>
+        <item quantity="other">%s Cent</item>
+    </plurals>
     <string name="higher">Höher</string>
     <string name="lower">Tiefer</string>
     <string name="apply">Übernehmen</string>
