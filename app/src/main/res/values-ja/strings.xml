@@ -9,8 +9,9 @@
     <string name="rate_question">アプリを評価しますか？</string>
     <string name="rate_yes">評価する</string>
     <string name="more_apps">Nice Developments のその他のアプリ</string>
-    <string name="app_harmonica_desc">ハーモニカの音階、コード、穴の配置。</string>
-    <string name="app_harmonichords_desc">音声ファイルのコードを判定します。</string>
+    <string name="app_harmonica_desc">どのキーでも吹く穴がすぐに見つかります。</string>
+    <string name="app_harmonichords_desc">曲を開いて、再生しながらコードを追えます。</string>
+    <string name="see_in_store">Google Play で見る</string>
     <string name="library_empty_count">まだ曲がありません</string>
     <plurals name="pieces">
         <item quantity="other">%d曲</item>

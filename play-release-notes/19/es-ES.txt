@@ -1,0 +1,4 @@
+• Metrónomo: la reproducción se bloqueaba al final de una pieza. Está corregido.
+• Bucle: al volver al inicio ya no suena la primera nota del compás siguiente.
+• Compás previo: la línea de reproducción espera a que empiece la pieza.
+• La pantalla permanece encendida tres minutos más tras el final.

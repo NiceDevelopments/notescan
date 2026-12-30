@@ -1,0 +1,4 @@
+• Metronom: Am Ende eines Stücks blieb die Wiedergabe hängen. Das ist behoben.
+• Schleife: Beim Rücksprung klingt der erste Ton des nächsten Takts nicht mehr mit.
+• Vorzählen: Der Zeitbalken wartet, bis das Stück beginnt.
+• Der Bildschirm bleibt nach dem Ende noch drei Minuten an.

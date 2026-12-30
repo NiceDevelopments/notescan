@@ -1,0 +1,4 @@
+• Metronome: playback froze at the end of a piece. This is fixed.
+• Loop: the first note of the following bar no longer sounds when jumping back.
+• Count-in: the playback line waits until the piece starts.
+• The screen stays on for three more minutes after the end.

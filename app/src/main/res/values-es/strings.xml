@@ -9,8 +9,9 @@
     <string name="rate_question">¿Valorar la app?</string>
     <string name="rate_yes">Valorar</string>
     <string name="more_apps">Más de Nice Developments</string>
-    <string name="app_harmonica_desc">Escalas, acordes y celdas para la armónica.</string>
-    <string name="app_harmonichords_desc">Detecta los acordes de un archivo de audio.</string>
+    <string name="app_harmonica_desc">Encuentra al instante las celdas correctas en cualquier tonalidad.</string>
+    <string name="app_harmonichords_desc">Abre una canción y sigue sus acordes mientras suena.</string>
+    <string name="see_in_store">Ver en Google Play</string>
     <string name="library_empty_count">Todavía no hay piezas</string>
     <plurals name="pieces">
         <item quantity="one">%d pieza</item>

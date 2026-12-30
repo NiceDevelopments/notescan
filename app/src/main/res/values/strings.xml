@@ -12,8 +12,9 @@
     <string name="rate_question">Rate the app?</string>
     <string name="rate_yes">Rate</string>
     <string name="more_apps">More from Nice Developments</string>
-    <string name="app_harmonica_desc">Scales, chords and holes for the harmonica.</string>
-    <string name="app_harmonichords_desc">Detects the chords in an audio file.</string>
+    <string name="app_harmonica_desc">Find the right holes in any key, instantly.</string>
+    <string name="app_harmonichords_desc">Open a song and watch its chords play along.</string>
+    <string name="see_in_store">View on Google Play</string>
 
     <!-- Bibliothek -->
     <string name="library_empty_count">No pieces yet</string>

@@ -9,8 +9,9 @@
     <string name="rate_question">Arvioidaanko sovellus?</string>
     <string name="rate_yes">Arvioi</string>
     <string name="more_apps">Lisää Nice Developmentsilta</string>
-    <string name="app_harmonica_desc">Asteikot, soinnut ja kanavat huuliharpulle.</string>
-    <string name="app_harmonichords_desc">Tunnistaa äänitiedoston soinnut.</string>
+    <string name="app_harmonica_desc">Löydä heti oikeat kanavat joka sävellajissa.</string>
+    <string name="app_harmonichords_desc">Avaa kappale ja seuraa sointuja soiton aikana.</string>
+    <string name="see_in_store">Katso Google Playssa</string>
     <string name="library_empty_count">Ei vielä kappaleita</string>
     <plurals name="pieces">
         <item quantity="one">%d kappale</item>

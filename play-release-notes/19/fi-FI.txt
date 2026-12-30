@@ -1,0 +1,4 @@
+• Metronomi: toisto jumittui kappaleen lopussa. Tämä on korjattu.
+• Silmukka: seuraavan tahdin ensimmäinen sävel ei enää soi alkuun palattaessa.
+• Esilasku: toistoviiva odottaa, kunnes kappale alkaa.
+• Näyttö pysyy päällä vielä kolme minuuttia lopun jälkeen.

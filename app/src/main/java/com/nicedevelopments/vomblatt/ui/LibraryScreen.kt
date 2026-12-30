@@ -409,23 +409,35 @@ private fun SettingsLink(label: String, onClick: () -> Unit) {
 private fun MoreAppsDialog(onClose: () -> Unit) {
     val ink = LocalInk.current
     val context = androidx.compose.ui.platform.LocalContext.current
+    class App(val name: String, val desc: Int, val icon: Int, val pkg: String)
     val apps = listOf(
-        Triple("Harmonica Cheatsheet", stringResource(R.string.app_harmonica_desc), "com.nicedevelopments.cheatsheet"),
-        Triple("HarmoniChords", stringResource(R.string.app_harmonichords_desc), "com.nicedevelopments.harmonichords"),
+        App("HarmoniChords", R.string.app_harmonichords_desc, R.drawable.app_harmonichords, "com.nicedevelopments.harmonichords"),
+        App("Harmonica Cheatsheet", R.string.app_harmonica_desc, R.drawable.app_cheatsheet, "com.nicedevelopments.cheatsheet"),
     )
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.more_apps), style = Type.item) },
         text = {
-            Column {
-                for ((name, desc, pkg) in apps) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (app in apps) {
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                            .clickable { PlayReview.openStore(context, pkg) }
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(ink.raised)
+                            .clickable(role = Role.Button) { PlayReview.openStore(context, app.pkg) }
+                            .padding(14.dp),
                     ) {
-                        Text(name, style = Type.item, color = ink.ink)
-                        Text(desc, style = Type.body, color = ink.ink2)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(androidx.compose.ui.res.painterResource(app.icon), null, Modifier.size(64.dp).clip(RoundedCornerShape(15.dp)))
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(app.name, style = Type.item, color = ink.ink)
+                                Text(stringResource(app.desc), style = Type.label, color = ink.ink2, modifier = Modifier.padding(top = 2.dp))
+                            }
+                        }
+                        // sieht aus wie ein Knopf, damit man das Antippen erkennt; getippt wird die ganze Karte
+                        Box(
+                            Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ink.accent).padding(vertical = 10.dp, horizontal = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(stringResource(R.string.see_in_store), style = Type.button.copy(fontSize = Type.body.fontSize), color = ink.onAccent) }
                     }
                 }
             }

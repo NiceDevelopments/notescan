@@ -9,8 +9,9 @@
     <string name="rate_question">为应用评分？</string>
     <string name="rate_yes">评分</string>
     <string name="more_apps">Nice Developments 的更多应用</string>
-    <string name="app_harmonica_desc">口琴的音阶、和弦与孔位。</string>
-    <string name="app_harmonichords_desc">识别音频文件中的和弦。</string>
+    <string name="app_harmonica_desc">任何调都能立即找到正确的孔位。</string>
+    <string name="app_harmonichords_desc">打开歌曲，边播放边看和弦。</string>
+    <string name="see_in_store">在 Google Play 上查看</string>
     <string name="library_empty_count">还没有乐曲</string>
     <plurals name="pieces">
         <item quantity="other">%d 首乐曲</item>

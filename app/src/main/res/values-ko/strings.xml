@@ -9,8 +9,9 @@
     <string name="rate_question">앱을 평가하시겠어요?</string>
     <string name="rate_yes">평가하기</string>
     <string name="more_apps">Nice Developments의 다른 앱</string>
-    <string name="app_harmonica_desc">하모니카의 음계, 코드, 구멍 배치.</string>
-    <string name="app_harmonichords_desc">오디오 파일의 코드를 인식합니다.</string>
+    <string name="app_harmonica_desc">어떤 조에서든 맞는 구멍을 바로 찾으세요.</string>
+    <string name="app_harmonichords_desc">노래를 열고 재생하면서 코드를 따라가세요.</string>
+    <string name="see_in_store">Google Play에서 보기</string>
     <string name="library_empty_count">아직 곡이 없습니다</string>
     <plurals name="pieces">
         <item quantity="other">%d곡</item>

@@ -1,0 +1,4 @@
+• Metronom: pemutaran macet di akhir lagu. Ini sudah diperbaiki.
+• Pengulangan: nada pertama birama berikutnya tidak lagi terdengar saat kembali ke awal.
+• Hitungan awal: garis pemutaran menunggu sampai lagu dimulai.
+• Layar tetap menyala tiga menit lagi setelah selesai.

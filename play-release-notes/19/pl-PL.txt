@@ -1,0 +1,4 @@
+• Metronom: na końcu utworu odtwarzanie się zawieszało. Naprawiono.
+• Pętla: przy powrocie na początek nie brzmi już pierwszy dźwięk następnego taktu.
+• Odliczanie: linia odtwarzania czeka na początek utworu.
+• Po zakończeniu ekran pozostaje włączony jeszcze przez trzy minuty.

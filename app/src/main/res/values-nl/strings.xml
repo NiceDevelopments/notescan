@@ -9,8 +9,9 @@
     <string name="rate_question">App beoordelen?</string>
     <string name="rate_yes">Beoordelen</string>
     <string name="more_apps">Meer van Nice Developments</string>
-    <string name="app_harmonica_desc">Toonladders, akkoorden en kanalen voor de mondharmonica.</string>
-    <string name="app_harmonichords_desc">Herkent de akkoorden in een audiobestand.</string>
+    <string name="app_harmonica_desc">Vind meteen de juiste kanalen in elke toonsoort.</string>
+    <string name="app_harmonichords_desc">Open een nummer en volg de akkoorden tijdens het afspelen.</string>
+    <string name="see_in_store">Bekijken op Google Play</string>
     <string name="library_empty_count">Nog geen stukken</string>
     <plurals name="pieces">
         <item quantity="one">%d stuk</item>

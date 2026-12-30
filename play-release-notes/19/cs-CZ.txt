@@ -1,0 +1,4 @@
+• Metronom: na konci skladby se přehrávání zaseklo. To je opraveno.
+• Smyčka: při návratu na začátek už nezazní první tón následujícího taktu.
+• Odpočítání: přehrávací čára čeká, až skladba začne.
+• Obrazovka zůstane po skončení zapnutá ještě tři minuty.

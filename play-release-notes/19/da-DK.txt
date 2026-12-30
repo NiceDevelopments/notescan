@@ -1,0 +1,4 @@
+• Metronom: afspilningen frøs i slutningen af et stykke. Det er rettet.
+• Løkke: den første tone i næste takt lyder ikke længere, når løkken starter forfra.
+• Indtælling: afspilningslinjen venter, til stykket begynder.
+• Skærmen forbliver tændt i tre minutter mere efter slutningen.

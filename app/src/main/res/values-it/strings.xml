@@ -9,8 +9,9 @@
     <string name="rate_question">Valutare l’app?</string>
     <string name="rate_yes">Valuta</string>
     <string name="more_apps">Altro da Nice Developments</string>
-    <string name="app_harmonica_desc">Scale, accordi e fori per l’armonica.</string>
-    <string name="app_harmonichords_desc">Riconosce gli accordi in un file audio.</string>
+    <string name="app_harmonica_desc">Trova subito i fori giusti in ogni tonalità.</string>
+    <string name="app_harmonichords_desc">Apri un brano e segui gli accordi durante l’ascolto.</string>
+    <string name="see_in_store">Vedi su Google Play</string>
     <string name="library_empty_count">Ancora nessun brano</string>
     <plurals name="pieces">
         <item quantity="one">%d brano</item>

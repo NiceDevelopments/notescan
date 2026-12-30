@@ -9,8 +9,9 @@
     <string name="rate_question">App bewerten?</string>
     <string name="rate_yes">Bewerten</string>
     <string name="more_apps">Mehr von Nice Developments</string>
-    <string name="app_harmonica_desc">Tonleitern, Akkorde und Kanzellen für die Mundharmonika.</string>
-    <string name="app_harmonichords_desc">Erkennt die Akkorde in einer Audiodatei.</string>
+    <string name="app_harmonica_desc">Finde in jeder Tonart sofort die passenden Löcher.</string>
+    <string name="app_harmonichords_desc">Song öffnen und die Akkorde beim Abspielen mitlesen.</string>
+    <string name="see_in_store">Bei Google Play ansehen</string>
 
     <string name="library_empty_count">Noch keine Stücke</string>
     <plurals name="pieces">

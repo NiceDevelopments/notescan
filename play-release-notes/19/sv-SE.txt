@@ -1,0 +1,4 @@
+• Metronom: uppspelningen hängde sig i slutet av ett stycke. Det är åtgärdat.
+• Loop: första tonen i nästa takt hörs inte längre vid återhoppet.
+• Inräkning: uppspelningslinjen väntar tills stycket börjar.
+• Skärmen förblir tänd i tre minuter till efter slutet.

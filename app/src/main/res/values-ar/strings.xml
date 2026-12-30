@@ -9,8 +9,9 @@
     <string name="rate_question">تقييم التطبيق؟</string>
     <string name="rate_yes">قيّم</string>
     <string name="more_apps">المزيد من Nice Developments</string>
-    <string name="app_harmonica_desc">سلالم وكوردات وثقوب للهارمونيكا.</string>
-    <string name="app_harmonichords_desc">يتعرّف على الكوردات في ملف صوتي.</string>
+    <string name="app_harmonica_desc">اعثر فورًا على الثقوب المناسبة في أي مقام.</string>
+    <string name="app_harmonichords_desc">افتح أغنية وتابع كورداتها أثناء التشغيل.</string>
+    <string name="see_in_store">عرض على Google Play</string>
     <string name="library_empty_count">لا توجد مقطوعات بعد</string>
     <plurals name="pieces">
         <item quantity="zero">لا مقطوعات</item>

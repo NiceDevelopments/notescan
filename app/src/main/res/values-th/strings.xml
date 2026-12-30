@@ -9,8 +9,9 @@
     <string name="rate_question">ให้คะแนนแอปไหม</string>
     <string name="rate_yes">ให้คะแนน</string>
     <string name="more_apps">แอปอื่นจาก Nice Developments</string>
-    <string name="app_harmonica_desc">สเกล คอร์ด และช่องเป่าสำหรับฮาร์โมนิกา</string>
-    <string name="app_harmonichords_desc">ตรวจจับคอร์ดในไฟล์เสียง</string>
+    <string name="app_harmonica_desc">หาช่องที่ถูกต้องได้ทันทีในทุกคีย์</string>
+    <string name="app_harmonichords_desc">เปิดเพลงแล้วดูคอร์ดไปพร้อมกับการเล่น</string>
+    <string name="see_in_store">ดูใน Google Play</string>
     <string name="library_empty_count">ยังไม่มีเพลง</string>
     <plurals name="pieces">
         <item quantity="other">%d เพลง</item>

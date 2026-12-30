@@ -9,8 +9,9 @@
     <string name="rate_question">Оценить приложение?</string>
     <string name="rate_yes">Оценить</string>
     <string name="more_apps">Ещё от Nice Developments</string>
-    <string name="app_harmonica_desc">Гаммы, аккорды и отверстия для губной гармоники.</string>
-    <string name="app_harmonichords_desc">Распознаёт аккорды в аудиофайле.</string>
+    <string name="app_harmonica_desc">Сразу находите нужные отверстия в любой тональности.</string>
+    <string name="app_harmonichords_desc">Откройте песню и следите за аккордами во время воспроизведения.</string>
+    <string name="see_in_store">Посмотреть в Google Play</string>
     <string name="library_empty_count">Пока нет пьес</string>
     <plurals name="pieces">
         <item quantity="one">%d пьеса</item>

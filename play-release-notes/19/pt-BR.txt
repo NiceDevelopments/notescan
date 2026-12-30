@@ -1,0 +1,4 @@
+• Metrônomo: a reprodução travava no fim da peça. Isso foi corrigido.
+• Loop: a primeira nota do compasso seguinte não soa mais ao voltar ao início.
+• Contagem inicial: a linha de reprodução espera a peça começar.
+• A tela fica ligada por mais três minutos após o fim.

@@ -1,0 +1,4 @@
+• Metronoom: aan het einde van een stuk liep het afspelen vast. Dat is opgelost.
+• Lus: bij het terugspringen klinkt de eerste noot van de volgende maat niet meer mee.
+• Aftellen: de afspeellijn wacht tot het stuk begint.
+• Het scherm blijft na het einde nog drie minuten aan.

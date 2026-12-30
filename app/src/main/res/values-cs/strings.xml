@@ -9,8 +9,9 @@
     <string name="rate_question">Ohodnotit aplikaci?</string>
     <string name="rate_yes">Ohodnotit</string>
     <string name="more_apps">Další od Nice Developments</string>
-    <string name="app_harmonica_desc">Stupnice, akordy a kanálky pro foukací harmoniku.</string>
-    <string name="app_harmonichords_desc">Rozpozná akordy ve zvukovém souboru.</string>
+    <string name="app_harmonica_desc">Najdi hned správné kanálky v každé tónině.</string>
+    <string name="app_harmonichords_desc">Otevři skladbu a sleduj akordy při přehrávání.</string>
+    <string name="see_in_store">Zobrazit na Google Play</string>
     <string name="library_empty_count">Zatím žádné skladby</string>
     <plurals name="pieces">
         <item quantity="one">%d skladba</item>

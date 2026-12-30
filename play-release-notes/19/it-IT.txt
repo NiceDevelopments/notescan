@@ -1,0 +1,4 @@
+• Metronomo: alla fine di un brano la riproduzione si bloccava. Ora è corretto.
+• Loop: al ritorno all’inizio non suona più la prima nota della battuta successiva.
+• Battuta di preparazione: la linea di riproduzione attende l’inizio del brano.
+• Lo schermo resta acceso altri tre minuti dopo la fine.

@@ -204,12 +204,7 @@ fun PieceScreen(
         applySounds(perf, sounds)
     }
     val playing by engine.playing.collectAsState()
-    // Beim Mitlesen soll das Display nicht ausgehen
-    val hostView = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.runtime.DisposableEffect(playing) {
-        hostView.keepScreenOn = playing
-        onDispose { hostView.keepScreenOn = false }
-    }
+    KeepAwake(playing)
     PlaybackGuard(engine, playing)
     // Flüssige Anzeige: pro Bild mit Tempo-Geschwindigkeit fortschreiben, sanft an die Audio-Position
     // angleichen. Der Audio-Thread meldet seine Position nur schubweise – direkt angezeigt ruckelt es.
@@ -221,12 +216,7 @@ fun PieceScreen(
             val before = pos
             val target = engine.heardAt(now)
             if (playing && last != 0L) {
-                val predicted = pos + (now - last) / 1e9 * engine.bpm * TPQ / 60.0
-                // Sprung (Spulen, Schleife) – zurück auch bei ganz kurzen Schleifen erkennen
-                pos = if (target - predicted > TPQ * 1.5 || target < pos - TPQ / 2.0) target
-                // nur ganz sanft nachführen und nie rückwärts – sonst wackelt der Balken; nie dem Gehörten vorauslaufen
-                // (beim Start ist der erste Ton erst nach der Ausgabeverzögerung zu hören)
-                else maxOf(pos, minOf(predicted + (target - predicted) * 0.02, target + TPQ / 12.0))
+                pos = com.nicedevelopments.vomblatt.audio.shownNext(pos, target, (now - last) / 1e9 * engine.bpm * TPQ / 60.0, engine.waiting)
             } else pos = target
             if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG && playing && last != 0L) {
                 val v = (pos - before) / ((now - last) / 1e9 * engine.bpm * TPQ / 60.0)

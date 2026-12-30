@@ -1,0 +1,4 @@
+• Métronome : la lecture se bloquait à la fin d’un morceau. C’est corrigé.
+• Boucle : la première note de la mesure suivante ne sonne plus lors du retour au début.
+• Décompte : la ligne de lecture attend le début du morceau.
+• L’écran reste allumé trois minutes de plus après la fin.

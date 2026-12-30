@@ -87,6 +87,9 @@ class PianoEngine(context: Context) {
     private class Heard(val tick: Double, val nano: Long, val rate: Double, val limit: Double)
     @Volatile private var heard = Heard(0.0, 0L, 0.0, 0.0)
 
+    /** Es läuft, aber das Stück steht noch: Vorzählen oder die Zeit, bis der erste Ton aus dem Lautsprecher kommt. */
+    val waiting: Boolean get() = playingFlag && heard.rate <= 0.0
+
     /** Hörposition genau zum Bild [nano]: seit der letzten Meldung im selben Tempo weitergerechnet, nie über das Erzeugte hinaus. */
     fun heardAt(nano: Long): Double {
         val h = heard
@@ -256,7 +259,7 @@ class PianoEngine(context: Context) {
         if (tsCount++ % 16 == 0 && track.getTimestamp(ts)) { tsFrame = ts.framePosition; tsNano = ts.nanoTime }
         val presented = if (tsFrame >= 0) tsFrame + ((System.nanoTime() - tsNano) * sr / 1e9).toLong()
         else framesWritten - latencyFrames
-        if (!playingFlag) { positionTick = tick; return }
+        if (!playingFlag) { stand(tick); return }
         if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG && tsCount % 700 == 1) android.util.Log.d("VomBlatt",
             "Hörposition: erzeugt %.1f, hörbar %.1f Ticks, Verzug %.0f ms (Zeitstempel %s)".format(
                 tick, positionTick, (tick - positionTick) / ticksPerFrame() / sr * 1000, if (tsFrame >= 0) "ja" else "nein"))
@@ -265,14 +268,17 @@ class PianoEngine(context: Context) {
         for (k in 1..n) {
             val i = (histN - k) % HIST
             if (histFrame[i] <= presented) {
-                if (!histPlaying[i]) { positionTick = histTick[i]; return }
+                if (!histPlaying[i]) { stand(histTick[i]); return }
                 positionTick = (histTick[i] + (presented - histFrame[i]) * histTpf[i]).coerceAtMost(tick)
                 heard = Heard(positionTick, System.nanoTime(), histTpf[i] * sr / 1e9, tick)
                 return
             }
         }
-        positionTick = histTick[(histN - n) % HIST].coerceAtLeast(0.0)
+        stand(histTick[(histN - n) % HIST].coerceAtLeast(0.0))
     }
+
+    /** Die Hörposition steht bei [t]; ein Tempo von vorher gilt nicht mehr, sonst liefe die Anzeige beim Vorzählen los. */
+    private fun stand(t: Double) { positionTick = t; heard = Heard(t, System.nanoTime(), 0.0, t) }
 
     // Vorzähler (nur Audio-Thread): Länge, Position, nächster Schlag und Taktlänge in Ticks
     private var countIn = 0
@@ -308,29 +314,32 @@ class PianoEngine(context: Context) {
         }
         if (playingFlag) {
             val end = tick + chunk * tpf
+            val lp = loop
+            // Was genau am Schleifenende beginnt, gehört schon zum nächsten Takt: Es klänge sonst bei jedem Rücksprung kurz an
+            val edge = if (lp != null) minOf(end, lp.last.toDouble()) else end
             val notes = p.notes
-            while (nextPedal < p.pedals.size && p.pedals[nextPedal].tick < end) {
+            while (nextPedal < p.pedals.size && p.pedals[nextPedal].tick < edge) {
                 when (p.pedals[nextPedal++].type) {
                     com.nicedevelopments.vomblatt.model.PedalType.DOWN -> pedalDown = true
                     com.nicedevelopments.vomblatt.model.PedalType.CHANGE -> { releaseSustained(); pedalDown = true }
                     com.nicedevelopments.vomblatt.model.PedalType.UP -> { pedalDown = false; releaseSustained() }
                 }
             }
-            while (nextIdx < notes.size && notes[nextIdx].tick < end) {
+            while (nextIdx < notes.size && notes[nextIdx].tick < edge) {
                 val i = nextIdx++
                 val n = notes[i]
                 if ((n.staff == 0 && !playRight) || (n.staff == 1 && !playLeft) || (n.staff >= 2 && !playVoice) || n.staff in muted) continue
                 val midi = voicing[i]
                 if (midi != Sounds.SILENT) startNote(sounds.of(n), midi, n.velocity, (n.tick + n.length).toDouble(), n.staff, 0, cents = n.cents)
             }
-            while (nextBand < band.size && band[nextBand].tick < end) {
+            while (nextBand < band.size && band[nextBand].tick < edge) {
                 val n = band[nextBand++]
                 val inst = sounds.of(n.staff)
                 startNote(inst, n.midi, n.velocity, (n.tick + n.length).toDouble(), n.staff, 0,
                     if (n.staff == Sounds.BAND_BASS) bandMix.second else bandMix.first, n.delayMs * sr / 1000)
             }
             if (metronome) {
-                while (nextBeat < end) {
+                while (nextBeat < edge) {
                     val pm = p.playedAt(nextBeat.toInt())
                     val beatTicks = pm?.beatTicks ?: TPQ
                     val first = pm != null && pm.lead == 0 && nextBeat.toInt() == pm.tick
@@ -344,15 +353,15 @@ class PianoEngine(context: Context) {
                 else v.release(damperTau(v.inst, v.midi))
             }
             tick = end
-            val lp = loop
             if (lp != null && tick >= lp.last) {
                 stopAll(fast = false)
                 seekInternal(lp.first.toDouble())
             } else if (tick >= p.totalTicks) {
                 // gehaltene Klänge hören mit dem Stück auf, der Rest klingt aus
                 for (v in voices) if (v.active && v.inst.held && v.staff >= 0 && !v.releasing) v.release(v.inst.damp)
-                playingFlag = false; _playing.value = false
                 tick = p.totalTicks.toDouble()
+                stand(tick) // vor dem Umschalten: die Anzeige liest danach nur noch einmal
+                playingFlag = false; _playing.value = false
             }
         }
     }
@@ -367,27 +376,13 @@ class PianoEngine(context: Context) {
         nextPedal = pl
         pedalDown = pl > 0 && p.pedals[pl - 1].type != com.nicedevelopments.vomblatt.model.PedalType.UP
         nextBeat = nextBeatAfter(p, tick)
-        positionTick = tick
+        stand(tick)
     }
 
     private fun firstFrom(notes: List<PlayNote>, t: Double): Int {
         var lo = 0; var hi = notes.size
         while (lo < hi) { val mid = (lo + hi) / 2; if (notes[mid].tick < t) lo = mid + 1 else hi = mid }
         return lo
-    }
-
-    /** Nächster Schlag ab t (inklusive), passend zur Taktart des jeweiligen Takts. */
-    private fun nextBeatAfter(p: Performance, t: Double): Double {
-        val pm = p.playedAt(t.toInt()) ?: return t
-        // In notierter Zeit rechnen, damit Schläge bei Fermaten mit warten
-        val rel = pm.toNotated(kotlin.math.ceil(t - pm.tick).toInt())
-        // im Auftakt liegen die Schläge so, dass der nächste volle Takt mit einer Eins beginnt
-        val shift = pm.lead % pm.beatTicks
-        val k = (rel + shift + pm.beatTicks - 1) / pm.beatTicks
-        var notated = k * pm.beatTicks - shift
-        // In gedehnten Abschnitten können mehrere gespielte Ticks auf denselben notierten fallen
-        while (notated < pm.notatedLength && pm.tick + pm.toPlayed(notated) < t) notated += pm.beatTicks
-        return if (notated >= pm.notatedLength) (pm.tick + pm.length).toDouble() else (pm.tick + pm.toPlayed(notated)).toDouble()
     }
 
     private fun releaseSustained() {
