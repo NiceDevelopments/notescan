@@ -1,0 +1,4 @@
+• Correção: alongar uma nota não apaga mais outras, as notas novas ficam exatamente onde você as coloca, e as tercinas continuam tercinas.
+• A linha de reprodução passa mais cedo para a pauta seguinte.
+• Contagem inicial: a visualização desliza logo para o início.
+• Câmera: a última página não se perde mais ao confirmar rapidamente.

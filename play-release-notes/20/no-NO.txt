@@ -1,0 +1,4 @@
+• Redigering: å forlenge en note fjerner ikke lenger andre, nye noter havner nøyaktig der du setter dem, trioler forblir trioler.
+• Avspillingslinjen går tidligere til neste linje.
+• Innteling: visningen glir straks til starten.
+• Kamera: siste side går ikke lenger tapt når du bekrefter raskt.

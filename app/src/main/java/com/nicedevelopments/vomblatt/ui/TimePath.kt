@@ -1,6 +1,7 @@
 package com.nicedevelopments.vomblatt.ui
 
 import com.nicedevelopments.vomblatt.engrave.Layout
+import com.nicedevelopments.vomblatt.model.TPQ
 
 /**
  * Bahn Zeit → Ort für eine Notenzeile: ein straff gespannter Faden, der jeden Notenkopf nur ungefähr treffen muss. Gerechnet wird über
@@ -24,9 +25,26 @@ class TimePath(private val t: FloatArray, private val x: FloatArray) {
         return sum / STEPS
     }
 
+    /**
+     * Anlauf in dieser Zeile: Ort [rest] Ticks vor ihrer ersten Note, im Tempo, mit dem es dort weitergeht, höchstens ab [left].
+     * So folgt das Auge in die neue Zeile und der Balken trifft die erste Note beim Erklingen.
+     */
+    fun runUp(rest: Float, left: Float): Float {
+        val x0 = straight(t[0])
+        val pace = (straight(t[0] + TPQ / 4f) - x0) / (TPQ / 4f)
+        return maxOf(minOf(left, x0), x0 - pace * rest)
+    }
+
     companion object {
-        private const val SOFT = 14f
+        /** Glättung über gut ein halbes Viertel (0.1.13 bis 0.1.18 stand hier noch die Zahl des alten Rasters, also keine Glättung). */
+        private const val SOFT = TPQ * 7 / 12f
         private const val STEPS = 14
+
+        /**
+         * So viele Ticks vor der nächsten Zeile wechselt der Balken schon dorthin: 0,6 Viertel, aber erst, wenn der
+         * letzte Ton schon ein Stück geklungen hat. Vorher war er dort meist nur zwei Bilder lang zu sehen und wirkte deshalb zu spät (Gideon, 30.12.2026).
+         */
+        fun lead(end: Float, lastOnset: Float): Float = minOf(TPQ * 0.6f, (end - lastOnset) * 0.7f).coerceAtLeast(0f)
 
         /** Längste Folge, die nach rechts läuft: Einzelne falsch gemessene Köpfe lassen den Balken nie zurückspringen. */
         fun rising(pts: List<Pair<Float, Float>>, gap: Float): List<Pair<Float, Float>> {
@@ -76,7 +94,7 @@ class TimePath(private val t: FloatArray, private val x: FloatArray) {
 
 /** Bahn des Zeitbalkens im Notenbild: je Zeile ein Faden durch alle Notenspalten bis zur ersten Note der nächsten Zeile. */
 class ScorePath(layout: Layout) {
-    private class Place(val path: TimePath, val before: Int)
+    private class Place(val path: TimePath, val before: Int, val end: Float, val lead: Float, val left: Float)
     private val places = HashMap<Int, Place>()
 
     init {
@@ -93,18 +111,21 @@ class ScorePath(layout: Layout) {
             if (pts.isEmpty()) continue
             val line = layout.systems[sys]
             val good = TimePath.rising(pts, sp * 0.3f)
-            // Am Zeilenende läuft der Balken über den Rand hinaus und kommt in der nächsten Zeile an ([cursorAt]) – höchstens so weit,
-            // wie dort vor der ersten Note Platz ist
-            val next = layout.systems.getOrNull(sys + 1)
-            val nextFirst = layout.measures.filter { it.system == sys + 1 }.minByOrNull { it.index }?.let { layout.slotX[it.index]?.firstOrNull()?.second }
-            val over = if (next == null || nextFirst == null) 0f else (nextFirst - next.x0).coerceIn(0f, 5 * sp) * 0.8f
-            val right = maxOf(line.x1 - sp * 0.6f + over, good.last().second + 1.3f * sp)
+            val right = maxOf(line.x1 - sp * 0.6f, good.last().second + 1.3f * sp)
             val path = TimePath.thread(good, maxOf(total.toFloat(), good.last().first + 1f), line.x0 + sp, right, sp, SLACK)
-            for ((m, b) in before) places[m] = Place(path, b)
+            val lead = TimePath.lead(total.toFloat(), pts.last().first)
+            for ((m, b) in before) places[m] = Place(path, b, total.toFloat(), lead, line.x0)
         }
     }
 
     fun x(measure: Int, tick: Float): Float? = places[measure]?.let { it.path.at(it.before + tick) }
+
+    /** Kurz vor dem Ende der Zeile von [measure]: Ort des Balkens schon in der nächsten Zeile, die mit [next] beginnt – sonst null. */
+    fun ahead(measure: Int, tick: Float, next: Int): Float? {
+        val p = places[measure] ?: return null; val q = places[next] ?: return null
+        val rest = p.end - (p.before + tick)
+        return if (p.path === q.path || q.before != 0 || rest >= p.lead) null else q.path.runUp(rest.coerceAtLeast(0f), q.left)
+    }
 
     companion object {
         /** So weit (Linienabstände) darf der Balken beim Anschlag neben der Notenspalte stehen – ein Kopf ist 1,2 breit. */

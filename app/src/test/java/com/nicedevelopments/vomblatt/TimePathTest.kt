@@ -30,6 +30,33 @@ class TimePathTest {
         }
     }
 
+    /** Zeilenwechsel: Der Balken ist rechtzeitig in der neuen Zeile, läuft dort nur nach rechts und trifft die erste Note beim Erklingen. */
+    @Test fun anlaufInDieNaechsteZeile() {
+        for (path in listOf("/lyrics/en.musicxml", "/cue/cue.musicxml", "/cue/elise.musicxml")) {
+            val s = MusicXml.parse(javaClass.getResourceAsStream(path)!!)
+            val layout = Engraver(16f, { 20f }).layout(s, 1000f, marginX = 40f, topPad = 20f)
+            var seen = 0
+            for (mb in layout.measures) {
+                val next = layout.measures.firstOrNull { it.index == mb.index + 1 && it.system != mb.system } ?: continue
+                val slots = layout.slotX[mb.index]!!; val end = slots.last().first; val last = slots.dropLast(1).last().first
+                val first = layout.slotX[next.index]!!.first().second
+                val lead = com.nicedevelopments.vomblatt.ui.TimePath.lead(end.toFloat(), last.toFloat())
+                assertTrue("zu kurz: $lead", lead >= com.nicedevelopments.vomblatt.model.TPQ / 6f)
+                // der letzte Ton wird noch in seiner Zeile angeschlagen
+                assertTrue(cursorAt(layout, mb.index, last.toFloat())!!.measure == mb.index)
+                val xs = (1..20).map { cursorAt(layout, mb.index, end - lead * (1 - it / 20f) + if (it == 20) -1f else 0f)!! }
+                assertTrue(xs.all { it.measure == next.index })
+                assertTrue(xs.zipWithNext { a, b -> b.x - a.x }.all { it >= 0f })
+                assertTrue("$path Takt ${next.index + 1}", kotlin.math.abs(xs.last().x - first) < 0.1f * layout.sp && kotlin.math.abs(cursorAt(layout, next.index, 0f)!!.x - first) < 0.01f)
+                // ein Tipp ans Zeilenende setzt die Marke in dieser Zeile, nicht in der nächsten
+                val tap = com.nicedevelopments.vomblatt.ui.tapTick(layout, mb.index, layout.systems[mb.system].x1)
+                assertTrue(cursorAt(layout, mb.index, tap.toFloat())!!.measure == mb.index)
+                seen++
+            }
+            assertTrue(seen > 2)
+        }
+    }
+
     @Test fun lied() = check("/lyrics/en.musicxml")
     @Test fun klavier() = check("/cue/elise.musicxml")
 }

@@ -43,16 +43,22 @@ object ScoreEdit {
     fun setDuration(score: Score, chordId: Long, type: NoteType, dots: Int): Score {
         val mi = score.measureOf(chordId); if (mi < 0) return score
         var nextId = score.nextId()
-        return score.updateMeasure(mi) { m ->
+        return score.carryLyrics(mi, chordId) { s -> s.updateMeasure(mi) { m ->
             val c = m.chords.first { it.id == chordId }
-            val newDur = dotted(type.ticks, dots)
+            // Triolen, Quintolen … und Tremolopaare klingen kürzer als geschrieben: dieses Verhältnis bleibt
+            val written = dotted(c.type.ticks, c.dots)
+            val scaled = !c.wholeMeasureRest && written > 0 && (c.tuplet != 0 || Orn.TREMOLO_TO in c.orn || Orn.TREMOLO_FROM in c.orn)
+            fun real(ty: NoteType, d: Int) = dotted(ty.ticks, d).let { if (scaled) (it.toLong() * c.duration / written).toInt() else it }
+            val newDur = real(type, dots)
             val delta = newDur - c.duration
             val voice = m.chords.filter { it.staff == c.staff && it.voice == c.voice }
             val fitted = !c.wholeMeasureRest && voice.maxOf { it.end } == m.length
             val changed = c.copy(type = type, dots = dots, duration = newDur, wholeMeasureRest = false)
             if (fitted && delta < 0) {
                 var at = c.start + newDur
-                val rests = pieces(-delta).map { (ty, d) -> Chord(nextId++, c.staff, c.voice, at, ty, d, emptyList()).also { at += dotted(ty.ticks, d) } }
+                val rests = if (c.tuplet != 0) pieces(written - dotted(type.ticks, dots)).map { (ty, d) ->
+                    Chord(nextId++, c.staff, c.voice, at, ty, d, emptyList(), duration = real(ty, d), tuplet = c.tuplet).also { at += it.duration }
+                } else rests(nextId, c.staff, c.voice, at, c.end)
                 return@updateMeasure m.copy(chords = m.chords.map { if (it.id == chordId) changed else it } + rests).rebeam()
             }
             var chords = m.chords.map {
@@ -76,29 +82,89 @@ object ScoreEdit {
             // Auftakt: reicht die Note jetzt weiter, wird der unvollständige Takt länger statt „zu voll“
             val grown = if (m.actual > 0) chords.filter { !it.wholeMeasureRest }.maxOf { it.end }.coerceIn(m.actual, m.full) else 0
             val gm = m.copy(actual = if (grown == m.full) 0 else grown)
-            gm.copy(chords = chords.filter { it.start < gm.length }.map { if (it.wholeMeasureRest) it.copy(duration = gm.length) else it }).rebeam()
-        }
+            gm.copy(chords = chords.filter { !it.isRest || it.start < gm.length }.map { if (it.wholeMeasureRest) it.copy(duration = gm.length) else it }).rebeam()
+        } }
+    }
+
+    /** Pausen von [from] bis [to]. */
+    private fun rests(firstId: Long, staff: Int, voice: Int, from: Int, to: Int): List<Chord> {
+        var at = from; var id = firstId
+        return pieces(to - from).map { (ty, d) -> Chord(id++, staff, voice, at, ty, d, emptyList()).also { at += dotted(ty.ticks, d) } }
+    }
+
+    /** Rücken Noten der gesungenen Stimme in Takt [mi] an eine andere Stelle, gehen ihre Silben mit. */
+    private fun Score.carryLyrics(mi: Int, chordId: Long, change: (Score) -> Score): Score {
+        val after = change(this)
+        val staff = chordById(chordId)?.second?.staff
+        if (lyrics.none { it.measure == mi } || staff != sungStaff) return after
+        val new = after.measures[mi].chords.associate { it.id to it.start }
+        val moved = measures[mi].chords.filter { it.staff == staff && !it.isRest }.mapNotNull { c -> new[c.id]?.takeIf { it != c.start }?.let { c.start to it } }.toMap()
+        return if (moved.isEmpty()) after
+        else after.copy(lyrics = after.lyrics.map { l -> if (l.measure == mi) moved[l.tick]?.let { l.copy(tick = it) } ?: l else l })
     }
 
     /** Was im Takt je Hand nicht aufgeht: (System, Ticks) – siehe [Measure.imbalance]. */
-    fun balance(m: Measure): List<Pair<Int, Int>> = (0..1).map { it to m.imbalance(it) }.filter { it.second != 0 }
+    fun balance(m: Measure): List<Pair<Int, Int>> = m.chords.map { it.staff }.distinct().sorted().map { it to m.imbalance(it) }.filter { it.second != 0 }
 
-    /** Einzelnen Ton entfernen; war es der letzte, wird der Akkord zur Pause. */
+    /** Was von den Verzierungen auch über einer Pause gilt. */
+    private val ON_REST = setOf(Orn.FERMATA, Orn.FERMATA_SHORT, Orn.FERMATA_LONG, Orn.BREATH, Orn.CAESURA)
+
+    /**
+     * Einzelnen Ton entfernen; war es der letzte, wird der Akkord zur Pause – ohne Bögen, Vorschläge und Triller. Was davon hinter
+     * dem Taktende steht (Takt zu voll), entfällt ganz.
+     */
     fun deleteNote(score: Score, chordId: Long, noteIndex: Int): Score {
         val mi = score.measureOf(chordId); if (mi < 0) return score
-        return score.updateMeasure(mi) { m ->
-            m.copy(chords = m.chords.map { c ->
-                if (c.id != chordId) c
-                else if (noteIndex < 0 || c.notes.size <= 1) c.copy(notes = emptyList(), accent = false, staccato = false)
-                else c.copy(notes = c.notes.filterIndexed { i, _ -> i != noteIndex })
-            }).rebeam()
+        val c = score.chordById(chordId)!!.second
+        val gone = if (noteIndex < 0 || c.notes.size <= 1) c.notes else listOfNotNull(c.notes.getOrNull(noteIndex))
+        var s = score.untie(mi, c, gone)
+        if (gone.size < c.notes.size) return s.updateMeasure(mi) { m ->
+            m.copy(chords = m.chords.map { if (it.id == chordId) it.copy(notes = it.notes.filterIndexed { i, _ -> i != noteIndex }) else it }).rebeam()
         }
+        val length = s.measures[mi].length
+        val rest = c.copy(notes = emptyList(), accent = false, staccato = false, orn = c.orn.filter { it in ON_REST }.toSet(), graces = emptyList())
+        val left = when {
+            c.isRest || c.wholeMeasureRest || c.end <= length -> listOf(rest)
+            c.start >= length -> emptyList()
+            else -> rests(s.nextId(), c.staff, c.voice, c.start, length).mapIndexed { i, r -> if (i == 0) r.copy(id = c.id) else r }
+        }
+        s = s.updateMeasure(mi) { m -> m.copy(chords = m.chords.flatMap { if (it.id == chordId) left else listOf(it) }).rebeam() }
+        return s.copy(slurs = s.slurs.filter { it.from != chordId && it.to != chordId }, spans = s.spans.filter { it.from != chordId && it.to != chordId })
+    }
+
+    /** Haltebögen von und zu den Tönen [gone] des Akkords [c] in Takt [mi] an ihrem anderen Ende lösen. */
+    private fun Score.untie(mi: Int, c: Chord, gone: List<Note>): Score {
+        val into = gone.filter { it.tieStop }.map { it.pitch.midi }.toSet()
+        val out = gone.filter { it.tieStart }.map { it.pitch.midi }.toSet()
+        if (into.isEmpty() && out.isEmpty()) return this
+        val length = measures[mi].length
+        fun Measure.change(on: (Chord) -> Boolean, f: (Note) -> Note) =
+            copy(chords = chords.map { x -> if (x.id != c.id && x.staff == c.staff && on(x)) x.copy(notes = x.notes.map(f)) else x })
+        val open = { n: Note -> if (n.pitch.midi in into) n.copy(tieStart = false) else n }
+        val close = { n: Note -> if (n.pitch.midi in out) n.copy(tieStop = false) else n }
+        return copy(measures = measures.mapIndexed { i, m ->
+            when {
+                i == mi -> m.change({ it.end == c.start }, open).change({ it.start == c.end }, close)
+                i == mi - 1 && c.start == 0 -> m.change({ it.end == m.length }, open)
+                i == mi + 1 && c.end >= length -> m.change({ it.start == 0 }, close)
+                else -> m
+            }
+        })
     }
 
     /** Ton zum Akkord hinzufügen (eine Terz über dem obersten) oder aus einer Pause eine Note machen. */
     fun addNote(score: Score, chordId: Long): Score {
         val mi = score.measureOf(chordId); if (mi < 0) return score
         val m = score.measures[mi]
+        // Ganztaktige Pause: erst zu einem gewöhnlichen Notenwert machen (Dreivierteltakt: punktierte Halbe), was übrig bleibt, wird Pause
+        m.chords.first { it.id == chordId }.takeIf { it.wholeMeasureRest }?.let { c ->
+            val (ty, d) = largest(m.length)
+            val dur = dotted(ty.ticks, d)
+            val more = rests(score.nextId(), c.staff, c.voice, dur, m.length)
+            return addNote(score.updateMeasure(mi) { mm ->
+                mm.copy(chords = mm.chords.map { if (it.id == chordId) it.copy(start = 0, type = ty, dots = d, duration = dur, wholeMeasureRest = false) else it } + more)
+            }, chordId)
+        }
         return score.replaceChord(chordId) { c ->
             val base = c.notes.maxByOrNull { it.pitch.diatonic }?.pitch?.shiftDiatonic(2)
                 ?: (m.clefAt(c.staff, c.start).bottom + 4).let { score.sounding(it, c.staff, m) }
@@ -150,7 +216,7 @@ object ScoreEdit {
     /** Oktave höher (+1) oder tiefer (−1); das Vorzeichen bleibt. */
     fun octave(score: Score, chordId: Long, noteIndex: Int, dir: Int): Score =
         score.replaceChord(chordId) { c ->
-            c.copy(notes = c.notes.mapIndexed { i, n -> if (i == noteIndex) n.copy(pitch = n.pitch.shiftDiatonic(7 * dir)) else n }
+            c.copy(notes = c.notes.mapIndexed { i, n -> if (i == noteIndex) n.pitch.shiftDiatonic(7 * dir).let { if (n.drum > 0) n.moved(it) else n.copy(pitch = it) } else n }
                 .sortedBy { it.pitch.diatonic })
         }
 
@@ -178,7 +244,7 @@ object ScoreEdit {
         val o = voice.getOrNull(k + dir) ?: return score
         val (a, b) = if (dir > 0) c to o else o to c // a steht vorn, b dahinter
         val start = a.start
-        return score.updateMeasure(mi) { mm ->
+        return score.carryLyrics(mi, chordId) { s -> s.updateMeasure(mi) { mm ->
             mm.copy(chords = mm.chords.map {
                 when (it.id) {
                     b.id -> it.copy(start = start)
@@ -186,7 +252,7 @@ object ScoreEdit {
                     else -> it
                 }
             }).rebeam()
-        }
+        } }
     }
 
     /** Dauer in darstellbare Notenwerte zerlegen (größte zuerst, auch punktiert). */
@@ -238,14 +304,16 @@ object ScoreEdit {
         val cover = inStaff.firstOrNull { (it.start <= t && t < it.end) || it.wholeMeasureRest }
         var nextId = score.nextId()
         if (cover == null) {
-            // leere Stimme: Pausen bis zur Stelle, dann die Note
-            val voice = if (staff == 0) 1 else 5
-            val add = ArrayList<Chord>()
-            var at = 0
-            for ((ty, d) in pieces(t)) { add.add(Chord(nextId++, staff, voice, at, ty, d, emptyList())); at += dotted(ty.ticks, d) }
-            val (ty, d) = largest(minOf(want, m.length - t))
-            val id = nextId++
+            // Leeres System oder Lücke im Takt: Pausen bis zur Stelle, dann die Note, dann Pausen bis zum nächsten Ereignis
+            val prev = inStaff.filter { it.end <= t }.maxByOrNull { it.end }
+            val from = prev?.end ?: 0
+            val to = inStaff.filter { it.start > t }.minOfOrNull { it.start }?.coerceAtMost(m.length) ?: m.length
+            val voice = (prev ?: inStaff.minByOrNull { it.start })?.voice ?: if (staff == 0) 1 else 5
+            val add = ArrayList(rests(nextId, staff, voice, from, t))
+            val (ty, d) = largest(minOf(want, to - t))
+            val id = nextId + add.size
             add.add(Chord(id, staff, voice, t, ty, d, listOf(fresh(m, staff, t, pitch))))
+            add.addAll(rests(id + 1, staff, voice, t + dotted(ty.ticks, d), to))
             return result(score.updateMeasure(measure) { it.copy(chords = it.chords + add).rebeam() }, id, pitch)
         }
         val cs = if (cover.wholeMeasureRest) 0 else cover.start

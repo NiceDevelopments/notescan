@@ -1,0 +1,4 @@
+• Correction : allonger une note n’en supprime plus d’autres, les nouvelles notes se placent exactement à l’endroit choisi, les triolets restent des triolets.
+• Le curseur de lecture passe plus tôt à la ligne suivante.
+• Décompte : la vue glisse aussitôt vers le début.
+• Appareil photo : la dernière page n’est plus perdue si vous validez vite.

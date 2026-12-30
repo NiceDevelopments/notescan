@@ -38,7 +38,9 @@ object PageMerge {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(f.absolutePath, o); o.outWidth to o.outHeight
         }
-        val w = dims.first().first
+        // JPEG endet bei 65 535 Punkten Höhe: sehr lange Stücke (20 PDF-Seiten) etwas schmaler
+        val tall = dims.sumOf { (pw, ph) -> ph.toDouble() / pw } * dims.first().first
+        val w = (dims.first().first * minOf(1.0, 64_000 / tall)).toInt()
         val places = ArrayList<Place>()
         var y = 0f
         for ((pw, ph) in dims) { val s = w.toFloat() / pw; places.add(Place(s, y)); y += ph * s }

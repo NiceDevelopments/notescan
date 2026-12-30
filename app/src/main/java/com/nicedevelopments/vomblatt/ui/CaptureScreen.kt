@@ -131,6 +131,10 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
         onDispose { ready = false; runCatching { provider?.unbindAll() } }
     }
 
+    // Wird die Kamera verlassen, während das Foto noch gespeichert wird, gehört es niemandem mehr
+    val open = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
+    DisposableEffect(Unit) { onDispose { open.set(false) } }
+
     fun shoot() {
         if (busy) return
         busy = true; error = null
@@ -138,6 +142,7 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
         capture.takePicture(ImageCapture.OutputFileOptions.Builder(f).build(), ContextCompat.getMainExecutor(ctx),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    if (!open.get()) { f.delete(); return }
                     // Testfassung: Liegt files/shot.jpg da, gilt dieses Bild als aufgenommen (Ablauf ohne echtes Blatt prüfen)
                     if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG) File(ctx.filesDir, "shot.jpg").takeIf { it.exists() }?.copyTo(f, overwrite = true)
                     busy = false; review = f; onShot(f, pages.lastOrNull())
@@ -163,6 +168,17 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
         // Die App dreht sich ohne Neustart – der Kamera die neue Lage sagen, sonst liegt das Foto auf der Seite
         val view = androidx.compose.ui.platform.LocalView.current
         LaunchedEffect(side, ready) { view.display?.let { capture.targetRotation = it.rotation } }
+        // Von einer Querlage in die andere ändert sich die Größe nicht – das meldet nur das Display
+        DisposableEffect(view) {
+            val displays = ctx.getSystemService(android.hardware.display.DisplayManager::class.java)
+            val turned = object : android.hardware.display.DisplayManager.DisplayListener {
+                override fun onDisplayAdded(id: Int) {}
+                override fun onDisplayRemoved(id: Int) {}
+                override fun onDisplayChanged(id: Int) { view.display?.takeIf { it.displayId == id }?.let { capture.targetRotation = it.rotation } }
+            }
+            displays.registerDisplayListener(turned, android.os.Handler(android.os.Looper.getMainLooper()))
+            onDispose { displays.unregisterDisplayListener(turned) }
+        }
         val shown = review
         val area = if (side) Modifier.fillMaxSize().statusBarsPadding().padding(end = 120.dp) else Modifier.fillMaxSize().padding(bottom = 210.dp, top = 56.dp)
         if (shown != null) {
@@ -227,7 +243,8 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
             Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
                 if (shown != null || pages.isNotEmpty()) RoundButton(
                     Icons.Outlined.Check, stringResource(R.string.done), { onDone(if (shown != null) pages.toList() + shown else pages.toList()) },
-                    filled = true, color = ink.accent, size = 64.dp,
+                    // nicht, solange die neue Seite noch gespeichert wird – sie fehlte sonst im Stück
+                    enabled = !busy, filled = true, color = ink.accent, size = 64.dp,
                 )
             }
         }

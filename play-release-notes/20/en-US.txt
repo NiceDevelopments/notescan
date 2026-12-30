@@ -1,0 +1,4 @@
+• Editing: lengthening a note no longer removes others, new notes land exactly where you put them, triplets stay triplets.
+• The playback line moves to the next line earlier.
+• Count-in: the view glides to the start right away.
+• Camera: the last page is no longer lost when you confirm quickly.

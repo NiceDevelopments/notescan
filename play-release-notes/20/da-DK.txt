@@ -1,0 +1,4 @@
+• Redigering: at forlænge en node fjerner ikke længere andre, nye noder lander præcis dér, hvor du sætter dem, trioler forbliver trioler.
+• Afspilningslinjen går tidligere til næste linje.
+• Indtælling: visningen glider straks til starten.
+• Kamera: den sidste side går ikke længere tabt, når du bekræfter hurtigt.

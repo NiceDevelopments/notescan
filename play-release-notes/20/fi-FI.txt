@@ -1,0 +1,4 @@
+• Korjaus: nuotin pidentäminen ei enää poista muita, uudet nuotit asettuvat täsmälleen valittuun kohtaan, triolit pysyvät trioleina.
+• Toistoviiva siirtyy seuraavalle riville aiemmin.
+• Sisäänlasku: näkymä liukuu heti alkuun.
+• Kamera: viimeinen sivu ei enää katoa, kun vahvistat nopeasti.

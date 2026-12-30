@@ -86,12 +86,18 @@ class Library(context: Context) {
         }
     }
 
-    /** Korrekturen verwerfen – nach allen noch ausstehenden Speicherungen. */
-    fun resetLater(info: PieceInfo, done: (Score) -> Unit) {
+    /** Korrekturen verwerfen – nach allen noch ausstehenden Speicherungen. Der Titel bleibt, wie er in der Bibliothek steht. */
+    fun resetLater(info: PieceInfo, done: (Score, PieceInfo) -> Unit) {
         saver.launch {
-            runCatching { synchronized(writing) { resetEdits(info); loadScore(info) } }
-                .onFailure { android.util.Log.e("VomBlatt", "Zurücksetzen", it) }
-                .getOrNull()?.let { r -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(r) } }
+            runCatching {
+                synchronized(writing) {
+                    val title = readInfo(info.dir)?.title ?: info.title
+                    resetEdits(info)
+                    // auch die Angaben für die Liste (Tonart, Takte) zurücksetzen
+                    loadScore(info).copy(title = title).let { it to saveScore(info, it) }
+                }
+            }.onFailure { android.util.Log.e("VomBlatt", "Zurücksetzen", it) }
+                .getOrNull()?.let { (s, i) -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(s, i) } }
         }
     }
 
@@ -244,6 +250,15 @@ class Library(context: Context) {
         if (parsed.measures.none { it.chords.isNotEmpty() }) throw ImportException("keine Noten")
         val id = "p" + System.currentTimeMillis().toString(36)
         val dir = File(root, id).apply { mkdirs() }
+        // Speicher voll, Foto nicht lesbar …: keinen halben Ordner zurücklassen, den die Bibliothek nie zeigt
+        try { return fill(dir, parsed, musicXml, photo, tempo, overlayJson, pedalsJson, hairpinsJson, text, notesPng, notesScale) }
+        catch (e: Throwable) { dir.deleteRecursively(); throw e }
+    }
+
+    private fun fill(
+        dir: File, parsed: Score, musicXml: String, photo: File?, tempo: Int?, overlayJson: String?, pedalsJson: String?, hairpinsJson: String?,
+        text: List<com.nicedevelopments.vomblatt.model.OcrText>, notesPng: File?, notesScale: Float,
+    ): PieceInfo {
         File(dir, "source.musicxml").writeText(musicXml)
         var w = 0; var h = 0
         var photoBmp: Bitmap? = null

@@ -15,7 +15,7 @@ class PhotoCursor(val x: Float, val top: Float, val bottom: Float)
  * Wechsel sind weich, und Taktstriche spielen keine Rolle.
  */
 class PhotoPath(private val score: Score, systems: List<SystemGeom>, width: Int) {
-    private class Row(val top: Float, val bottom: Float, val path: TimePath)
+    private class Row(val top: Float, val bottom: Float, val path: TimePath, val end: Float, val lead: Float, val left: Float)
 
     private class Place(val row: Int, val before: Int)
     private val places = HashMap<Int, Place>()
@@ -57,14 +57,20 @@ class PhotoPath(private val score: Score, systems: List<SystemGeom>, width: Int)
             rows.add(Row(
                 (g?.top0 ?: (ys.min() - 3 * ls)) + (tilt.minOrNull() ?: 0f) - 1.2f * ls,
                 (g?.bot1 ?: (ys.max() + 3 * ls)) + (tilt.maxOrNull() ?: 0f) + 1.2f * ls, path,
+                total.toFloat(), TimePath.lead(total.toFloat(), pts.last().first), g?.left ?: 0f,
             ))
         }
     }
 
-    /** [tick]: notierte Stelle im Takt, mit Bruchteil. Null, wenn das Foto dafür keine Lage kennt. */
-    fun at(measure: Int, tick: Float): PhotoCursor? {
+    /**
+     * [tick]: notierte Stelle im Takt, mit Bruchteil. Null, wenn das Foto dafür keine Lage kennt. [onward]: Danach geht es mit der
+     * nächsten Zeile weiter – dort nimmt der Balken kurz vor dem Zeilenende schon Anlauf ([TimePath.lead]).
+     */
+    fun at(measure: Int, tick: Float, onward: Boolean = false): PhotoCursor? {
         val p = places[measure] ?: return null
         val r = rows[p.row]
+        val rest = r.end - (p.before + tick)
+        if (onward && rest < r.lead) rows.getOrNull(p.row + 1)?.let { n -> return PhotoCursor(n.path.runUp(rest.coerceAtLeast(0f), n.left), n.top, n.bottom) }
         return PhotoCursor(r.path.at(p.before + tick), r.top, r.bottom)
     }
 

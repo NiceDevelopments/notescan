@@ -1,0 +1,4 @@
+• Corrección: al alargar una nota ya no se borran otras, las notas nuevas quedan justo donde las pones y los tresillos siguen siéndolo.
+• El cursor de reproducción pasa antes a la línea siguiente.
+• Cuenta previa: la vista se desliza enseguida al inicio.
+• Cámara: la última página ya no se pierde al confirmar rápido.

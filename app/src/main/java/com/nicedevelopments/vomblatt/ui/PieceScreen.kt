@@ -451,7 +451,10 @@ fun PieceScreen(
                 onDelete = {
                     edit { ScoreEdit.deleteNote(it, sel.first, sel.second) }
                     // Panel bleibt offen (auch wenn eine Pause daraus wird) – sonst wäre Rückgängig weg
-                    selected = sel.first to 0
+                    // (entfällt eine überzählige Note ganz, geht die Auswahl zur letzten des Takts)
+                    val now = score!!
+                    selected = if (now.chordById(sel.first) != null) sel.first to 0
+                        else s.chordById(sel.first)?.let { (mi, c) -> now.measures[mi].chords.filter { it.staff == c.staff }.maxByOrNull { it.start } }?.let { it.id to 0 }
                 },
                 onAdd = {
                     edit { ScoreEdit.addNote(it, sel.first) }
@@ -538,7 +541,7 @@ fun PieceScreen(
                             val m = cur.measures.getOrNull(h.measure) ?: return@ScoreArea
                             val bottomLine = m.clefAt(h.staff, h.tick).bottom
                             // Notenwert wie die gerade bearbeitete Note (dort lässt er sich vorher wählen)
-                            val want = cur.chordById(sel0.first)?.second?.duration ?: insertTicks
+                            val want = cur.chordById(sel0.first)?.second?.let { if (it.tuplet != 0) com.nicedevelopments.vomblatt.model.dotted(it.type.ticks, it.dots) else it.duration } ?: insertTicks
                             val (made, sel) = ScoreEdit.insertAt(cur, h.measure, h.staff, h.tick, h.pos + bottomLine, want)
                             if (sel == null) return@ScoreArea
                             val ns = com.nicedevelopments.vomblatt.model.SameBars.sync(cur, made)
@@ -564,7 +567,9 @@ fun PieceScreen(
                     if (idx >= 0) { selected = id to idx; preview(id, idx, ns) }
                 },
                 onHoldEnd = {
-                    if (holdChanged) score?.let { save(it) }
+                    // hin- und wieder zurückgezogen: nichts geändert, kein leerer Schritt zum Rückgängigmachen
+                    if (holdChanged && history.lastOrNull() == score) history.removeAt(history.lastIndex)
+                    else if (holdChanged) score?.let { save(it) }
                     holdBase = null; holdNote = null; holdChanged = false
                 },
                 onTapMeasure = { mi, tick ->
@@ -677,7 +682,7 @@ fun PieceScreen(
             text = { Text(stringResource(R.string.discard_body), style = Type.body) },
             confirmButton = { TextButton({
                 confirmDiscard = false; selected = null; history.clear(); future.clear()
-                library.resetLater(info) { score = it }
+                library.resetLater(info) { sc, i -> score = sc; info = i }
             }) { Text(stringResource(R.string.discard), color = ink.warn) } },
             dismissButton = { TextButton({ confirmDiscard = false }) { Text(stringResource(R.string.keep)) } },
         )
@@ -1019,7 +1024,12 @@ private fun ScoreArea(
         LaunchedEffect(viewTop, pos, held) {
             if (viewTop == null) return@LaunchedEffect
             val gliding = loopTop == null && jump != null && located.first == jump.from && jump.view(pos) > 0f
-            follow.step(viewTop, scroll.value, vp.toFloat(), gliding, held, System.nanoTime())?.let { scroll.scrollTo(it.coerceIn(0, scroll.maxValue)) }
+            // Beim Vorzählen rührt sich [pos] nicht: trotzdem jetzt schon hingleiten, nicht erst mit dem ersten Ton
+            while (true) {
+                follow.step(viewTop, scroll.value, vp.toFloat(), gliding, held, System.nanoTime())?.let { scroll.scrollTo(it.coerceIn(0, scroll.maxValue)) }
+                if (held || follow.settled) break
+                withFrameNanos { }
+            }
         }
         // Korrektur: die gewählte Note muss über dem Panel zu sehen sein
         LaunchedEffect(selected, selectedNote, layout, vp) {
@@ -1099,7 +1109,7 @@ private fun PhotoArea(
             )
         }
         val k = if (info.sourceW > 0) b.width.toFloat() / info.sourceW else 1f
-        val here = located?.let { (mi, t) -> path.at(mi, t + frac) }
+        val here = located?.let { (mi, t) -> path.at(mi, t + frac, onward = jump?.from != mi) }
         val there = if (jump != null && located?.first == jump.from) path.at(jump.to, 0f) else null
         // Beim Abspielen mitgehen: verlässt die laufende Zeile das Bild, rückt sie sanft nach oben
         val aim = if (there != null && jump!!.view(pos) > 0f) there else here

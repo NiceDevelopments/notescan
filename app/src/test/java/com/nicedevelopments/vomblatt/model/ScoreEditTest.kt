@@ -138,4 +138,88 @@ class ScoreEditTest {
         assertEquals(listOf(NoteType.HALF to 1), ScoreEdit.pieces(72.t))
         assertEquals(listOf(NoteType.HALF to 0, NoteType.SIXTEENTH to 0), ScoreEdit.pieces(54.t))
     }
+
+    @Test fun verlaengern_verschluckt_keine_noten() {
+        // vier Viertel, die erste wird Halbe: Die letzte passt nicht mehr – sie bleibt stehen, der rote Punkt zeigt das Zuviel
+        val s = score(*Array(4) { note(it + 1L, 0, it * 24.t, NoteType.QUARTER, p(it, 4)) }, bass)
+        val r = ScoreEdit.setDuration(s, 1, NoteType.HALF, 0)
+        assertEquals(listOf(1L to 0, 2L to 48.t, 3L to 72.t, 4L to 96.t), r.voice(0).map { it.id to it.start })
+        assertEquals(listOf(0 to -24.t), ScoreEdit.balance(r.measures[0]))
+        // die überzählige Note löschen: der Takt geht wieder auf
+        val d = ScoreEdit.deleteNote(r, 4, 0)
+        assertEquals(listOf(1L, 2L, 3L), d.voice(0).map { it.id })
+        d.ok()
+    }
+
+    /** Achteltriole auf der Eins, danach Viertel und Halbe. */
+    private fun triplet() = score(
+        *Array(3) { note(it + 1L, 0, it * 8.t, NoteType.EIGHTH, p(it, 4)).copy(duration = 8.t, tuplet = 3) },
+        note(4, 0, 24.t, NoteType.QUARTER, p(3, 4)), note(5, 0, 48.t, NoteType.HALF, p(4, 4)), bass,
+    )
+
+    @Test fun notenwert_in_der_triole() {
+        val s = triplet()
+        // derselbe Wert noch einmal: nichts ändert sich
+        assertEquals(s, ScoreEdit.setDuration(s, 2, NoteType.EIGHTH, 0))
+        // Sechzehntel: halb so lang wie die Triolenachtel, der Rest ist eine Triolenpause
+        val r = ScoreEdit.setDuration(s, 2, NoteType.SIXTEENTH, 0)
+        val v = r.voice(0)
+        assertEquals(listOf(0, 8.t, 12.t, 16.t, 24.t, 48.t), v.map { it.start })
+        assertEquals(listOf(3, 3, 3, 3, 0, 0), v.map { it.tuplet })
+        assertEquals(true to NoteType.SIXTEENTH, v[2].isRest to v[2].type)
+        r.ok()
+    }
+
+    @Test fun einsetzen_in_eine_luecke() {
+        // Erkennungsfehler: Nach der Halben fehlt etwas, dann ein Viertel am Ende
+        val s = score(note(1, 0, 0, NoteType.HALF, p(0, 4)), note(2, 0, 72.t, NoteType.QUARTER, p(2, 4)), bass)
+        val (r, sel) = ScoreEdit.insertAt(s, 0, 0, 48.t, d(1, 4), want = 48.t)
+        val v = r.voice(0)
+        assertEquals(listOf(1L, sel!!.first, 2L), v.map { it.id })
+        assertEquals(NoteType.QUARTER to 24.t, v[1].type to v[1].duration)
+        r.ok()
+        // am Taktende
+        val e = score(note(1, 0, 0, NoteType.HALF, p(0, 4)), bass)
+        val (r2, _) = ScoreEdit.insertAt(e, 0, 0, 72.t, d(1, 4), want = 24.t)
+        assertEquals(listOf(0 to false, 48.t to true, 72.t to false), r2.voice(0).map { it.start to it.isRest })
+        r2.ok()
+    }
+
+    @Test fun ton_auf_ganztaktiger_pause() {
+        val r = ScoreEdit.addNote(score(note(1, 0, 0, NoteType.WHOLE, p(0, 4)), bass), 100)
+        val c = r.chordById(100)!!.second
+        assertFalse(c.wholeMeasureRest); assertEquals(NoteType.WHOLE to 96.t, c.type to c.duration)
+        // Dreivierteltakt: punktierte Halbe
+        val w = Score("T", 100, listOf(Measure(3, 4, 0, listOf(Clef.TREBLE, Clef.BASS), listOf(note(1, 0, 0, NoteType.HALF, p(0, 4), dots = 1), bass.copy(duration = 72.t)))))
+        val c3 = ScoreEdit.addNote(w, 100).also { it.ok() }.chordById(100)!!.second
+        assertEquals(listOf(NoteType.HALF, 1, 72.t), listOf(c3.type, c3.dots, c3.duration))
+    }
+
+    @Test fun geloeschte_note_hinterlaesst_nichts() {
+        val s = score(
+            note(1, 0, 0, NoteType.HALF, p(0, 4)).let { c -> c.copy(notes = c.notes.map { it.copy(tieStart = true) }) },
+            note(2, 0, 48.t, NoteType.HALF, p(0, 4)).let { c -> c.copy(notes = c.notes.map { it.copy(tieStop = true) }, orn = setOf(Orn.TRILL, Orn.FERMATA)) }, bass,
+        ).copy(slurs = listOf(Slur(1, 2)))
+        val r = ScoreEdit.deleteNote(s, 2, 0)
+        val c = r.chordById(2)!!.second
+        assertEquals(true to setOf(Orn.FERMATA), c.isRest to c.orn)
+        assertEquals(false, r.chordById(1)!!.second.notes[0].tieStart)
+        assertEquals(emptyList<Slur>(), r.slurs)
+    }
+
+    @Test fun liedtext_wandert_mit() {
+        val s = score(note(1, 0, 0, NoteType.HALF, p(0, 4)), note(2, 0, 48.t, NoteType.QUARTER, p(2, 4)), note(3, 0, 72.t, NoteType.QUARTER, p(4, 4)), note(4, 0, 96.t, NoteType.QUARTER, p(5, 4)), bass)
+            .copy(lyrics = listOf(Lyric(0, 0, 1, "A"), Lyric(0, 48.t, 1, "ve"), Lyric(0, 72.t, 1, "Ma"), Lyric(0, 96.t, 1, "ria")))
+        assertEquals(listOf(0, 24.t, 48.t, 72.t), ScoreEdit.setDuration(s, 1, NoteType.QUARTER, 0).lyrics.map { it.tick })
+    }
+
+    @Test fun oktave_auf_der_schlagzeugzeile() {
+        val s = score(Chord(1, 0, 1, 0, NoteType.WHOLE, 0, listOf(Note(p(0, 5), drum = Drums.at(p(0, 5).diatonic, Head.NORMAL)))), bass)
+        val n = ScoreEdit.octave(s, 1, 0, -1).chordById(1)!!.second.notes[0]
+        assertEquals(Drums.at(n.pitch.diatonic, Head.NORMAL), n.drum)
+    }
+
+    @Test fun neue_note_rastet_auf_sechzehntel() {
+        assertEquals(listOf(0, 0, 6.t, 6.t, 12.t), listOf(0, 2.t, 4.t, 8.t, 10.t).map { com.nicedevelopments.vomblatt.ui.sixteenth(it) })
+    }
 }

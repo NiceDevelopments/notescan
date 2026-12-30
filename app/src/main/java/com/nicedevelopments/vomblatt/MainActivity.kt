@@ -240,9 +240,14 @@ class MainActivity : ComponentActivity() {
             val stamp = System.currentTimeMillis()
             val files = withContext(Dispatchers.IO) {
                 val dir = File(cacheDir, "capture").apply { mkdirs() }
-                uris.mapIndexedNotNull { i, uri ->
+                uris.mapIndexed { i, uri ->
                     runCatching { File(dir, "blatt_${stamp}_$i.jpg").also { f -> contentResolver.openInputStream(uri)!!.use { inp -> f.outputStream().use { inp.copyTo(it) } } } }.getOrNull()
                 }
+            }.let { all ->
+                // nicht ladbare Bilder (z. B. nur in der Cloud) nicht stillschweigend auslassen
+                val lost = all.indices.filter { all[it] == null }
+                if (lost.isNotEmpty() && lost.size < all.size) toast(getString(R.string.err_import) + lost.joinToString(", ", " (", ")") { "${it + 1}" })
+                all.filterNotNull()
             }
             loading = false
             // Mehrere Seiten auf einmal gehören zu Pro

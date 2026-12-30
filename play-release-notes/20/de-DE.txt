@@ -1,0 +1,4 @@
+• Korrigieren: Beim Verlängern gehen keine Noten mehr verloren, neue Noten sitzen genau an der gewählten Stelle, Triolen bleiben Triolen.
+• Der Zeitbalken wechselt früher in die nächste Zeile.
+• Vorzählen: Die Ansicht gleitet sofort zum Anfang.
+• Kamera: Die letzte Seite geht bei schnellem Bestätigen nicht mehr verloren.

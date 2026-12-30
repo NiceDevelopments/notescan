@@ -1,0 +1,4 @@
+• Koreksi: memperpanjang not tidak lagi menghapus not lain, not baru tepat di tempat yang dipilih, triol tetap triol.
+• Garis pemutaran pindah ke baris berikutnya lebih awal.
+• Hitungan awal: tampilan langsung bergeser ke awal.
+• Kamera: halaman terakhir tidak lagi hilang saat Anda cepat mengonfirmasi.

@@ -1,0 +1,4 @@
+• Poprawianie: wydłużenie nuty nie usuwa już innych, nowe nuty trafiają dokładnie w wybrane miejsce, triole pozostają triolami.
+• Linia odtwarzania wcześniej przechodzi do następnego wiersza.
+• Odliczanie: widok od razu płynnie wraca na początek.
+• Aparat: ostatnia strona nie ginie już przy szybkim zatwierdzeniu.

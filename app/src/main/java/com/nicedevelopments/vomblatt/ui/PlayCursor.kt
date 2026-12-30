@@ -188,7 +188,9 @@ class ReadingPlan(private val view: ReadingView, private val layout: Layout, pri
  */
 class FollowView {
     private var t0 = 0L; private var ns = 1.0; private var from = 0
-    private var settled = true
+    /** Angekommen; sonst muss [step] auch dann weiter jedes Bild laufen, wenn das Stück steht (Vorzählen). */
+    var settled = true
+        private set
     private var last = Float.NaN
     private var set = 0
     private var gliding = false

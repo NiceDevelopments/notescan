@@ -134,6 +134,9 @@ sealed interface Hold {
     data class Spot(val measure: Int, val staff: Int, val tick: Int, val pos: Int) : Hold
 }
 
+/** Nächstgelegenes Sechzehntel. */
+internal fun sixteenth(tick: Int): Int = (com.nicedevelopments.vomblatt.model.TPQ / 4).let { (tick + it / 2) / it * it }
+
 /** Note unter dem Finger, sonst die Stelle im nächstgelegenen Takt und System (Zeit nach den Notenspalten, Höhe nach den Linien). */
 fun holdAt(layout: Layout, x: Float, y: Float): Hold? {
     layout.heads.filter { it.rect.contains(x, y) }
@@ -152,7 +155,7 @@ fun holdAt(layout: Layout, x: Float, y: Float): Hold? {
     // auf eine Notenspalte in der Nähe einrasten, sonst auf Sechzehntel
     val raw = tickAtX(layout, mb.index, x)
     val onSlot = layout.slotX[mb.index]?.any { it.first == raw } == true
-    val tick = if (onSlot) raw else (raw + 3) / 6 * 6
+    val tick = if (onSlot) raw else sixteenth(raw)
     return Hold.Spot(mb.index, staff, tick, pos)
 }
 
@@ -245,7 +248,7 @@ fun ScoreCanvas(
                                 val dx = maxOf(m.rect.left - pos.x, 0f, pos.x - m.rect.right)
                                 val dy = maxOf(m.rect.top - pos.y, 0f, pos.y - m.rect.bottom)
                                 dx * 4 + dy
-                            })?.let { mb -> onTapMeasure(mb.index, tickAtX(layout, mb.index, pos.x)) }
+                            })?.let { mb -> onTapMeasure(mb.index, tapTick(layout, mb.index, pos.x)) }
                         }
                         return@awaitEachGesture
                     }
@@ -256,18 +259,20 @@ fun ScoreCanvas(
                     onHold(target)
                     val stepPx = layout.sp * 0.7f
                     var last = 0
-                    while (true) {
-                        val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        if (!ch.pressed) break
-                        ch.consume()
-                        val steps = kotlin.math.round(-(ch.position.y - down.position.y) / stepPx).toInt()
-                        if (steps != last) {
-                            last = steps
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onHoldMove(steps)
+                    // auch wenn die Geste abbricht (Anruf, Ansicht gewechselt): Änderung speichern
+                    try {
+                        while (true) {
+                            val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!ch.pressed) break
+                            ch.consume()
+                            val steps = kotlin.math.round(-(ch.position.y - down.position.y) / stepPx).toInt()
+                            if (steps != last) {
+                                last = steps
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onHoldMove(steps)
+                            }
                         }
-                    }
-                    onHoldEnd()
+                    } finally { onHoldEnd() }
                 }
             }
     ) {
@@ -405,22 +410,15 @@ class OpPainter(music: Typeface, private val label: Typeface?) {
 }
 
 /**
- * Zeitbalken für Takt und Tick. Läuft er im letzten Takt einer Zeile über das Zeilenende hinaus, beginnt er schon in
- * der nächsten Zeile zu laufen – so, dass er die erste Note dort genau beim Erklingen erreicht. Am Stückende bleibt
- * er am Schluss stehen.
+ * Zeitbalken für Takt und Tick. Kurz vor dem Zeilenende wechselt er schon in die nächste Zeile und nimmt dort Anlauf ([ScorePath.ahead]) –
+ * so, dass er die erste Note genau beim Erklingen erreicht. Am Stückende bleibt er am Schluss stehen.
  */
 fun cursorAt(layout: Layout, measure: Int, tick: Float): Cursor? {
     val x = cursorX(layout, measure, tick) ?: return null
+    scorePath(layout).ahead(measure, tick, measure + 1)?.let { return Cursor(measure + 1, it) }
     val mb = layout.measures.firstOrNull { it.index == measure } ?: return Cursor(measure, x)
     val sys = layout.systems.getOrNull(mb.system) ?: return Cursor(measure, x)
-    val draw = layout.sp * 0.6f // der Balken wird um so viel rechts von x gezeichnet
-    if (x + draw <= sys.x1) return Cursor(measure, x)
-    val nb = layout.measures.firstOrNull { it.index == measure + 1 }
-    val nx = layout.slotX[measure + 1]?.firstOrNull()?.second
-    if (nb == null || nx == null || nb.system == mb.system) return Cursor(measure, minOf(x, sys.x1 - draw))
-    val length = layout.slotX[measure]?.lastOrNull()?.first?.toFloat() ?: return Cursor(measure, x)
-    val xEnd = cursorX(layout, measure, length) ?: return Cursor(measure, x)
-    return Cursor(measure + 1, nx - (xEnd - x))
+    return Cursor(measure, minOf(x, sys.x1 - layout.sp * 0.6f)) // der Balken wird um so viel rechts von x gezeichnet
 }
 
 /** Umkehrung von [cursorX]: notierte Stelle (Tick) im Takt, über der der Zeitbalken bei [x] steht; nahe Notenspalten rasten ein. */
@@ -429,16 +427,27 @@ fun tickAtX(layout: Layout, measure: Int, x: Float): Int {
     val length = slots.last().first.coerceAtLeast(1)
     slots.dropLast(1).minByOrNull { abs(it.second - x) }?.let { (t, sx) -> if (abs(sx - x) < layout.sp * 1.2f) return t }
     var best = 0; var bestD = Float.MAX_VALUE
-    for (t in 0 until length) {
-        val cx = cursorX(layout, measure, t.toFloat()) ?: continue
-        val d = abs(cx - x)
-        if (d < bestD) { bestD = d; best = t }
+    fun look(range: IntProgression) {
+        for (t in range) {
+            val d = abs((cursorX(layout, measure, t.toFloat()) ?: continue) - x)
+            if (d < bestD) { bestD = d; best = t }
+        }
     }
+    // erst grob, dann um die beste Stelle herum genau: Ein Takt hat über zehntausend Ticks
+    val coarse = com.nicedevelopments.vomblatt.model.TPQ / 24
+    look(0 until length step coarse)
+    look(maxOf(0, best - coarse)..minOf(length - 1, best + coarse) step 4)
     return best
 }
 
-/** x-Position des Zeitbalkens aus Takt und Tick, auf der durchgehenden Bahn der Zeile ([ScorePath]). */
-fun cursorX(layout: Layout, measure: Int, tick: Float): Float? {
-    val path = layout.path as? ScorePath ?: ScorePath(layout).also { layout.path = it }
-    return path.x(measure, tick)
+/** Stelle zum Antippen: wie [tickAtX], am Zeilenende aber nie so spät, dass die Marke schon in der nächsten Zeile stünde. */
+fun tapTick(layout: Layout, measure: Int, x: Float): Int {
+    var t = tickAtX(layout, measure, x)
+    while (t > 0 && cursorAt(layout, measure, t.toFloat())?.measure != measure) t = maxOf(0, t - com.nicedevelopments.vomblatt.model.TPQ / 24)
+    return t
 }
+
+/** x-Position des Zeitbalkens aus Takt und Tick, auf der durchgehenden Bahn der Zeile ([ScorePath]). */
+fun cursorX(layout: Layout, measure: Int, tick: Float): Float? = scorePath(layout).x(measure, tick)
+
+private fun scorePath(layout: Layout): ScorePath = layout.path as? ScorePath ?: ScorePath(layout).also { layout.path = it }

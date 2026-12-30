@@ -1,0 +1,4 @@
+• Correzione: allungare una nota non ne elimina più altre, le nuove note finiscono esattamente dove le metti, le terzine restano terzine.
+• Il cursore di riproduzione passa prima al rigo successivo.
+• Conteggio iniziale: la vista scorre subito all’inizio.
+• Fotocamera: l’ultima pagina non va più persa se confermi in fretta.

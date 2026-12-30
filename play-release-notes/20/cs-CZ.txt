@@ -1,0 +1,4 @@
+• Opravy: prodloužení noty už nemaže jiné, nové noty padnou přesně na zvolené místo, trioly zůstávají triolami.
+• Čára přehrávání přechází na další řádek dříve.
+• Odpočítání: pohled hned plynule přejede na začátek.
+• Fotoaparát: poslední strana se při rychlém potvrzení už neztratí.

@@ -1,0 +1,4 @@
+• Redigering: att förlänga en not tar inte längre bort andra, nya noter hamnar exakt där du sätter dem, trioler förblir trioler.
+• Uppspelningslinjen går tidigare till nästa rad.
+• Inräkning: vyn glider direkt till början.
+• Kamera: sista sidan försvinner inte längre när du bekräftar snabbt.

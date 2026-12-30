@@ -1,0 +1,4 @@
+• Corrigeren: een noot verlengen verwijdert geen andere meer, nieuwe noten komen precies op de gekozen plek, triolen blijven triolen.
+• De afspeellijn gaat eerder naar de volgende regel.
+• Aftellen: de weergave glijdt meteen naar het begin.
+• Camera: de laatste pagina gaat niet meer verloren als je snel bevestigt.
