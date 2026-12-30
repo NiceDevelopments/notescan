@@ -1,0 +1,5 @@
+• Time signatures are read more reliably: a 3 is much less often mistaken for an 8.
+• If a time signature doesn’t fit any of the bars, the app usually corrects it by itself.
+• Applies to newly photographed sheet music.
+• Settings now have their own clear page.
+• Bars per line, “2 or 3”: a bar only stands alone if a new section follows or it is very full.

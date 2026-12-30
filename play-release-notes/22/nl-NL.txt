@@ -1,0 +1,5 @@
+• Maatsoorten worden betrouwbaarder gelezen: een 3 wordt veel minder vaak voor een 8 aangezien.
+• Past een maatsoort bij geen enkele maat, dan verbetert de app die meestal zelf.
+• Geldt voor nieuw gefotografeerde bladmuziek.
+• De instellingen hebben nu een eigen, overzichtelijke pagina.
+• Maten per regel, ‘2 of 3’: een maat staat alleen nog apart als er een nieuw deel volgt of als de maat erg vol is.

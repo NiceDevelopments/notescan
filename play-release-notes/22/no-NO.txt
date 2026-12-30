@@ -1,0 +1,5 @@
+• Taktarter leses sikrere: et 3-tall forveksles mye sjeldnere med et 8-tall.
+• Hvis en taktart ikke passer til noen av taktene, retter appen den som regel selv.
+• Gjelder noter som fotograferes på nytt.
+• Innstillingene har nå fått sin egen oversiktlige side.
+• Takter per linje, «2 eller 3»: En takt står bare alene hvis det følger en ny del, eller hvis den er veldig full.

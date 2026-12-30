@@ -294,7 +294,7 @@
     <string name="accompaniment_broken">Арпеджио</string>
     <string name="accompaniment_full">Полные аккорды</string>
     <string name="accompaniment_desc">Выбранный инструмент и бас играют аккорды, напечатанные на листе. Если их нет, приложение подбирает подходящие по нотам.</string>
-    <string name="pro_f_sound">26 инструмента, аккомпанемент по аккордам</string>
+    <string name="pro_f_sound">26 инструментов, аккомпанемент по аккордам</string>
     <string name="pro_f_chords">Текст песни с аккордами</string>
     <string name="lic_guitar_title">Звук гитары и баса</string>
     <string name="lic_guitar">Meta-open-sound от Meta, CC0 1.0. Отобрано, сокращено и выровнено по громкости для приложения.</string>

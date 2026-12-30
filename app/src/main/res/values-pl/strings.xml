@@ -294,7 +294,7 @@
     <string name="accompaniment_broken">Akordy rozłożone</string>
     <string name="accompaniment_full">Pełne akordy</string>
     <string name="accompaniment_desc">Wybrany instrument i bas grają akordy wydrukowane na kartce. Jeśli ich nie ma, aplikacja dobiera pasujące na podstawie nut.</string>
-    <string name="pro_f_sound">26 instrumenty, akompaniament z akordów</string>
+    <string name="pro_f_sound">26 instrumentów, akompaniament z akordów</string>
     <string name="pro_f_chords">Tekst piosenki z akordami</string>
     <string name="lic_guitar_title">Brzmienie gitary i basu</string>
     <string name="lic_guitar">Meta-open-sound firmy Meta, CC0 1.0. Wybrane, skrócone i wyrównane głośnością na potrzeby aplikacji.</string>

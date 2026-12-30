@@ -1,0 +1,5 @@
+• Taktarter läses säkrare: en 3:a förväxlas mycket mer sällan med en 8:a.
+• Om en taktart inte stämmer med någon takt rättar appen den oftast själv.
+• Gäller noter som fotograferas på nytt.
+• Inställningarna har nu en egen överskådlig sida.
+• Takter per rad, ”2 eller 3”: en takt står bara ensam om en ny del följer eller om den är mycket full.

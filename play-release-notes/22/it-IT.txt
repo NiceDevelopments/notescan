@@ -1,0 +1,5 @@
+• Le indicazioni di tempo vengono lette in modo più affidabile: un 3 viene scambiato molto più raramente per un 8.
+• Se l’indicazione non corrisponde a nessuna battuta, di solito l’app la corregge da sola.
+• Vale per gli spartiti fotografati da ora in poi.
+• Le impostazioni hanno ora una pagina propria e chiara.
+• Battute per riga, «2 o 3»: una battuta resta da sola solo se dopo inizia una nuova sezione o se è molto piena.

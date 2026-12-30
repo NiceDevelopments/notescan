@@ -1,0 +1,5 @@
+• Los compases se leen con más fiabilidad: un 3 se confunde mucho menos con un 8.
+• Si la indicación de compás no encaja con ningún compás, la app suele corregirla sola.
+• Se aplica a las partituras fotografiadas a partir de ahora.
+• Los ajustes tienen ahora su propia página, más clara.
+• Compases por línea, «2 o 3»: un compás solo queda aislado si después empieza una sección nueva o si está muy lleno.
