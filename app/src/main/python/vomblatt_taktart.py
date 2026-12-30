@@ -126,8 +126,15 @@ def zusammengesetzt(blatt, gray):
     return sorted(out, key=lambda f: f[:2])
 
 
+def _zweiter_blick(gesehen, x, lsx):
+    """Was das Netz an dieser Stelle sonst noch für möglich hält: je Ziffer oben und unten das geometrische Mittel über alle Ausschnitte. Bei einer
+    Fehllesung steht die richtige Ziffer fast immer noch mit ein paar Prozent da, bei einer klaren Lesung alles andere bei null."""
+    nah = [q[1:] for q in gesehen if abs(q[0] - x) < 1.0 * lsx]
+    return tuple({z: float(np.exp(np.mean([np.log(max(q[k][z], 1e-6)) for q in nah]))) for z in nah[0][k] if z != "nichts"} for k in (0, 1)) if nah else None
+
+
 def finden(blatt, striche):
-    """[(Zeile, x, Zähler, Nenner, Güte)]; [striche]: x der Taktstriche je Zeile im Arbeitsbild"""
+    """[(Zeile, x, Zähler, Nenner, Güte, zweiter Blick)]; [striche]: x der Taktstriche je Zeile im Arbeitsbild"""
     from vomblatt_eye import lesen, takt_patch
 
     getrennt = {}      # Taktart je System, solange die Hände verschiedene haben
@@ -151,10 +158,11 @@ def finden(blatt, striche):
                 erg[i] = alle
             return erg
         oben = [(o, e) for o, e in zip(orte, ziffern(orte, 1)) if e is not None and e["nichts"] < 0.5]
-        funde = []
+        funde, gesehen = [], []
         for (o, e), f in zip(oben, ziffern([o for o, _ in oben], 3)):
             if f is None or f["nichts"] >= 0.5:
                 continue
+            gesehen.append((o[1], e, f))
             paare = [(min(p, q), z, n) for z, p in e.items() if z != "nichts" for n, q in f.items() if n != "nichts" and _moeglich(z, n)]
             p, z, n = max(paare)
             if p >= (0.99 if n == "16" else 0.5):
@@ -181,18 +189,18 @@ def finden(blatt, striche):
                 andere = [(si, f[1] + d * lsx) for si in range(len(row)) if si != f[0] for d in (-0.7, -0.35, 0.0, 0.35, 0.7)]
                 if getrennt and all(a == (f[2], f[3]) for si, a in getrennt.items() if si != f[0]):
                     getrennt = {}      # die Hände liefen verschieden, jetzt wieder gleich
-                    out.append((ri, f[1], f[2], f[3], f[4]))
+                    out.append((ri, f[1], f[2], f[3], f[4], _zweiter_blick(gesehen, f[1], lsx)))
                     continue
                 if not any(e is not None and e["nichts"] < 0.5 for e in ziffern(andere, 1)):
                     print("Taktart nur in einem System:", f, file=sys.stderr)
                     continue
             if len(gleich) >= 2 and f[4] >= 0.8 or f[4] >= (0.95 if len(row) > 1 else 0.9):
-                out.append((ri, float(np.median([g[1] for g in gleich])), f[2], f[3], f[4]))
+                out.append((ri, float(np.median([g[1] for g in gleich])), f[2], f[3], f[4], _zweiter_blick(gesehen, f[1], lsx)))
     # „3+2/8“: die Lesung einzelner Ziffern an derselben Stelle („2/8“) gilt dann nicht
     for ri, x, g, n in zusammengesetzt(blatt, gray):
         out = [f for f in out if f[0] != ri or abs(f[1] - x) > 5 * lsx]
-        out.append((ri, x, "+".join(map(str, g)), n, 1.0))
-    return sorted(out)
+        out.append((ri, x, "+".join(map(str, g)), n, 1.0, None))
+    return sorted(out, key=lambda f: f[:5])
 
 
 def _klingt(s):
@@ -245,7 +253,37 @@ def _beginnt_so(z, n, takte, anfang):
     return len(takte) >= noetig and all(l == soll for l in takte[:noetig])
 
 
-def _gegenprobe(voices, wechsel):
+def _nach_blick(z, n, laengen, blick):
+    """(Zähler, Nenner), wenn eine andere Lesung im Bild noch möglich ist UND die Takte genau so lang sind, sonst None. Zwei unabhängige Belege –
+    deshalb genügen hier ein, zwei Takte. Die Hürden sind gemessen (Seiten künstlich verschlechtert, 30.12.2026): bei einem einzigen Takt höher."""
+    from collections import Counter
+
+    zaehlt = Counter(l for l in laengen if l)
+    zahl = sum(zaehlt.values())
+    if not blick or not zahl or "+" in z:
+        return None
+    soll = Fraction(int(z), int(n))
+    gleich = zaehlt[soll] > 0
+    if gleich and f"{z}/{n}" in UEBLICH:
+        return None
+    # ein schlichtes 8/8 wird kaum gedruckt und ist so lang wie 4/4 – da genügt wenig
+    huerde = 0.002 if (z, n) == ("8", "8") else 0.03 if gleich or zahl == 1 else 0.003
+    paare = [(min(1 if a == z else p, 1 if b == n else q), a, b) for a, p in blick[0].items() for b, q in blick[1].items()]
+    for p, a, b in sorted(paare, reverse=True):
+        if p < huerde:
+            break
+        if (a, b) == (z, n) or f"{a}/{b}" not in UEBLICH:
+            continue
+        l = Fraction(int(a), int(b))
+        if gleich:            # 8/8 statt 4/4: gleich lang, gedruckt wird so gut wie immer das Übliche
+            if l == soll:
+                return a, b
+        elif 2 * zaehlt[l] >= zahl and zaehlt[l] > max((k for q, k in zaehlt.items() if q != l), default=0):
+            return a, b
+    return None
+
+
+def _gegenprobe(voices, wechsel, blicke):
     """
     Auf unscharfen Fotos wird aus der 3 leicht eine 2 oder 8. Haben die Takte ab der gelesenen Angabe eine andere Länge und geht
     keiner so auf, wie es dort stünde, gilt die Länge der Takte.
@@ -268,6 +306,11 @@ def _gegenprobe(voices, wechsel):
         z, n = wechsel[k]
         bis = orte[i + 1] if i + 1 < len(orte) else 10 ** 6
         gemessen = [l for liste in laengen for l in liste[k:bis] if l]
+        neu = _nach_blick(z, n, gemessen, blicke.get(k))
+        if neu:
+            print(f"Taktart {z}/{n}: zweiter Blick und {len(gemessen)} Takte sprechen für {neu[0]}/{neu[1]}", file=sys.stderr)
+            wechsel[k] = neu
+            continue
         if any(_beginnt_so(z, n, liste[k:bis], k == 0) for liste in laengen):
             continue
         neu = _nach_laenge(z, n, gemessen)
@@ -295,8 +338,8 @@ def anwenden(voices, zeilen, feld, funde):
                 n += 1; da = False
         return n
 
-    wechsel = {}
-    for ri, x, z, n, _ in funde:
+    wechsel, blicke = {}, {}
+    for ri, x, z, n, _, *blick in funde:
         for q in zeilen:
             system = next((s for s in q.systeme if s is not None), None)
             if system is None or system.row != ri:
@@ -314,10 +357,11 @@ def anwenden(voices, zeilen, feld, funde):
             if any(anfang <= i < da for i in note):
                 break             # mitten im Takt
             nach = next(i for i in range(anfang, da + 1) if _klingt(seq[i]))
-            wechsel[taktzahl(seq, nach)] = (z, n)
+            k = taktzahl(seq, nach)
+            wechsel[k], blicke[k] = (z, n), blick[0] if blick else None
             break
     if wechsel:
-        _gegenprobe(voices, wechsel)
+        _gegenprobe(voices, wechsel, blicke)
     zahl = 0
     for seq in voices:
         fertig = set()

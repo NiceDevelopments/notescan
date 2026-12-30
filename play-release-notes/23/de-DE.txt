@@ -1,0 +1,6 @@
+• Taktangaben werden zuverlässiger gelesen: Eine 3 wird viel seltener mit einer 8 verwechselt.
+• Passt eine gelesene Taktangabe zu keinem Takt, berichtigt die App sie meist von selbst.
+• Dafür genügen jetzt oft schon ein oder zwei Takte.
+• Gilt für neu fotografierte Noten.
+• Die Einstellungen haben jetzt eine eigene, übersichtliche Seite.
+• Takte je Zeile, „2 oder 3“: Ein Takt steht nur noch allein, wenn danach ein neuer Abschnitt beginnt oder er sehr voll ist.

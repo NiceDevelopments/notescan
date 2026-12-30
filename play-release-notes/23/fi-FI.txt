@@ -1,0 +1,6 @@
+• Tahtiosoitukset luetaan luotettavammin: 3 sekoitetaan paljon harvemmin 8:aan.
+• Jos tahtiosoitus ei sovi yhteenkään tahtiin, sovellus korjaa sen yleensä itse.
+• Siihen riittää nyt usein yksi tai kaksi tahtia.
+• Koskee uudelleen kuvattuja nuotteja.
+• Asetuksilla on nyt oma selkeä sivu.
+• Tahteja riviä kohden, ”2 tai 3”: tahti on yksin rivillä vain, jos sen jälkeen alkaa uusi osa tai se on hyvin täynnä.

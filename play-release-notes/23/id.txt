@@ -1,0 +1,6 @@
+• Tanda birama dibaca lebih andal: angka 3 jauh lebih jarang dikira 8.
+• Jika tanda birama tidak cocok dengan birama mana pun, aplikasi biasanya memperbaikinya sendiri.
+• Untuk itu kini sering cukup satu atau dua birama.
+• Berlaku untuk partitur yang baru difoto.
+• Setelan kini punya halaman sendiri yang rapi.
+• Birama per baris, “2 atau 3”: satu birama hanya berdiri sendiri jika setelahnya dimulai bagian baru atau isinya sangat padat.

@@ -1,0 +1,6 @@
+• Les chiffrages de mesure sont lus de façon plus fiable : un 3 est bien plus rarement pris pour un 8.
+• Si un chiffrage ne correspond à aucune mesure, l’application le corrige le plus souvent d’elle-même.
+• Une ou deux mesures y suffisent souvent.
+• Valable pour les partitions nouvellement photographiées.
+• Les réglages ont maintenant leur propre page, plus claire.
+• Mesures par ligne, « 2 ou 3 » : une mesure ne reste seule que si une nouvelle section suit ou si elle est très chargée.

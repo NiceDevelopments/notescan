@@ -1,0 +1,6 @@
+• As fórmulas de compasso são lidas com mais precisão: um 3 é confundido com um 8 com muito menos frequência.
+• Se a fórmula não corresponder a nenhum compasso, o app geralmente a corrige sozinho.
+• Agora, um ou dois compassos costumam bastar para isso.
+• Vale para partituras fotografadas a partir de agora.
+• As configurações agora têm uma página própria e clara.
+• Compassos por linha, “2 ou 3”: um compasso só fica sozinho se depois começar uma nova seção ou se estiver muito cheio.

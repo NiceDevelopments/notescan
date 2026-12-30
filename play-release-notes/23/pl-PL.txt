@@ -1,0 +1,6 @@
+• Oznaczenia metrum są odczytywane pewniej: 3 znacznie rzadziej jest mylone z 8.
+• Jeśli metrum nie pasuje do żadnego taktu, aplikacja zwykle sama je poprawia.
+• Często wystarczą do tego teraz jeden lub dwa takty.
+• Dotyczy nowo sfotografowanych nut.
+• Ustawienia mają teraz własną, przejrzystą stronę.
+• Takty w wierszu, „2 lub 3”: takt stoi sam tylko wtedy, gdy po nim zaczyna się nowa część albo jest bardzo gęsty.

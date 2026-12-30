@@ -1,0 +1,6 @@
+• Označení taktu se čte spolehlivěji: trojka se mnohem méně často zamění za osmičku.
+• Pokud označení neodpovídá žádnému taktu, aplikace ho většinou sama opraví.
+• Často k tomu nyní stačí jeden nebo dva takty.
+• Platí pro nově vyfocené noty.
+• Nastavení má nyní vlastní přehlednou stránku.
+• Taktů na řádek, „2 nebo 3“: takt stojí sám jen tehdy, když po něm začíná nový oddíl nebo je velmi plný.
