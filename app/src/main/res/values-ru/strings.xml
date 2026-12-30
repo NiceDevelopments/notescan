@@ -21,7 +21,6 @@
     </plurals>
     <string name="menu_open_pdf">Открыть PDF-файл</string>
     <string name="menu_open_musicxml">Открыть файл MusicXML</string>
-    <string name="menu_dark">Тёмная тема</string>
     <string name="take_photo">Сфотографировать ноты</string>
     <string name="pick_gallery">Выбрать фото из галереи</string>
     <string name="empty_title">Положи нотный лист ровно и сфотографируй его сверху.</string>
@@ -35,8 +34,6 @@
     <string name="settings_bars_per_line">Тактов в строке</string>
     <string name="settings_always_2">Всегда 2</string>
     <string name="settings_2_or_3">2 или 3</string>
-    <string name="settings_always_2_desc">В каждой строке два такта – равномерно по всей пьесе.</string>
-    <string name="settings_2_or_3_desc">Как в нотах: два или три такта в строке.</string>
     <string name="photo_of_page">Фото страницы</string>
     <string name="camera_needed">Чтобы фотографировать, приложению нужна камера.</string>
     <string name="camera_allow">Разрешить камеру</string>
@@ -303,4 +300,13 @@
     <string name="lic_guitar">Meta-open-sound от Meta, CC0 1.0. Отобрано, сокращено и выровнено по громкости для приложения.</string>
     <string name="lic_electric_title">Звук электрогитары</string>
     <string name="lic_electric">Электрогитары из Guitar-TECHS, авторы H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0), обработано для этого приложения.</string>
+    <string name="set_display">Отображение</string>
+    <string name="set_theme">Цветовая тема</string>
+    <string name="set_light">Светлая</string>
+    <string name="set_dark">Тёмная</string>
+    <string name="on">Вкл.</string>
+    <string name="off">Выкл.</string>
+    <string name="set_playback">Воспроизведение</string>
+    <string name="set_pieces">Ваши пьесы</string>
+    <string name="set_about">О NoteScan</string>
 </resources>

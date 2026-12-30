@@ -1,0 +1,3 @@
+• Asetuksilla on nyt oma selkeä sivu.
+• Voit avata ne myös kappaleesta; muutokset tulevat heti voimaan.
+• Tahteja riviä kohden, ”2 tai 3”: tahti on yksin rivillä vain, jos sen jälkeen alkaa uusi osa tai se on hyvin täynnä.

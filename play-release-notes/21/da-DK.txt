@@ -1,0 +1,3 @@
+• Indstillingerne har nu deres egen overskuelige side.
+• Du kan også åbne dem fra et stykke; ændringer gælder med det samme.
+• Takter pr. linje, »2 eller 3«: En takt står kun alene, hvis der følger et nyt afsnit, eller den er meget fyldt.

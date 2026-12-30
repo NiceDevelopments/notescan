@@ -1,0 +1,3 @@
+• Ustawienia mają teraz własną, przejrzystą stronę.
+• Można je otworzyć także z poziomu utworu; zmiany działają od razu.
+• Takty w wierszu, „2 lub 3”: takt stoi sam tylko wtedy, gdy po nim zaczyna się nowa część albo jest bardzo gęsty.

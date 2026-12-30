@@ -193,9 +193,18 @@ object OriginalLayout {
             return avail / (w + if (line.first().k0 > 0) rowHeadSp else 0f)
         }
         val lines = ArrayList<List<Seg>>()
+        val all = rows.flatMap { r -> r.ms.indices.map { r to it } }
+        fun segsOf(bars: List<Pair<Row, Int>>): List<Seg> {
+            val segs = ArrayList<Seg>()
+            for ((r, k) in bars) {
+                val lastSeg = segs.lastOrNull()
+                if (lastSeg != null && lastSeg.row === r && lastSeg.k1 == k) segs[segs.size - 1] = Seg(r, lastSeg.k0, k + 1)
+                else segs.add(Seg(r, k, k + 1))
+            }
+            return segs
+        }
         if (!dynamic) {
             // Gideon: immer zwei Takte je Zeile, über Fotozeilen hinweg; bei ungerader Zahl hat die letzte Zeile drei
-            val all = rows.flatMap { r -> r.ms.indices.map { r to it } }
             val groups = all.chunked(perLine).toMutableList()
             if (perLine == 2 && groups.size > 1 && groups.last().size == 1) {
                 val tail = groups.removeAt(groups.size - 1)
@@ -207,15 +216,7 @@ object OriginalLayout {
                 val a = (both.size + 1) / 2
                 groups.add(both.subList(0, a)); groups.add(both.subList(a, both.size))
             }
-            for (gr in groups) {
-                val segs = ArrayList<Seg>()
-                for ((r, k) in gr) {
-                    val lastSeg = segs.lastOrNull()
-                    if (lastSeg != null && lastSeg.row === r && lastSeg.k1 == k) segs[segs.size - 1] = Seg(r, lastSeg.k0, k + 1)
-                    else segs.add(Seg(r, k, k + 1))
-                }
-                lines.add(segs)
-            }
+            for (gr in groups) lines.add(segsOf(gr))
         } else for (r in rows) {
             // je Fotozeile so wenige Stücke wie möglich, solange der Linienabstand nicht unter 90 % des Ziels fällt;
             // nie nur ein Takt in einer Zeile (außer die Fotozeile hat nur einen), 3 bleibt 3, 5 → 2 + 3
@@ -259,6 +260,18 @@ object OriginalLayout {
         // üblichen, bekommen je einen Takt (die „absolut nötige“ Ausnahme); passt ein Takt auch allein nicht, rücken seine
         // Noten dort enger (Notensatz), statt das ganze Stück zu verkleinern
         val med = usual.map { spContent(it) }.sorted().let { it[it.size / 2] }
+        if (dynamic) {
+            // „2 oder 3“: Ein Takt steht nur allein, wenn danach ein neuer Abschnitt beginnt (Gideon) – BarGroups
+            var at = 0
+            val now = lines.map { l -> (at to at + count(l)).also { at = it.second } }
+            val fits = HashMap<Pair<Int, Int>, Boolean>()
+            fun fits(a: Int, b: Int) = fits.getOrPut(a to b) { spContent(segsOf(all.subList(a, b))) >= 0.7f * med }
+            fun section(i: Int) = i < all.size && BarGroups.sectionStart(score, all[i].let { (r, k) -> r.ms[k] })
+            if (now.any { (a, b) -> if (b - a == 1) !section(b) else !fits(a, b) }) {
+                val new = BarGroups.regroup(all.size, now, ::fits, ::section)
+                lines.clear(); new.mapTo(lines) { (a, b) -> segsOf(all.subList(a, b)) }
+            }
+        }
         run {
             val split = ArrayList<List<Seg>>()
             for (line in lines) {

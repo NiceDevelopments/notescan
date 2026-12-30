@@ -1,0 +1,3 @@
+• De instellingen hebben nu een eigen, overzichtelijke pagina.
+• Je opent ze ook vanuit een stuk; wijzigingen gelden meteen.
+• Maten per regel, ‘2 of 3’: een maat staat alleen nog apart als er een nieuw deel volgt of als de maat erg vol is.

@@ -19,7 +19,6 @@
     </plurals>
     <string name="menu_open_pdf">Avaa PDF-tiedosto</string>
     <string name="menu_open_musicxml">Avaa MusicXML-tiedosto</string>
-    <string name="menu_dark">Tumma teema</string>
     <string name="take_photo">Kuvaa nuotit</string>
     <string name="pick_gallery">Valitse kuva galleriasta</string>
     <string name="empty_title">Aseta nuottiarkki tasaiselle alustalle ja kuvaa se ylhäältä.</string>
@@ -31,8 +30,6 @@
     <string name="settings_bars_per_line">Tahteja riviä kohden</string>
     <string name="settings_always_2">Aina 2</string>
     <string name="settings_2_or_3">2 tai 3</string>
-    <string name="settings_always_2_desc">Jokaisella rivillä on kaksi tahtia – tasaisesti koko kappaleen ajan.</string>
-    <string name="settings_2_or_3_desc">Seuraa nuottiarkin rivejä: kaksi tai kolme tahtia riviä kohden.</string>
     <string name="photo_of_page">Kuva sivusta</string>
     <string name="camera_needed">Sovellus tarvitsee kameraa kuvien ottamiseen.</string>
     <string name="camera_allow">Salli kamera</string>
@@ -287,4 +284,13 @@
     <string name="lic_guitar">Meta-open-sound, Meta, CC0 1.0. Valikoitu, lyhennetty ja äänenvoimakkuudeltaan tasattu sovellusta varten.</string>
     <string name="lic_electric_title">Sähkökitaran sointi</string>
     <string name="lic_electric">Sähkökitarat: Guitar-TECHS, tekijät H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0), muokattu tätä sovellusta varten.</string>
+    <string name="set_display">Näyttö</string>
+    <string name="set_theme">Väriteema</string>
+    <string name="set_light">Vaalea</string>
+    <string name="set_dark">Tumma</string>
+    <string name="on">Päällä</string>
+    <string name="off">Pois</string>
+    <string name="set_playback">Toisto</string>
+    <string name="set_pieces">Kappaleesi</string>
+    <string name="set_about">Tietoja NoteScanista</string>
 </resources>

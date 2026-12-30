@@ -23,7 +23,6 @@
     </plurals>
     <string name="menu_open_pdf">فتح ملف PDF</string>
     <string name="menu_open_musicxml">فتح ملف MusicXML</string>
-    <string name="menu_dark">المظهر الداكن</string>
     <string name="take_photo">تصوير ورقة النوتة</string>
     <string name="pick_gallery">اختيار صورة من المعرض</string>
     <string name="empty_title">ضع ورقة النوتة مسطحة وصوّرها من الأعلى.</string>
@@ -39,8 +38,6 @@
     <string name="settings_bars_per_line">عدد المازورات في السطر</string>
     <string name="settings_always_2">دائمًا 2</string>
     <string name="settings_2_or_3">2 أو 3</string>
-    <string name="settings_always_2_desc">يعرض كل سطر مازورتين – بشكل منتظم في المقطوعة كلها.</string>
-    <string name="settings_2_or_3_desc">يتبع أسطر ورقة النوتة: مازورتان أو ثلاث في كل سطر.</string>
     <string name="photo_of_page">صورة الصفحة</string>
     <string name="camera_needed">يحتاج التطبيق إلى الكاميرا لالتقاط الصور.</string>
     <string name="camera_allow">السماح بالكاميرا</string>
@@ -319,4 +316,13 @@
     <string name="lic_guitar">Meta-open-sound من Meta، رخصة CC0 1.0. تم اختيارها وتقصيرها وموازنة مستواها للتطبيق.</string>
     <string name="lic_electric_title">صوت الغيتار الكهربائي</string>
     <string name="lic_electric">أصوات الغيتار الكهربائي من Guitar-TECHS بواسطة H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0)، مع تعديلها لهذا التطبيق.</string>
+    <string name="set_display">العرض</string>
+    <string name="set_theme">نظام الألوان</string>
+    <string name="set_light">فاتح</string>
+    <string name="set_dark">داكن</string>
+    <string name="on">تشغيل</string>
+    <string name="off">إيقاف</string>
+    <string name="set_playback">التشغيل</string>
+    <string name="set_pieces">مقطوعاتك</string>
+    <string name="set_about">حول NoteScan</string>
 </resources>

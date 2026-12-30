@@ -18,7 +18,6 @@
     </plurals>
     <string name="menu_open_pdf">เปิดไฟล์ PDF</string>
     <string name="menu_open_musicxml">เปิดไฟล์ MusicXML</string>
-    <string name="menu_dark">ธีมมืด</string>
     <string name="take_photo">ถ่ายภาพโน้ตเพลง</string>
     <string name="pick_gallery">เลือกรูปจากแกลเลอรี</string>
     <string name="empty_title">วางโน้ตเพลงให้เรียบ แล้วถ่ายภาพจากด้านบน</string>
@@ -29,8 +28,6 @@
     <string name="settings_bars_per_line">จำนวนห้องต่อบรรทัด</string>
     <string name="settings_always_2">2 เสมอ</string>
     <string name="settings_2_or_3">2 หรือ 3</string>
-    <string name="settings_always_2_desc">ทุกบรรทัดแสดงสองห้อง – เท่ากันตลอดทั้งเพลง</string>
-    <string name="settings_2_or_3_desc">ตามบรรทัดของโน้ตเพลง: สองหรือสามห้องต่อบรรทัด</string>
     <string name="photo_of_page">ภาพของหน้า</string>
     <string name="camera_needed">แอปต้องใช้กล้องเพื่อถ่ายภาพ</string>
     <string name="camera_allow">อนุญาตกล้อง</string>
@@ -279,4 +276,13 @@
     <string name="lic_guitar">Meta-open-sound โดย Meta, CC0 1.0 คัดเลือก ตัดให้สั้น และปรับระดับเสียงให้เท่ากันสำหรับแอป</string>
     <string name="lic_electric_title">เสียงกีตาร์ไฟฟ้า</string>
     <string name="lic_electric">กีตาร์ไฟฟ้าจาก Guitar-TECHS โดย H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0) ปรับแต่งสำหรับแอปนี้</string>
+    <string name="set_display">การแสดงผล</string>
+    <string name="set_theme">ชุดสี</string>
+    <string name="set_light">สว่าง</string>
+    <string name="set_dark">มืด</string>
+    <string name="on">เปิด</string>
+    <string name="off">ปิด</string>
+    <string name="set_playback">การเล่น</string>
+    <string name="set_pieces">เพลงของคุณ</string>
+    <string name="set_about">เกี่ยวกับ NoteScan</string>
 </resources>

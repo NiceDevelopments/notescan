@@ -18,7 +18,6 @@
     </plurals>
     <string name="menu_open_pdf">打开 PDF 文件</string>
     <string name="menu_open_musicxml">打开 MusicXML 文件</string>
-    <string name="menu_dark">深色主题</string>
     <string name="take_photo">拍摄乐谱</string>
     <string name="pick_gallery">从相册选择照片</string>
     <string name="empty_title">将乐谱平放，从正上方拍照。</string>
@@ -29,8 +28,6 @@
     <string name="settings_bars_per_line">每行小节数</string>
     <string name="settings_always_2">始终 2</string>
     <string name="settings_2_or_3">2 或 3</string>
-    <string name="settings_always_2_desc">每行显示两个小节，全曲均匀排列。</string>
-    <string name="settings_2_or_3_desc">按照乐谱的分行：每行两到三个小节。</string>
     <string name="photo_of_page">页面照片</string>
     <string name="camera_needed">拍照需要使用相机。</string>
     <string name="camera_allow">允许使用相机</string>
@@ -279,4 +276,13 @@
     <string name="lic_guitar">Meta-open-sound，Meta 出品，CC0 1.0。已为本应用挑选、裁剪并统一音量。</string>
     <string name="lic_electric_title">电吉他音色</string>
     <string name="lic_electric">电吉他音色取自 Guitar-TECHS，作者 H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman（CC BY 4.0），已为本应用改编。</string>
+    <string name="set_display">显示</string>
+    <string name="set_theme">颜色主题</string>
+    <string name="set_light">浅色</string>
+    <string name="set_dark">深色</string>
+    <string name="on">开</string>
+    <string name="off">关</string>
+    <string name="set_playback">播放</string>
+    <string name="set_pieces">你的乐曲</string>
+    <string name="set_about">关于 NoteScan</string>
 </resources>

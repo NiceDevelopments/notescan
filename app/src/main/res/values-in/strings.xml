@@ -18,7 +18,6 @@
     </plurals>
     <string name="menu_open_pdf">Buka file PDF</string>
     <string name="menu_open_musicxml">Buka file MusicXML</string>
-    <string name="menu_dark">Tema gelap</string>
     <string name="take_photo">Foto partitur</string>
     <string name="pick_gallery">Pilih foto dari galeri</string>
     <string name="empty_title">Letakkan partitur rata lalu foto dari atas.</string>
@@ -29,8 +28,6 @@
     <string name="settings_bars_per_line">Birama per baris</string>
     <string name="settings_always_2">Selalu 2</string>
     <string name="settings_2_or_3">2 atau 3</string>
-    <string name="settings_always_2_desc">Setiap baris menampilkan dua birama – merata di seluruh lagu.</string>
-    <string name="settings_2_or_3_desc">Mengikuti baris pada partitur: dua atau tiga birama per baris.</string>
     <string name="photo_of_page">Foto halaman</string>
     <string name="camera_needed">Aplikasi memerlukan kamera untuk mengambil foto.</string>
     <string name="camera_allow">Izinkan kamera</string>
@@ -279,4 +276,13 @@
     <string name="lic_guitar">Meta-open-sound dari Meta, CC0 1.0. Dipilih, dipendekkan, dan disamakan volumenya untuk aplikasi.</string>
     <string name="lic_electric_title">Suara gitar listrik</string>
     <string name="lic_electric">Gitar listrik dari Guitar-TECHS oleh H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0), disesuaikan untuk aplikasi ini.</string>
+    <string name="set_display">Tampilan</string>
+    <string name="set_theme">Tema warna</string>
+    <string name="set_light">Terang</string>
+    <string name="set_dark">Gelap</string>
+    <string name="on">Aktif</string>
+    <string name="off">Nonaktif</string>
+    <string name="set_playback">Pemutaran</string>
+    <string name="set_pieces">Lagu Anda</string>
+    <string name="set_about">Tentang NoteScan</string>
 </resources>

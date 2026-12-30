@@ -20,7 +20,6 @@
     </plurals>
     <string name="menu_open_pdf">Apri file PDF</string>
     <string name="menu_open_musicxml">Apri file MusicXML</string>
-    <string name="menu_dark">Tema scuro</string>
     <string name="take_photo">Fotografa lo spartito</string>
     <string name="pick_gallery">Scegli una foto dalla galleria</string>
     <string name="empty_title">Appoggia uno spartito in piano e fotografalo dall’alto.</string>
@@ -33,8 +32,6 @@
     <string name="settings_bars_per_line">Battute per riga</string>
     <string name="settings_always_2">Sempre 2</string>
     <string name="settings_2_or_3">2 o 3</string>
-    <string name="settings_always_2_desc">Ogni riga mostra due battute, in modo uniforme per tutto il brano.</string>
-    <string name="settings_2_or_3_desc">Segue le righe dello spartito: due o tre battute per riga.</string>
     <string name="photo_of_page">Foto della pagina</string>
     <string name="camera_needed">Per scattare foto l’app ha bisogno della fotocamera.</string>
     <string name="camera_allow">Consenti fotocamera</string>
@@ -293,4 +290,13 @@
     <string name="lic_guitar">Meta-open-sound di Meta, CC0 1.0. Selezionato, accorciato e uniformato nel volume per l’app.</string>
     <string name="lic_electric_title">Suono di chitarra elettrica</string>
     <string name="lic_electric">Chitarre elettriche da Guitar-TECHS di H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0), adattate per questa app.</string>
+    <string name="set_display">Visualizzazione</string>
+    <string name="set_theme">Tema colori</string>
+    <string name="set_light">Chiaro</string>
+    <string name="set_dark">Scuro</string>
+    <string name="on">Sì</string>
+    <string name="off">No</string>
+    <string name="set_playback">Riproduzione</string>
+    <string name="set_pieces">I tuoi brani</string>
+    <string name="set_about">Informazioni su NoteScan</string>
 </resources>

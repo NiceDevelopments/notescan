@@ -1,0 +1,3 @@
+• Setelan kini punya halaman sendiri yang rapi.
+• Bisa juga dibuka dari dalam lagu; perubahan langsung berlaku.
+• Birama per baris, “2 atau 3”: satu birama hanya berdiri sendiri jika setelahnya dimulai bagian baru atau isinya sangat padat.

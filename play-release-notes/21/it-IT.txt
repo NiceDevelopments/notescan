@@ -1,0 +1,3 @@
+• Le impostazioni hanno ora una pagina propria e chiara.
+• Puoi aprirle anche da un brano; le modifiche valgono subito.
+• Battute per riga, «2 o 3»: una battuta resta da sola solo se dopo inizia una nuova sezione o se è molto piena.

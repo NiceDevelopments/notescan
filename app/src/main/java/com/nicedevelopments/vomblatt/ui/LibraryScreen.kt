@@ -33,7 +33,6 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -96,7 +95,6 @@ fun LibraryScreen(
     val ink = LocalInk.current
     var menu by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
-    var moreApps by remember { mutableStateOf(false) }
     // Auswahlmodus (Stück gedrückt halten): IDs der angekreuzten Stücke, null = aus
     var selection by remember { mutableStateOf<Set<String>?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -111,8 +109,6 @@ fun LibraryScreen(
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     androidx.activity.compose.BackHandler(sel == null && searchable && query.isNotEmpty()) { query = ""; focus.clearFocus() }
     androidx.activity.compose.BackHandler(sel != null) { selection = null }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    if (moreApps) MoreAppsDialog { moreApps = false }
     Box(Modifier.fillMaxSize().background(ink.bg)) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -223,14 +219,11 @@ fun LibraryScreen(
         )
     }
     if (settings) SettingsDialog(
-        dark, onDark, isPro,
-        onPro = { settings = false; onPro() },
-        onRate = { settings = false; PlayReview.rate(context) },
-        onMoreApps = { settings = false; moreApps = true },
-        onLicenses = { settings = false; onLicenses() },
-        canBackup = pieces.isNotEmpty(),
-        onBackup = { settings = false; onBackup() },
+        dark, onDark,
+        onPro = if (isPro) ({ settings = false; onPro() }) else null,
+        onBackup = if (pieces.isNotEmpty()) ({ settings = false; onBackup() }) else null,
         onRestore = { settings = false; onRestore() },
+        onLicenses = { settings = false; onLicenses() },
         onClose = { settings = false },
     )
 }
@@ -318,62 +311,6 @@ private fun PieceRow(p: PieceInfo, modifier: Modifier, selecting: Boolean, check
     }
 }
 
-/**
- * Einstellungen: dunkle Darstellung, Takte je Zeile im Notenbild (App-Einstellungen, „lineMode“ 0 = immer 2, 1 = 2 oder 3),
- * darunter NoteScan Pro (nur wenn gekauft – vorher steht es im Menü), App bewerten, weitere Apps, Lizenzen.
- */
-@Composable
-private fun SettingsDialog(
-    dark: Boolean,
-    onDark: (Boolean) -> Unit,
-    isPro: Boolean,
-    onPro: () -> Unit,
-    onRate: () -> Unit,
-    onMoreApps: () -> Unit,
-    onLicenses: () -> Unit,
-    canBackup: Boolean,
-    onBackup: () -> Unit,
-    onRestore: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val ink = LocalInk.current
-    val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("app", android.content.Context.MODE_PRIVATE)
-    var mode by remember { mutableStateOf(prefs.getInt("lineMode", 0).coerceIn(0, 1)) }
-    var countIn by remember { mutableStateOf(prefs.getBoolean("countIn", false)) }
-    val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.settings), style = Type.item) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                SettingsSwitch(stringResource(R.string.menu_dark), dark, onDark)
-                SettingsSwitch(stringResource(R.string.count_in), countIn) { countIn = it; prefs.edit().putBoolean("countIn", it).apply() }
-                Spacer(Modifier.height(18.dp))
-                Text(stringResource(R.string.settings_bars_per_line), style = Type.label, color = ink.ink2)
-                Spacer(Modifier.height(10.dp))
-                Segmented(listOf(stringResource(R.string.settings_always_2), stringResource(R.string.settings_2_or_3)), mode, { mode = it; prefs.edit().putInt("lineMode", it).apply() })
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    (if (mode == 0) stringResource(R.string.settings_always_2_desc)
-                    else stringResource(R.string.settings_2_or_3_desc)) + " " + stringResource(R.string.settings_lines_note),
-                    style = Type.body, color = ink.ink2,
-                )
-                Spacer(Modifier.height(16.dp))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(ink.line))
-                Spacer(Modifier.height(4.dp))
-                if (canBackup) SettingsLink(stringResource(R.string.backup), onBackup)
-                SettingsLink(stringResource(R.string.restore), onRestore)
-                if (isPro) SettingsLink(stringResource(R.string.pro_title), onPro)
-                SettingsLink(stringResource(R.string.rate_app), onRate)
-                SettingsLink(stringResource(R.string.more_apps), onMoreApps)
-                SettingsLink(stringResource(R.string.privacy_policy)) { runCatching { uri.openUri("https://nicedevelopments.github.io/notescan/") } }
-                SettingsLink(stringResource(R.string.licenses), onLicenses)
-            }
-        },
-        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.done)) } },
-    )
-}
-
 @Composable
 internal fun SettingsSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val ink = LocalInk.current
@@ -392,21 +329,9 @@ internal fun SettingsSwitch(label: String, on: Boolean, onChange: (Boolean) -> U
     }
 }
 
-@Composable
-private fun SettingsLink(label: String, onClick: () -> Unit) {
-    val ink = LocalInk.current
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = Type.body, color = ink.ink, modifier = Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = ink.ink3)
-    }
-}
-
 /** „Mehr von Nice Developments“: je App Name, eine sachliche Zeile, Tippen öffnet die Play-Seite (keine Bilder, keine Werbung). */
 @Composable
-private fun MoreAppsDialog(onClose: () -> Unit) {
+internal fun MoreAppsDialog(onClose: () -> Unit) {
     val ink = LocalInk.current
     val context = androidx.compose.ui.platform.LocalContext.current
     class App(val name: String, val desc: Int, val icon: Int, val pkg: String)

@@ -1,0 +1,3 @@
+• Inställningarna har nu en egen överskådlig sida.
+• Du kan även öppna dem från ett stycke; ändringar gäller direkt.
+• Takter per rad, ”2 eller 3”: en takt står bara ensam om en ny del följer eller om den är mycket full.

@@ -410,6 +410,7 @@ class MainActivity : ComponentActivity() {
                     pieces = pieces.filter { it.id != sc.info.id }; screen = Screen.Library
                     app.library.deleteLater(listOf(sc.info)) { refresh() }
                 },
+                dark = dark, onDark = onDark,
             ) }
             is Screen.Recognize -> RecognizeScreen(
                 sc.photo, progress, overlay, error,

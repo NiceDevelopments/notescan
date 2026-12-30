@@ -21,7 +21,6 @@
     </plurals>
     <string name="menu_open_pdf">Otwórz plik PDF</string>
     <string name="menu_open_musicxml">Otwórz plik MusicXML</string>
-    <string name="menu_dark">Ciemny motyw</string>
     <string name="take_photo">Sfotografuj nuty</string>
     <string name="pick_gallery">Wybierz zdjęcie z galerii</string>
     <string name="empty_title">Połóż kartkę z nutami płasko i zrób zdjęcie z góry.</string>
@@ -35,8 +34,6 @@
     <string name="settings_bars_per_line">Takty w wierszu</string>
     <string name="settings_always_2">Zawsze 2</string>
     <string name="settings_2_or_3">2 lub 3</string>
-    <string name="settings_always_2_desc">Każdy wiersz pokazuje dwa takty – równo przez cały utwór.</string>
-    <string name="settings_2_or_3_desc">Podąża za wierszami nut: dwa lub trzy takty w wierszu.</string>
     <string name="photo_of_page">Zdjęcie strony</string>
     <string name="camera_needed">Aby robić zdjęcia, aplikacja potrzebuje aparatu.</string>
     <string name="camera_allow">Zezwól na aparat</string>
@@ -303,4 +300,13 @@
     <string name="lic_guitar">Meta-open-sound firmy Meta, CC0 1.0. Wybrane, skrócone i wyrównane głośnością na potrzeby aplikacji.</string>
     <string name="lic_electric_title">Brzmienie gitary elektrycznej</string>
     <string name="lic_electric">Gitary elektryczne z Guitar-TECHS, autorzy: H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0), opracowane na potrzeby tej aplikacji.</string>
+    <string name="set_display">Wygląd</string>
+    <string name="set_theme">Motyw kolorów</string>
+    <string name="set_light">Jasny</string>
+    <string name="set_dark">Ciemny</string>
+    <string name="on">Wł.</string>
+    <string name="off">Wył.</string>
+    <string name="set_playback">Odtwarzanie</string>
+    <string name="set_pieces">Twoje utwory</string>
+    <string name="set_about">O NoteScan</string>
 </resources>

@@ -18,7 +18,6 @@
     </plurals>
     <string name="menu_open_pdf">PDFファイルを開く</string>
     <string name="menu_open_musicxml">MusicXMLファイルを開く</string>
-    <string name="menu_dark">ダークテーマ</string>
     <string name="take_photo">楽譜を撮影</string>
     <string name="pick_gallery">ギャラリーから写真を選ぶ</string>
     <string name="empty_title">楽譜を平らに置いて、真上から撮影してください。</string>
@@ -29,8 +28,6 @@
     <string name="settings_bars_per_line">1段あたりの小節数</string>
     <string name="settings_always_2">常に2</string>
     <string name="settings_2_or_3">2または3</string>
-    <string name="settings_always_2_desc">どの段も2小節ずつ、曲全体で均等に表示します。</string>
-    <string name="settings_2_or_3_desc">楽譜の段に合わせて、1段に2〜3小節を表示します。</string>
     <string name="photo_of_page">ページの写真</string>
     <string name="camera_needed">写真を撮るにはカメラへのアクセスが必要です。</string>
     <string name="camera_allow">カメラを許可</string>
@@ -279,4 +276,13 @@
     <string name="lic_guitar">Meta-open-sound（Meta、CC0 1.0）。アプリ用に選択・短縮し、音量をそろえています。</string>
     <string name="lic_electric_title">エレキギターの音色</string>
     <string name="lic_electric">エレキギター音源: Guitar-TECHS、H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman 作（CC BY 4.0）、本アプリ用に加工。</string>
+    <string name="set_display">表示</string>
+    <string name="set_theme">カラーテーマ</string>
+    <string name="set_light">ライト</string>
+    <string name="set_dark">ダーク</string>
+    <string name="on">オン</string>
+    <string name="off">オフ</string>
+    <string name="set_playback">再生</string>
+    <string name="set_pieces">あなたの曲</string>
+    <string name="set_about">NoteScan について</string>
 </resources>

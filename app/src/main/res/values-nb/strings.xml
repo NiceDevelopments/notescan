@@ -19,7 +19,6 @@
     </plurals>
     <string name="menu_open_pdf">Åpne PDF-fil</string>
     <string name="menu_open_musicxml">Åpne MusicXML-fil</string>
-    <string name="menu_dark">Mørkt tema</string>
     <string name="take_photo">Fotografer noter</string>
     <string name="pick_gallery">Velg bilde fra galleriet</string>
     <string name="empty_title">Legg et noteark flatt og fotografer det ovenfra.</string>
@@ -31,8 +30,6 @@
     <string name="settings_bars_per_line">Takter per linje</string>
     <string name="settings_always_2">Alltid 2</string>
     <string name="settings_2_or_3">2 eller 3</string>
-    <string name="settings_always_2_desc">Hver linje viser to takter – jevnt gjennom hele stykket.</string>
-    <string name="settings_2_or_3_desc">Følger linjene på notearket: to eller tre takter per linje.</string>
     <string name="photo_of_page">Bilde av siden</string>
     <string name="camera_needed">Appen trenger kameraet for å ta bilder.</string>
     <string name="camera_allow">Tillat kamera</string>
@@ -287,4 +284,13 @@
     <string name="lic_guitar">Meta-open-sound fra Meta, CC0 1.0. Utvalgt, forkortet og justert i volum for appen.</string>
     <string name="lic_electric_title">Elgitarlyd</string>
     <string name="lic_electric">Elgitarer fra Guitar-TECHS av H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0), bearbeidet for denne appen.</string>
+    <string name="set_display">Visning</string>
+    <string name="set_theme">Fargetema</string>
+    <string name="set_light">Lyst</string>
+    <string name="set_dark">Mørkt</string>
+    <string name="on">På</string>
+    <string name="off">Av</string>
+    <string name="set_playback">Avspilling</string>
+    <string name="set_pieces">Dine stykker</string>
+    <string name="set_about">Om NoteScan</string>
 </resources>

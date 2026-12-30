@@ -1,0 +1,3 @@
+• Die Einstellungen haben jetzt eine eigene, übersichtliche Seite.
+• Du erreichst sie auch aus einem geöffneten Stück; Änderungen gelten sofort.
+• Takte je Zeile, „2 oder 3“: Ein Takt steht nur noch allein, wenn danach ein neuer Abschnitt beginnt oder er sehr voll ist.

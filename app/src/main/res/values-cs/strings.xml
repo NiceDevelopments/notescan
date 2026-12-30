@@ -21,7 +21,6 @@
     </plurals>
     <string name="menu_open_pdf">Otevřít soubor PDF</string>
     <string name="menu_open_musicxml">Otevřít soubor MusicXML</string>
-    <string name="menu_dark">Tmavý motiv</string>
     <string name="take_photo">Vyfotit noty</string>
     <string name="pick_gallery">Vybrat fotku z galerie</string>
     <string name="empty_title">Polož list s notami naplocho a vyfoť ho shora.</string>
@@ -35,8 +34,6 @@
     <string name="settings_bars_per_line">Taktů na řádek</string>
     <string name="settings_always_2">Vždy 2</string>
     <string name="settings_2_or_3">2 nebo 3</string>
-    <string name="settings_always_2_desc">Každý řádek ukazuje dva takty – rovnoměrně celou skladbou.</string>
-    <string name="settings_2_or_3_desc">Řídí se řádky notového listu: dva nebo tři takty na řádek.</string>
     <string name="photo_of_page">Fotka stránky</string>
     <string name="camera_needed">K focení aplikace potřebuje fotoaparát.</string>
     <string name="camera_allow">Povolit fotoaparát</string>
@@ -303,4 +300,13 @@
     <string name="lic_guitar">Meta-open-sound od společnosti Meta, CC0 1.0. Pro aplikaci vybráno, zkráceno a hlasitostně srovnáno.</string>
     <string name="lic_electric_title">Zvuk elektrické kytary</string>
     <string name="lic_electric">Elektrické kytary z Guitar-TECHS, autoři: H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0), upraveno pro tuto aplikaci.</string>
+    <string name="set_display">Zobrazení</string>
+    <string name="set_theme">Barevné schéma</string>
+    <string name="set_light">Světlé</string>
+    <string name="set_dark">Tmavé</string>
+    <string name="on">Zapnuto</string>
+    <string name="off">Vypnuto</string>
+    <string name="set_playback">Přehrávání</string>
+    <string name="set_pieces">Vaše skladby</string>
+    <string name="set_about">O aplikaci NoteScan</string>
 </resources>

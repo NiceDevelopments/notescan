@@ -1,0 +1,3 @@
+• Settings now have their own clear page.
+• You can also open them from within a piece; changes apply right away.
+• Bars per line, “2 or 3”: a bar only stands alone if a new section follows or it is very full.

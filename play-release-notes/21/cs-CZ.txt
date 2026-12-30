@@ -1,0 +1,3 @@
+• Nastavení má nyní vlastní přehlednou stránku.
+• Otevřete ho i přímo ze skladby; změny platí ihned.
+• Taktů na řádek, „2 nebo 3“: takt stojí sám jen tehdy, když po něm začíná nový oddíl nebo je velmi plný.

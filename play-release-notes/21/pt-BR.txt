@@ -1,0 +1,3 @@
+• As configurações agora têm uma página própria e clara.
+• Você também pode abri-las dentro de uma peça; as mudanças valem na hora.
+• Compassos por linha, “2 ou 3”: um compasso só fica sozinho se depois começar uma nova seção ou se estiver muito cheio.

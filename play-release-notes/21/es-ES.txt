@@ -1,0 +1,3 @@
+• Los ajustes tienen ahora su propia página, más clara.
+• También puedes abrirlos desde una pieza; los cambios se aplican al momento.
+• Compases por línea, «2 o 3»: un compás solo queda aislado si después empieza una sección nueva o si está muy lleno.

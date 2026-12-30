@@ -20,7 +20,6 @@
     </plurals>
     <string name="menu_open_pdf">Abrir archivo PDF</string>
     <string name="menu_open_musicxml">Abrir archivo MusicXML</string>
-    <string name="menu_dark">Tema oscuro</string>
     <string name="take_photo">Fotografiar partitura</string>
     <string name="pick_gallery">Elegir foto de la galería</string>
     <string name="empty_title">Coloca una partitura plana y fotografíala desde arriba.</string>
@@ -33,8 +32,6 @@
     <string name="settings_bars_per_line">Compases por línea</string>
     <string name="settings_always_2">Siempre 2</string>
     <string name="settings_2_or_3">2 o 3</string>
-    <string name="settings_always_2_desc">Cada línea muestra dos compases, de forma uniforme en toda la pieza.</string>
-    <string name="settings_2_or_3_desc">Sigue las líneas de la partitura: dos o tres compases por línea.</string>
     <string name="photo_of_page">Foto de la página</string>
     <string name="camera_needed">La app necesita la cámara para hacer fotos.</string>
     <string name="camera_allow">Permitir cámara</string>
@@ -293,4 +290,13 @@
     <string name="lic_guitar">Meta-open-sound de Meta, CC0 1.0. Seleccionado, acortado e igualado en volumen para la aplicación.</string>
     <string name="lic_electric_title">Sonido de guitarra eléctrica</string>
     <string name="lic_electric">Guitarras eléctricas de Guitar-TECHS de H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0), adaptadas para esta aplicación.</string>
+    <string name="set_display">Visualización</string>
+    <string name="set_theme">Tema de color</string>
+    <string name="set_light">Claro</string>
+    <string name="set_dark">Oscuro</string>
+    <string name="on">Sí</string>
+    <string name="off">No</string>
+    <string name="set_playback">Reproducción</string>
+    <string name="set_pieces">Tus piezas</string>
+    <string name="set_about">Acerca de NoteScan</string>
 </resources>

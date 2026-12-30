@@ -20,7 +20,6 @@
     </plurals>
     <string name="menu_open_pdf">Ouvrir un fichier PDF</string>
     <string name="menu_open_musicxml">Ouvrir un fichier MusicXML</string>
-    <string name="menu_dark">Thème sombre</string>
     <string name="take_photo">Photographier une partition</string>
     <string name="pick_gallery">Choisir une photo dans la galerie</string>
     <string name="empty_title">Pose une partition à plat et photographie-la d’en haut.</string>
@@ -33,8 +32,6 @@
     <string name="settings_bars_per_line">Mesures par ligne</string>
     <string name="settings_always_2">Toujours 2</string>
     <string name="settings_2_or_3">2 ou 3</string>
-    <string name="settings_always_2_desc">Chaque ligne montre deux mesures – régulièrement dans tout le morceau.</string>
-    <string name="settings_2_or_3_desc">Suit les lignes de la partition : deux ou trois mesures par ligne.</string>
     <string name="photo_of_page">Photo de la page</string>
     <string name="camera_needed">L’app a besoin de l’appareil photo pour prendre des photos.</string>
     <string name="camera_allow">Autoriser l’appareil photo</string>
@@ -293,4 +290,13 @@
     <string name="lic_guitar">Meta-open-sound de Meta, CC0 1.0. Sélectionné, raccourci et égalisé en volume pour l’application.</string>
     <string name="lic_electric_title">Son de guitare électrique</string>
     <string name="lic_electric">Guitares électriques de Guitar-TECHS par H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0), adaptées pour cette application.</string>
+    <string name="set_display">Affichage</string>
+    <string name="set_theme">Thème de couleurs</string>
+    <string name="set_light">Clair</string>
+    <string name="set_dark">Sombre</string>
+    <string name="on">Oui</string>
+    <string name="off">Non</string>
+    <string name="set_playback">Lecture</string>
+    <string name="set_pieces">Vos morceaux</string>
+    <string name="set_about">À propos de NoteScan</string>
 </resources>

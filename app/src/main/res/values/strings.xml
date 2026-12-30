@@ -24,7 +24,6 @@
     </plurals>
     <string name="menu_open_pdf">Open PDF file</string>
     <string name="menu_open_musicxml">Open MusicXML file</string>
-    <string name="menu_dark">Dark theme</string>
     <string name="take_photo">Photograph sheet music</string>
     <string name="pick_gallery">Choose photo from gallery</string>
     <string name="empty_title">Lay a sheet of music flat and photograph it from above.</string>
@@ -36,8 +35,6 @@
     <string name="settings_bars_per_line">Bars per line</string>
     <string name="settings_always_2">Always 2</string>
     <string name="settings_2_or_3">2 or 3</string>
-    <string name="settings_always_2_desc">Every line shows two bars – evenly throughout the piece.</string>
-    <string name="settings_2_or_3_desc">Follows the lines of the sheet: two or three bars per line.</string>
 
     <!-- Kamera -->
     <string name="photo_of_page">Photo of the page</string>
@@ -305,4 +302,13 @@
     <string name="lic_guitar">Meta-open-sound by Meta, CC0 1.0. Selected, shortened and matched in level for the app.</string>
     <string name="lic_electric_title">Electric guitar sound</string>
     <string name="lic_electric">Electric guitars from Guitar-TECHS by H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0), adapted for this app.</string>
+    <string name="set_display">Display</string>
+    <string name="set_theme">Colour theme</string>
+    <string name="set_light">Light</string>
+    <string name="set_dark">Dark</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="set_playback">Playback</string>
+    <string name="set_pieces">Your pieces</string>
+    <string name="set_about">About NoteScan</string>
 </resources>

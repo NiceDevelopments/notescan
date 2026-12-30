@@ -144,6 +144,8 @@ fun PieceScreen(
     engine: PianoEngine,
     onBack: () -> Unit,
     onDeleted: () -> Unit,
+    dark: Boolean,
+    onDark: (Boolean) -> Unit,
 ) {
     val ink = LocalInk.current
     val pro = com.nicedevelopments.vomblatt.pro.rememberPro()
@@ -271,7 +273,11 @@ fun PieceScreen(
     // Bleistift-Notizen vom Foto: einmal laden, Ein/Aus wird gemerkt
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("vomblatt", android.content.Context.MODE_PRIVATE) }
-    LaunchedEffect(Unit) { engine.withCountIn = ctx.getSharedPreferences("app", android.content.Context.MODE_PRIVATE).getBoolean("countIn", false) }
+    // Einstellungen der App; auch hier zu ändern und dann sofort gültig
+    val app = remember { ctx.getSharedPreferences("app", android.content.Context.MODE_PRIVATE) }
+    var settings by remember { mutableStateOf(false) }
+    var dynamicLines by remember { mutableStateOf(app.getInt("lineMode", 0) == 1) }
+    LaunchedEffect(Unit) { engine.withCountIn = app.getBoolean("countIn", false) }
     var showNotes by remember { mutableStateOf(prefs.getBoolean("notes", true)) }
     var showClean by remember { mutableStateOf(prefs.getBoolean("cleanPhoto", true)) }
     // Zähler der Nachträge (Fingersätze, Notizen, aufgehelltes Foto), die nach dem Öffnen dazukommen
@@ -319,7 +325,7 @@ fun PieceScreen(
     // Bitte um eine Bewertung: erst nach einer Weile Zuhören, am Ende des Stücks oder beim Zurückgehen (ui/PlayReview.kt)
     val visit = remember(info.id) { PlayReview.Visit(info.photo.exists()).also { PlayReview.visit = it } }
     androidx.compose.runtime.SideEffect { visit.bars = s.measures.size; visit.odd = suspicious.size }
-    val busy by androidx.compose.runtime.rememberUpdatedState(selected != null || loopPick != null || menu || renaming || confirmDelete || export || confirmDiscard || transposing || choosingSound)
+    val busy by androidx.compose.runtime.rememberUpdatedState(selected != null || loopPick != null || menu || renaming || confirmDelete || export || confirmDiscard || transposing || choosingSound || settings)
     val totalTicks by androidx.compose.runtime.rememberUpdatedState(perf.totalTicks)
     val activity = androidx.activity.compose.LocalActivity.current as? androidx.activity.ComponentActivity
     LaunchedEffect(playing) {
@@ -511,6 +517,7 @@ fun PieceScreen(
                         text = { Text(if (showNotes) stringResource(R.string.hide_annotations) else stringResource(R.string.show_annotations), style = Type.body) },
                         onClick = { menu = false; showNotes = !showNotes; prefs.edit().putBoolean("notes", showNotes).apply() },
                     )
+                    DropdownMenuItem(text = { Text(stringResource(R.string.settings), style = Type.body) }, onClick = { menu = false; settings = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.discard_edits), style = Type.body) }, onClick = { menu = false; confirmDiscard = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.delete_piece), style = Type.body, color = ink.warn) }, onClick = { menu = false; confirmDelete = true })
                 }
@@ -522,7 +529,7 @@ fun PieceScreen(
         Box(Modifier.weight(1f)) {
             if (view == 0) ScoreArea(s, activeChords, selected?.first, located, loop, suspicious, frac = perf.beyond(pos),
                 notes = notesLayer?.let { (b, g) -> Triple(b, info.notesScale, g) }, showNotes = showNotes,
-                photoSystems = photoSystems, playing = playing, pos = pos, jump = jump, perf = perf, selectedNote = selected?.second ?: -1, added = added,
+                photoSystems = photoSystems, playing = playing, pos = pos, jump = jump, perf = perf, selectedNote = selected?.second ?: -1, added = added, dynamicLines = dynamicLines,
                 // Gedrückt halten: auf einer Note auswählen, an leerer Stelle eine neue Note setzen;
                 // weiter nach oben/unten ziehen ändert die Tonhöhe (gespeichert beim Loslassen)
                 onHold = { h ->
@@ -688,6 +695,10 @@ fun PieceScreen(
         )
     }
     if (export) ExportDialog(s, perf, tempo) { export = false }
+    if (settings) SettingsDialog(
+        dark, onDark, onPro = if (pro.isPro.value) ({ settings = false; pro.sheet.value = true }) else null,
+        onChanged = { engine.withCountIn = app.getBoolean("countIn", false); dynamicLines = app.getInt("lineMode", 0) == 1 },
+    ) { settings = false }
     if (choosingSound) SoundDialog(s, sounds, { sounds = it }) { choosingSound = false }
     LaunchedEffect(transposing) { if (transposing) withContext(Dispatchers.IO) { engine.prepareReference() } }
     if (transposing) TransposeDialog(
@@ -981,6 +992,8 @@ private fun ScoreArea(
     perf: Performance? = null,
     /** Zähler der Nachträge (Fingersätze, Notizen), die beim offenen Stück dazukommen. */
     added: Int = 0,
+    /** Zwei oder drei Takte je Zeile wie auf dem Blatt statt immer zwei. */
+    dynamicLines: Boolean = false,
 ) {
     val font = rememberMusicFont()
     val density = LocalDensity.current.density
@@ -996,8 +1009,7 @@ private fun ScoreArea(
         }
         val keep = remember(marks) { keepTogether(marks) }
         val room = remember(marks) { pictureRoom(marks, photoSystems, s) }
-        val dynamicLines = remember { ctx.getSharedPreferences("app", android.content.Context.MODE_PRIVATE).getInt("lineMode", 0) == 1 }
-        val layout = remember(s, w, constraints.maxHeight, keep, room, photoSystems) { engrave(s, w, density, font, uiFont, keep, room, photoSystems, dynamicLines, constraints.maxHeight.toFloat()) }
+        val layout = remember(s, w, constraints.maxHeight, keep, room, photoSystems, dynamicLines) { engrave(s, w, density, font, uiFont, keep, room, photoSystems, dynamicLines, constraints.maxHeight.toFloat()) }
         val cursor = located?.let { (mi, t) -> playCursor(layout, mi, t + frac, jump) }
         val sysIndex = cursor?.let { c -> layout.measures.firstOrNull { it.index == c.measure }?.system }
         // Mitscrollen beim Abspielen, gleichmäßig nach der Zeit (ReadingView); bei Sprüngen gleitet der Ausschnitt weich mit

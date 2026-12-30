@@ -1,0 +1,3 @@
+• Innstillingene har nå fått sin egen oversiktlige side.
+• Du kan også åpne dem fra et stykke; endringer gjelder med en gang.
+• Takter per linje, «2 eller 3»: En takt står bare alene hvis det følger en ny del, eller hvis den er veldig full.

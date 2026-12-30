@@ -19,7 +19,6 @@
     </plurals>
     <string name="menu_open_pdf">PDF-bestand openen</string>
     <string name="menu_open_musicxml">MusicXML-bestand openen</string>
-    <string name="menu_dark">Donker thema</string>
     <string name="take_photo">Bladmuziek fotograferen</string>
     <string name="pick_gallery">Foto uit de galerij kiezen</string>
     <string name="empty_title">Leg een muziekblad plat neer en fotografeer het van bovenaf.</string>
@@ -31,8 +30,6 @@
     <string name="settings_bars_per_line">Maten per regel</string>
     <string name="settings_always_2">Altijd 2</string>
     <string name="settings_2_or_3">2 of 3</string>
-    <string name="settings_always_2_desc">Elke regel toont twee maten – gelijkmatig door het hele stuk.</string>
-    <string name="settings_2_or_3_desc">Volgt de regels van het muziekblad: twee of drie maten per regel.</string>
     <string name="photo_of_page">Foto van de pagina</string>
     <string name="camera_needed">Voor foto’s heeft de app de camera nodig.</string>
     <string name="camera_allow">Camera toestaan</string>
@@ -287,4 +284,13 @@
     <string name="lic_guitar">Meta-open-sound van Meta, CC0 1.0. Voor de app geselecteerd, ingekort en in volume gelijkgemaakt.</string>
     <string name="lic_electric_title">Klank elektrische gitaar</string>
     <string name="lic_electric">Elektrische gitaren uit Guitar-TECHS van H. Pedroza, W. Abreu, R. M. Corey, I. R. Roman (CC BY 4.0), bewerkt voor deze app.</string>
+    <string name="set_display">Weergave</string>
+    <string name="set_theme">Kleurenschema</string>
+    <string name="set_light">Licht</string>
+    <string name="set_dark">Donker</string>
+    <string name="on">Aan</string>
+    <string name="off">Uit</string>
+    <string name="set_playback">Afspelen</string>
+    <string name="set_pieces">Jouw stukken</string>
+    <string name="set_about">Over NoteScan</string>
 </resources>

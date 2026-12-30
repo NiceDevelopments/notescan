@@ -80,6 +80,13 @@ object Type {
     val number = TextStyle(fontFamily = InstrumentCondensed, fontWeight = FontWeight(620), fontSize = 22.sp, fontFeatureSettings = "tnum")
 }
 
+/** Für feste, knappe Plätze (Knopfbeschriftungen, Spaltenköpfe): Die Systemschrift wirkt nur bis zum [max]-Fachen, sonst wäre der Text abgeschnitten. */
+@Composable
+fun TextStyle.capped(max: Float = 1.15f): TextStyle {
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    return if (scale <= max) this else copy(fontSize = fontSize * (max / scale), lineHeight = lineHeight * (max / scale))
+}
+
 /** Standard ist schwarz auf weiß; die dunkle Fassung nur, wenn man sie im Menü wählt. */
 @Composable
 fun VomBlattTheme(dark: Boolean = false, content: @Composable () -> Unit) {
