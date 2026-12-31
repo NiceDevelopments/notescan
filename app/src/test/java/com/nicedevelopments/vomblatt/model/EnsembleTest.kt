@@ -17,7 +17,7 @@ class EnsembleTest {
         return "<note><pitch><step>${p[0]}</step>$alter<octave>${p.last()}</octave></pitch><duration>4</duration><voice>${staff.coerceAtLeast(1)}</voice><type>whole</type>${if (staff > 0) "<staff>$staff</staff>" else ""}</note>"
     }
 
-    private fun clef(c: String, number: Int = 0) = "<clef${if (number > 0) " number=\"$number\"" else ""}><sign>${c[0]}</sign><line>${if (c == "C3") 3 else if (c == "C4" || c == "F") 4 else 2}</line>" +
+    private fun clef(c: String, number: Int = 0) = if (c == "P") "<clef><sign>percussion</sign></clef>" else "<clef${if (number > 0) " number=\"$number\"" else ""}><sign>${c[0]}</sign><line>${if (c == "C3") 3 else if (c == "C4" || c == "F") 4 else 2}</line>" +
         (if (c == "G8") "<clef-octave-change>-1</clef-octave-change>" else "") + "</clef>"
 
     private fun xml(vararg parts: Any, groups: String? = null, bars: Int = 4): String = buildString {
@@ -72,7 +72,7 @@ class EnsembleTest {
         assertEquals(listOf("Trompete", "Altsax", "Tenor Sax", "Trombone"), named.ensemble!!.lines.map { it.name })
         assertEquals(listOf(72, 60, 60, 48), named.rows.map { named.first(it).midi })
         assertEquals(listOf(74, 69, 74, 48), named.rows.map { named.written.first(it).midi })
-        assertEquals(listOf(Instrument.TRUMPET, Instrument.ALTOSAX, Instrument.ALTOSAX, Instrument.HORN), PartNames.sounds(named.ensemble!!).values.toList())
+        assertEquals(listOf(Instrument.TRUMPET, Instrument.ALTOSAX, Instrument.ALTOSAX, Instrument.TROMBONE), PartNames.sounds(named.ensemble!!).values.toList())
     }
 
     @Test fun ein_einzelnes_vorzeichen_unterschied_ist_kein_horn() {
@@ -161,10 +161,25 @@ class EnsembleTest {
         assertEquals(75, ScoreEdit.setAlter(ns, sel.first, sel.second, 0).chordById(sel.first)!!.second.notes[sel.second].pitch.midi)
     }
 
+    /** Spielmannszug: Ces-Flöten in E, Es-Hörner in C, Pauken in Es, Schlagzeug ohne Vorzeichen – alles klingt in Es-Dur */
+    @Test fun schlagzeug_ohne_vorzeichen_stoert_die_tonart_nicht() {
+        val s = parse(xml(V("G", 4, "B4", "yes"), V("G", 0, "G4", "yes"), V("F", -3, "Bb2", "yes"), V("P", 0, "C5")))
+        val sys = (0..3).map { SystemGeom(100f + 100 * it, 140f + 100 * it, 100f + 100 * it, 140f + 100 * it, 200f, 900f, 10f) }
+        val named = PartNames.place(s, listOf("Cb Flutes", "Eb Horn", "Pauken", "Snare Drum").mapIndexed { i, t -> OcrText(t, 60f, 110f + 100 * i, 180f, 130f + 100 * i) }, sys)
+        for (x in listOf(s, named)) {
+            assertEquals(-3, x.measures[0].fifths)
+            assertEquals(null, x.ensemble!!.lines[3].shift)
+            assertEquals(30 + 5, x.first(x.rows[3]).diatonic)
+            assertEquals(listOf(4, 0, -3), x.rows.take(3).map { x.key(it, x.measures[0]) })
+            assertEquals(listOf(70, 58, 46), x.rows.take(3).map { x.first(it).midi })
+            assertEquals(listOf(71, 67, 46), x.rows.take(3).map { x.written.first(it).midi })
+        }
+    }
+
     @Test fun namen() {
         val want = mapOf("Trompete in B" to Instrument.TRUMPET, "Altsaxophon" to Instrument.ALTOSAX, "Violino principale" to Instrument.VIOLIN, "Violini I, II" to Instrument.VIOLIN,
             "Viole" to Instrument.CELLO, "Violoncelli" to Instrument.CELLO, "Contrabbassi" to Instrument.DOUBLEBASS, "Cembalo" to Instrument.HARPSICHORD, "Tenor" to Instrument.CHOIR,
-            "Bass" to Instrument.CHOIR, "Klarinette" to Instrument.CLARINET, "Horn in F" to Instrument.HORN, "Posaune" to Instrument.HORN, "Gitarre" to Instrument.STEEL, "Kontrabass" to Instrument.DOUBLEBASS,
+            "Bass" to Instrument.CHOIR, "Klarinette" to Instrument.CLARINET, "Horn in F" to Instrument.HORN, "Posaune" to Instrument.TROMBONE, "Tuba" to Instrument.TUBA, "Tenorhorn" to Instrument.TUBA, "Gitarre" to Instrument.STEEL, "Kontrabass" to Instrument.DOUBLEBASS,
             "Violoncello" to Instrument.CELLO, "Flauto" to Instrument.FLUTE, "Tenor Sax" to Instrument.ALTOSAX)
         for ((n, i) in want) assertEquals(n, i, PartNames.known(n)?.sound)
         assertNull(PartNames.known("Voice"))
@@ -228,5 +243,39 @@ class EnsembleTest {
         val s = parse(xml(V("G", 1, "D5", "yes"), V("G", 1, "B4", "yes"), V("G", 1, "G4")))
         assertSame(s, s.written)
         assertNotNull(s.foundChords)
+    }
+
+    @Test fun stimmungAusDemNamen() {
+        fun s(n: String) = PartNames.known(n)?.shift?.let { it.chromatic to it.diatonic }
+        for ((n, want) in listOf(
+            "B-Trompete 1" to (-2 to -1), "B♭ Trompete 1+2" to (-2 to -1), "B> Trompete 1" to (-2 to -1), "Trompete" to (-2 to -1), "Trompete in C" to null, "Trumpet in D" to (2 to 1),
+            "Trompete in Es" to (3 to 2), "Es-Horn" to (-9 to -5), "E♭ Horn 1" to (-9 to -5), "Eb Horn 1" to (-9 to -5), "E Horn 1" to (-9 to -5), "Horn in Es" to (-9 to -5), "Horn in E" to (-8 to -5),
+            "Horn in F" to (-7 to -4), "Horn" to (-7 to -4), "F-Horn" to (-7 to -4), "Ces-Flöte 1" to (-1 to 0), "C-Flöte 1" to null, "B-Flöte 2" to (-2 to -1), "Flöte" to null,
+            "Clarinet in B♭" to (-2 to -1), "Clarinet in Bb" to (-2 to -1), "Klarinette in A" to (-3 to -2), "Es-Klarinette" to (3 to 2), "Clarinette en Si♭" to (-2 to -1), "Clarinetto in La" to (-3 to -2),
+            "Corno in Fa" to (-7 to -4), "Altsax in Es" to (-9 to -5), "Tenorhorn in B" to (-14 to -8), "Tuba in Es" to (-21 to -12), "Violine" to null, "Bassklarinette in B" to (-14 to -8),
+        )) assertEquals(n, want, s(n))
+    }
+
+    @Test fun stimmbezeichnungAlsGanzeZeile() {
+        for (n in listOf("B-Trompete 1", "B♭ Trompete 1+2", "E♭ Horn 1", "Ces-Flöte 1", "Trumpet in B♭", "Violine II", "1. Posaune", "Altsaxophon", "Klarinette in A", "Horn in F")) assertTrue(n, PartNames.isPart(n))
+        for (n in listOf("Trumpet Voluntary", "Sonate für Flöte und Klavier", "Wald-Polka", "Hornpipe", "Heinz Willems", "Concerto for Violin", "Piano", "(wie Hornstimme)", "Der Trompeter", "Orgel Toccata")) assertTrue(n, !PartNames.isPart(n))
+    }
+
+    @Test fun einzelstimmeKlingtTransponiert() {
+        val c5 = Pitch(0, 5, 0)
+        fun sheet(fifths: Int) = Score("Wald-Polka", 100, List(4) { Measure(2, 4, fifths, listOf(Clef.TREBLE), listOf(Chord(it + 1L, 0, 1, 0, NoteType.HALF, 0, listOf(Note(c5))))) })
+        val g = SystemGeom(300f, 340f, 300f, 340f, 100f, 1000f, 10f)
+        fun text(t: String) = OcrText(t, 100f, 200f, 300f, 220f)
+        val trp = PartNames.place(sheet(-1), listOf(text("Wald-Polka"), text("B-Trompete 1")), listOf(g))
+        assertEquals(-3, trp.measures[0].fifths)
+        assertEquals(70, trp.measures[0].chords[0].notes[0].pitch.midi)
+        assertEquals(-1, trp.key(0, trp.measures[0])); assertEquals(72, trp.written.measures[0].chords[0].notes[0].pitch.midi)
+        // alle Stimmen desselben Stücks kommen auf dieselbe klingende Tonart
+        assertEquals(-3, PartNames.place(sheet(0), listOf(text("E♭ Horn 1")), listOf(g)).measures[0].fifths)
+        assertEquals(-3, PartNames.place(sheet(4), listOf(text("Ces-Flöte 1")), listOf(g)).measures[0].fifths)
+        // Akkordsymbole gelten für die gedruckten Töne: nichts verschieben
+        val lead = sheet(-1).copy(chordSymbols = listOf(ChordSymbol(0, 0, "F")))
+        assertEquals(lead, PartNames.place(lead, listOf(text("Trompete in B")), listOf(g)))
+        assertEquals(sheet(-1), PartNames.place(sheet(-1), listOf(text("Wald-Polka")), listOf(g)))
     }
 }

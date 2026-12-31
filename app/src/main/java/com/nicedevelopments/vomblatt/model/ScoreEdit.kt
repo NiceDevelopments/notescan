@@ -273,7 +273,7 @@ object ScoreEdit {
     /** Der größte Notenwert, der in [ticks] passt. */
     private fun largest(ticks: Int): Pair<NoteType, Int> = pieces(ticks).firstOrNull() ?: (NoteType.SIXTY_FOURTH to 0)
 
-    private fun Score.nextId(): Long = (measures.flatMap { m -> m.chords.map { it.id } }.maxOrNull() ?: 0L) + 1
+    internal fun Score.nextId(): Long = (measures.flatMap { m -> m.chords.map { it.id } }.maxOrNull() ?: 0L) + 1
 
     /**
      * Neue Note mit der notierten Stammtonnummer [diatonic] in Takt [measure], System [staff] bei [tick] einsetzen –

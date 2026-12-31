@@ -195,6 +195,9 @@
     <string name="melody">Mélodie</string>
     <string name="voice_n">Voix %1$d</string>
     <string name="organ_pedal">Pédale</string>
+    <string name="soprano">Soprano</string>
+    <string name="alto">Alto</string>
+    <string name="tenor">Ténor</string>
     <string name="bass_voice">Basse</string>
     <string name="cancel_recognition">Arrêter la lecture ?</string>
     <string name="cancel_recognition_body">Les notes déjà lues seront perdues.</string>
@@ -238,6 +241,7 @@
     <string name="settings_lines_note">Valable pour les partitions photographiées.</string>
     <string name="chords">Accords</string>
     <string name="export_chords_desc">Les paroles avec les accords au-dessus, tels qu’imprimés sur la partition. Les passages sans paroles apparaissent en mesures. Lu sur la photo : à vérifier avant de partager.</string>
+    <string name="voices_apart">Chaque voix sur sa propre portée</string>
     <string name="with_lyrics">Avec les paroles</string>
     <string name="chords_printed">De la partition</string>
     <string name="chords_found">D’après les notes</string>
@@ -249,6 +253,7 @@
     <string name="sound_leadguitar">Guitare saturée</string>
     <string name="sound_bass">Basse électrique</string>
     <string name="both_hands">Les deux mains</string>
+    <string name="staves_separate">Portées séparées</string>
     <string name="hands_separate">Mains séparées</string>
     <string name="sound_g_keys">Claviers</string>
     <string name="sound_g_strings">Cordes</string>
@@ -270,6 +275,8 @@
     <string name="sound_altosax">Saxophone alto</string>
     <string name="sound_trumpet">Trompette</string>
     <string name="sound_horn">Cor</string>
+    <string name="sound_trombone">Trombone</string>
+    <string name="sound_tuba">Tuba</string>
     <string name="sound_vibraphone">Vibraphone</string>
     <string name="sound_marimba">Marimba</string>
     <string name="sound_glockenspiel">Glockenspiel</string>

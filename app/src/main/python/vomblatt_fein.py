@@ -839,6 +839,144 @@ def _senkrecht(blatt, row, x):
     return bester
 
 
+def _takte_der_zeile(seq, a, e):
+    """[(Gruppen, Stelle des Strichs dahinter)] einer Notenzeile; nur Takte, in denen etwas klingt"""
+    def klingt(takt):
+        return any(seq[i].rhythm.startswith(("note", "rest")) for g in takt for i in g)
+
+    out, takt = [], []
+    for g in _gruppen(seq[a:e]):
+        g = [i + a for i in g]
+        if _ist_strich(seq[g[0]]):
+            if klingt(takt):
+                out.append((takt, g[0]))
+            takt = []
+        else:
+            takt.append(g)
+    return out + ([(takt, None)] if klingt(takt) else [])
+
+
+def _nachbartakte(voices, zeilen_, z):
+    """
+    Wie viele Takte die anderen Stimmen neben der Notenzeile [z] zählen: (Anzahl, wie viele Stimmen das sagen), oder None, wenn keine da ist oder
+    weniger als zwei Drittel sich einig sind. In einer Partitur stehen die Taktstriche untereinander.
+    """
+    from collections import Counter
+
+    row = next((s.row for s in z.systeme if s is not None), None)
+    n = Counter(len(_takte_der_zeile(voices[q.vi], q.a, q.e)) for q in zeilen_
+                if q.vi != z.vi and row is not None and any(s is not None and s.row == row for s in q.systeme))
+    if not n:
+        return None
+    zahl, oft = n.most_common(1)[0]
+    return (zahl, oft) if oft * 3 >= 2 * sum(n.values()) else None
+
+
+def _ort(s, feld):
+    """x eines Zeichens im Arbeitsbild, None = homr hat es nicht verortet"""
+    l = getattr(s, "lage", None)
+    return l.x if l is not None else feld.arbeit(s.image_coordinates)[0] if s.image_coordinates is not None else None
+
+
+def _grenzen(voices, z, feld):
+    """[(Stelle des Strichs, letztes x davor, erstes x dahinter)] der inneren Taktstriche einer Notenzeile"""
+    seq, da = voices[z.vi], _takte_der_zeile(voices[z.vi], z.a, z.e)
+    xs = [[x for g in t for i in g if seq[i].rhythm.startswith(("note", "rest")) for x in [_ort(seq[i], feld)] if x is not None] for t, _ in da]
+    return [(da[k][1], max(xs[k]), min(xs[k + 1])) for k in range(len(da) - 1)] if all(xs) else None
+
+
+def nachbarstriche(voices, zeilen_, feld, z):
+    """
+    Wo die anderen Stimmen neben der Zeile [z] ihre inneren Taktstriche haben: (Taktzahl, wie viele Stimmen einig sind, [(links, rechts)] = hinter
+    der letzten Note aller Stimmen, vor der ersten), oder None.
+    """
+    n = _nachbartakte(voices, zeilen_, z)
+    if n is None:
+        return None
+    row = next(s.row for s in z.systeme if s is not None)
+    andere = [g for q in zeilen_ if q.vi != z.vi and any(s is not None and s.row == row for s in q.systeme) and len(_takte_der_zeile(voices[q.vi], q.a, q.e)) == n[0]
+              for g in [_grenzen(voices, q, feld)] if g is not None]
+    if not andere:
+        return None
+    soll = []
+    for k in range(n[0] - 1):
+        # eine einzelne Stimme mit falsch verorteter Ganztaktpause darf die Stelle nicht verschieben
+        mitte = float(np.median([(g[k][1] + g[k][2]) / 2 for g in andere]))
+        gut = [g[k] for g in andere if g[k][1] - feld.blatt.lsx < mitte < g[k][2] + feld.blatt.lsx] or [g[k] for g in andere]
+        l, r = max(g[1] for g in gut), min(g[2] for g in gut)
+        soll.append((l, r) if l < r else ((l + r) / 2, (l + r) / 2))
+    return n[0], n[1], soll
+
+
+def striche_abgleichen(voices, zeilen_, feld):
+    """
+    In einer Partitur stehen die Taktstriche untereinander: Ein Strich, den die anderen Stimmen an dieser Stelle nicht haben, ist erfunden, einer, den
+    nur diese Stimme nicht hat, fehlt (Rückmeldung 31.12.2026: Eine Stimme bekam mitten im ersten Takt einen Strich und lief danach bis zum
+    Schluss gegen die anderen). Ein Strich liegt zwischen der letzten Note davor und der ersten dahinter – das weiß die App sicherer, als sich
+    im Bild Taktstrich und Notenhals unterscheiden lassen. Gibt es nur eine Nachbarstimme, muss das Bild es zusätzlich bestätigen.
+    """
+    from homr.transformer.vocabulary import EncodedSymbol
+    from vomblatt_unscharf import unscharf
+
+    blatt = feld.blatt
+    nah = 1.5 * blatt.lsx       # so weit daneben darf eine Note liegen; Pausen verortet homr ungenau
+
+    aenderungen = []
+    for z in zeilen_:
+        row = [s for s in z.systeme if s is not None]
+        nachbarn = nachbarstriche(voices, zeilen_, feld, z)
+        if nachbarn is None or nachbarn[0] == len(_takte_der_zeile(voices[z.vi], z.a, z.e)):
+            continue
+        _, oft, soll = nachbarn
+        eigene = _grenzen(voices, z, feld)
+        if eigene is None:
+            continue
+
+        def abstand(e, t):
+            return max(0.0, t[0] - e[2], e[1] - t[1])
+
+        # eigene und fremde Striche der Reihe nach einander zuordnen; was übrig bleibt, ist erfunden bzw. fehlt
+        N, M = len(eigene), len(soll)
+        kosten = np.zeros((N + 1, M + 1)); kosten[:, 0] = np.arange(N + 1) * 2.0; kosten[0, :] = np.arange(M + 1) * 2.0
+        for i in range(1, N + 1):
+            for j in range(1, M + 1):
+                d = abstand(eigene[i - 1], soll[j - 1])
+                kosten[i, j] = min(kosten[i - 1, j] + 2, kosten[i, j - 1] + 2, kosten[i - 1, j - 1] + (d / nah if d <= nah else 99))
+        i, j, weg, dazu = N, M, [], []
+        while i or j:
+            d = abstand(eigene[i - 1], soll[j - 1]) if i and j else 1e9
+            if i and j and d <= nah and abs(kosten[i, j] - kosten[i - 1, j - 1] - d / nah) < 1e-9:
+                i, j = i - 1, j - 1
+            elif i and abs(kosten[i, j] - kosten[i - 1, j] - 2) < 1e-9:
+                i -= 1; weg.append(eigene[i])
+            else:
+                j -= 1; dazu.append(soll[j])
+        seq = voices[z.vi]
+        stellen = []
+        for l, r in dazu:
+            gr = [(min(xs), max(xs), g[0]) for g in ([z.a + i for i in g] for g in _gruppen(seq[z.a:z.e]))
+                  if any(seq[i].rhythm.startswith(("note", "rest")) for i in g) for xs in [[x for x in (_ort(seq[i], feld) for i in g) if x is not None]] if xs]
+            k = next((k for k in range(1, len(gr)) if gr[k - 1][1] < r + nah and gr[k][0] > l and gr[k][0] > (l + r) / 2 - nah / 2), None)
+            if k is not None:
+                stellen.append((gr[k][2], gr[k - 1][1], gr[k][0]))
+        if len(stellen) < len(dazu) or any("repeat" in seq[i].rhythm for i, _, _ in weg):
+            continue
+        if oft < 2:
+            def bild(l, r):
+                return max((_senkrecht(blatt, row, x) for x in np.arange(l + 0.6 * blatt.lsx, r - 0.6 * blatt.lsx, 1.0)), default=0.0)
+            # auf unscharfen Fotos sind auch echte Striche blass: Dann fehlen sie eher der anderen Stimme
+            if weg and unscharf(feld) or any(bild(l, r) >= 0.4 for _, l, r in weg) or any(bild(l, r) < 0.7 for _, l, r in stellen):
+                continue
+        print(f"Taktstriche nach den anderen Stimmen (Stimme {z.vi + 1}): {len(weg)} weg, {len(stellen)} dazu", file=sys.stderr)
+        aenderungen += [(z.vi, i, False) for i, _, _ in weg] + [(z.vi, i, True) for i, _, _ in stellen]
+    for vi, i, neu in sorted(aenderungen, key=lambda t: -t[1]):
+        if neu:
+            voices[vi].insert(i, EncodedSymbol("barline"))
+        else:
+            del voices[vi][i]
+    return len(aenderungen)
+
+
 def fehlende_striche(voices, zeilen_, feld, balken):
     """
     Hauchdünne Taktstriche überliest homr: Aus zwei Takten wird einer mit doppelt so vielen Schlägen. Ein Strich kommt nur dorthin, wo die
@@ -921,12 +1059,19 @@ def fehlende_striche(voices, zeilen_, feld, balken):
         alle = takte(seq)
         laengen = [laenge(seq, t) for t in alle]
         neu = []
+        # Zählen die Stimmen daneben nicht mehr Takte, fehlt hier kein Strich: Der Takt ist zu lang, weil eine Note falsch gelesen ist,
+        # und was wie ein Strich aussieht, ist ein Notenhals
+        voll = [(z.a, z.e) for z in zeilen_ if z.vi == vi for n in [_nachbartakte(voices, zeilen_, z)] if n is not None and n[0] <= len(_takte_der_zeile(seq, z.a, z.e))]
         for k, t in enumerate(alle):
             nah = Counter(l for j, l in enumerate(laengen) if l and abs(j - k) <= 8 and j != k)
             if not nah or not laengen[k]:
                 continue
             soll = max(nah, key=lambda l: (nah[l] + 0.2 * zaehlt[l], -l))
             if nah[soll] < 3 or laengen[k] < soll * Fraction(5, 4):
+                continue
+            if any(a <= t[0][0] and t[-1][0] < e for a, e in voll):
+                if _debug():
+                    print(f"Kein Taktstrich in Takt {k + 1}: Die anderen Stimmen zählen gleich viele Takte", file=sys.stderr)
                 continue
             seit, vorher = 0, len(neu)      # seit = ab dieser Gruppe zählt der laufende Takt
             for n in range(1, len(t)):

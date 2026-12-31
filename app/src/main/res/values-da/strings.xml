@@ -190,6 +190,9 @@
     <string name="melody">Melodi</string>
     <string name="voice_n">Stemme %1$d</string>
     <string name="organ_pedal">Pedal</string>
+    <string name="soprano">Sopran</string>
+    <string name="alto">Alt</string>
+    <string name="tenor">Tenor</string>
     <string name="bass_voice">Bas</string>
     <string name="cancel_recognition">Stoppe læsningen?</string>
     <string name="cancel_recognition_body">De noder, der er læst indtil nu, går tabt.</string>
@@ -232,6 +235,7 @@
     <string name="settings_lines_note">Gælder fotograferede noder.</string>
     <string name="chords">Akkorder</string>
     <string name="export_chords_desc">Sangteksten med akkorderne ovenover, som de står på nodearket. Passager uden tekst vises som takter. Læst fra billedet – kontrollér før du deler.</string>
+    <string name="voices_apart">Hver stemme på sin egen nodelinje</string>
     <string name="with_lyrics">Med sangtekst</string>
     <string name="chords_printed">Fra arket</string>
     <string name="chords_found">Fra noderne</string>
@@ -243,6 +247,7 @@
     <string name="sound_leadguitar">Elguitar med forvrængning</string>
     <string name="sound_bass">Elbas</string>
     <string name="both_hands">Begge hænder</string>
+    <string name="staves_separate">Nodelinjerne hver for sig</string>
     <string name="hands_separate">Hænderne hver for sig</string>
     <string name="sound_g_keys">Tangenter</string>
     <string name="sound_g_strings">Strenge</string>
@@ -264,6 +269,8 @@
     <string name="sound_altosax">Altsaxofon</string>
     <string name="sound_trumpet">Trompet</string>
     <string name="sound_horn">Valdhorn</string>
+    <string name="sound_trombone">Trækbasun</string>
+    <string name="sound_tuba">Tuba</string>
     <string name="sound_vibraphone">Vibrafon</string>
     <string name="sound_marimba">Marimba</string>
     <string name="sound_glockenspiel">Klokkespil</string>

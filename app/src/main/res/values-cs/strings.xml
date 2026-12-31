@@ -204,6 +204,9 @@
     <string name="melody">Melodie</string>
     <string name="voice_n">Hlas %1$d</string>
     <string name="organ_pedal">Pedál</string>
+    <string name="soprano">Soprán</string>
+    <string name="alto">Alt</string>
+    <string name="tenor">Tenor</string>
     <string name="bass_voice">Bas</string>
     <string name="cancel_recognition">Přerušit čtení?</string>
     <string name="cancel_recognition_body">Dosud přečtené noty se ztratí.</string>
@@ -248,6 +251,7 @@
     <string name="settings_lines_note">Platí pro vyfocené noty.</string>
     <string name="chords">Akordy</string>
     <string name="export_chords_desc">Text písně s akordy nad ním, jak jsou vytištěny v notách. Místa bez textu se zobrazí jako takty. Přečteno z fotografie – před sdílením prosím zkontroluj.</string>
+    <string name="voices_apart">Každý hlas na vlastní osnově</string>
     <string name="with_lyrics">S textem písně</string>
     <string name="chords_printed">Z listu</string>
     <string name="chords_found">Z not</string>
@@ -259,6 +263,7 @@
     <string name="sound_leadguitar">Zkreslená kytara</string>
     <string name="sound_bass">Baskytara</string>
     <string name="both_hands">Obě ruce</string>
+    <string name="staves_separate">Osnovy zvlášť</string>
     <string name="hands_separate">Ruce zvlášť</string>
     <string name="sound_g_keys">Klávesové</string>
     <string name="sound_g_strings">Strunné</string>
@@ -280,6 +285,8 @@
     <string name="sound_altosax">Altsaxofon</string>
     <string name="sound_trumpet">Trubka</string>
     <string name="sound_horn">Lesní roh</string>
+    <string name="sound_trombone">Pozoun</string>
+    <string name="sound_tuba">Tuba</string>
     <string name="sound_vibraphone">Vibrafon</string>
     <string name="sound_marimba">Marimba</string>
     <string name="sound_glockenspiel">Zvonkohra</string>

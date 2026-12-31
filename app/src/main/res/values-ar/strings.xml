@@ -218,6 +218,9 @@
     <string name="melody">اللحن</string>
     <string name="voice_n">الصوت %1$d</string>
     <string name="organ_pedal">الدواسة</string>
+    <string name="soprano">السوبرانو</string>
+    <string name="alto">الألتو</string>
+    <string name="tenor">التينور</string>
     <string name="bass_voice">الباص</string>
     <string name="cancel_recognition">إيقاف القراءة؟</string>
     <string name="cancel_recognition_body">ستُفقد النوتات التي قُرئت حتى الآن.</string>
@@ -264,6 +267,7 @@
     <string name="settings_lines_note">ينطبق على النوتات المصوّرة.</string>
     <string name="chords">التآلفات</string>
     <string name="export_chords_desc">كلمات الأغنية وفوقها رموز التآلفات كما هي مطبوعة على الورقة. المقاطع التي بلا كلمات تظهر كموازير. قُرئت من الصورة، فيُرجى مراجعتها قبل المشاركة.</string>
+    <string name="voices_apart">كل صوت على مدرّج مستقل</string>
     <string name="with_lyrics">مع كلمات الأغنية</string>
     <string name="chords_printed">من الورقة</string>
     <string name="chords_found">من النوتات</string>
@@ -275,6 +279,7 @@
     <string name="sound_leadguitar">غيتار كهربائي مشوّه</string>
     <string name="sound_bass">غيتار باس كهربائي</string>
     <string name="both_hands">كلتا اليدين</string>
+    <string name="staves_separate">كل مدرّج على حدة</string>
     <string name="hands_separate">كل يد على حدة</string>
     <string name="sound_g_keys">لوحات المفاتيح</string>
     <string name="sound_g_strings">الآلات الوترية</string>
@@ -296,6 +301,8 @@
     <string name="sound_altosax">ساكسفون ألتو</string>
     <string name="sound_trumpet">ترومبيت</string>
     <string name="sound_horn">هورن</string>
+    <string name="sound_trombone">ترومبون</string>
+    <string name="sound_tuba">توبا</string>
     <string name="sound_vibraphone">فيبرافون</string>
     <string name="sound_marimba">ماريمبا</string>
     <string name="sound_glockenspiel">غلوكنشبيل</string>

@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nicedevelopments.vomblatt.R
+import com.nicedevelopments.vomblatt.model.Divisi
 import com.nicedevelopments.vomblatt.model.Instrument
 import com.nicedevelopments.vomblatt.model.Score
 import com.nicedevelopments.vomblatt.model.Sounds
@@ -68,6 +69,8 @@ private val Instrument.label: Int get() = when (this) {
     Instrument.ALTOSAX -> R.string.sound_altosax
     Instrument.TRUMPET -> R.string.sound_trumpet
     Instrument.HORN -> R.string.sound_horn
+    Instrument.TROMBONE -> R.string.sound_trombone
+    Instrument.TUBA -> R.string.sound_tuba
     Instrument.VIBRAPHONE -> R.string.sound_vibraphone
     Instrument.MARIMBA -> R.string.sound_marimba
     Instrument.GLOCKENSPIEL -> R.string.sound_glockenspiel
@@ -85,6 +88,7 @@ private val GROUPS = listOf(
     ),
     R.string.sound_g_winds to listOf(
         Instrument.FLUTE, Instrument.RECORDER, Instrument.CLARINET, Instrument.OBOE, Instrument.ALTOSAX, Instrument.TRUMPET, Instrument.HORN,
+        Instrument.TROMBONE, Instrument.TUBA,
     ),
     R.string.sound_g_mallets to listOf(Instrument.VIBRAPHONE, Instrument.MARIMBA, Instrument.GLOCKENSPIEL),
     R.string.sound_g_other to listOf(Instrument.ACCORDION, Instrument.HARMONICA, Instrument.CHOIR),
@@ -103,6 +107,16 @@ internal val Third.label: Int get() = when (this) {
 internal fun voiceName(e: com.nicedevelopments.vomblatt.model.Ensemble, staff: Int): String =
     e.line(staff)?.name?.ifEmpty { null } ?: stringResource(R.string.voice_n, e.voices.indexOfFirst { it.staff == staff } + 1)
 
+/** Name einer Stimme in der Leiste: der gedruckte, im gemischten Chor Sopran bis Bass, sonst „Stimme 2“ ([index] von oben). */
+@Composable
+internal fun singerName(g: Divisi.Singer, index: Int): String = g.name.ifEmpty { null } ?: when (g.role) {
+    0 -> stringResource(R.string.soprano)
+    1 -> stringResource(R.string.alto)
+    2 -> stringResource(R.string.tenor)
+    3 -> stringResource(R.string.bass_voice)
+    else -> stringResource(R.string.voice_n, index + 1)
+}
+
 private enum class Part { VOICE, ALL, RIGHT, LEFT, BAND, LINE }
 
 /**
@@ -118,14 +132,18 @@ fun SoundDialog(score: Score, sounds: Sounds, onChange: (Sounds) -> Unit, onClos
     // mehrstimmiger Satz: jede Stimme für sich
     val ens = score.ensemble
     var line by remember { mutableStateOf(0) }
+    // Stehen zwei Stimmen auf einer Zeile, teilen sie sich das Instrument: „Sopran + Alt“
+    val singers = remember(score) { Divisi.singers(score) }
+    @Composable fun row(staff: Int): String = ens?.line(staff)?.name?.ifEmpty { null } ?: singers.withIndex().filter { it.value.staff == staff }.map { (i, g) -> singerName(g, i) }.joinToString(" + ")
+    val choir = ens == null && hands && singers.isNotEmpty()
     @Composable fun name(part: Part): String? = when (part) {
         Part.VOICE -> stringResource((score.third ?: Third.MELODY).label)
         // nur ein Notensystem: keine Hände zu unterscheiden, der Fenstertitel sagt schon alles
-        Part.ALL -> if (hands) stringResource(R.string.both_hands) else null
-        Part.RIGHT -> stringResource(R.string.right_hand)
-        Part.LEFT -> stringResource(R.string.left_hand)
+        Part.ALL -> if (hands && !choir) stringResource(R.string.both_hands) else null
+        Part.RIGHT -> if (choir) row(0) else stringResource(R.string.right_hand)
+        Part.LEFT -> if (choir) row(1) else stringResource(R.string.left_hand)
         Part.BAND -> stringResource(R.string.accompaniment)
-        Part.LINE -> ens?.let { voiceName(it, line) }
+        Part.LINE -> row(line)
     }
     fun now(part: Part) = when (part) { Part.VOICE -> sounds.voice; Part.LEFT -> sounds.left; Part.BAND -> sounds.band; Part.LINE -> sounds.of(line); else -> sounds.right }
     fun pick(part: Part, i: Instrument?) = onChange(if (i == null) sounds.copy(band = null) else when (part) {
@@ -179,9 +197,9 @@ fun SoundDialog(score: Score, sounds: Sounds, onChange: (Sounds) -> Unit, onClos
                     if (split) { add(Part.RIGHT); add(Part.LEFT) } else add(Part.ALL)
                     if (under) add(Part.VOICE)
                 }
-                for (v in ens?.voices.orEmpty().filter { !score.drumStaff(it.staff) }) Choice(voiceName(ens!!, v.staff), stringResource(sounds.of(v.staff).label)) { line = v.staff; open = Part.LINE }
+                for (v in ens?.voices.orEmpty().filter { !score.drumStaff(it.staff) }) Choice(row(v.staff), stringResource(sounds.of(v.staff).label)) { line = v.staff; open = Part.LINE }
                 for (p in parts) Choice(name(p), stringResource(now(p)!!.label)) { open = p }
-                if (hands) SettingsSwitch(stringResource(R.string.hands_separate), split) { on ->
+                if (hands) SettingsSwitch(stringResource(if (choir) R.string.staves_separate else R.string.hands_separate), split) { on ->
                     split = on
                     if (!on && sounds.left != sounds.right) onChange(sounds.copy(left = sounds.right))
                 }

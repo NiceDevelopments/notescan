@@ -16,7 +16,8 @@ object MusicXmlWriter {
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
         .filter { it >= ' ' || it == '\t' }
 
-    fun write(score: Score, tempo: Int = score.tempo): String {
+    /** [everyoneSings]: Der Liedtext steht bei jeder Stimme, nicht nur bei der obersten. */
+    fun write(score: Score, tempo: Int = score.tempo, everyoneSings: Boolean = false): String {
         val o = Out()
         val voices = score.staves.filter { it >= 2 && it != score.below?.staff }
         val piano = score.staves.filter { it < 2 }
@@ -40,7 +41,7 @@ object MusicXmlWriter {
             }
             o.line("</part-list>")
             val main = parts.indexOfFirst { 0 in it }
-            parts.forEachIndexed { i, sts -> part(o, score, "P${i + 1}", sts, tempo, first = i == 0, directions = i == main) }
+            parts.forEachIndexed { i, sts -> part(o, score, "P${i + 1}", sts, tempo, first = i == 0, directions = i == main, sings = i == 0 || everyoneSings && 1 !in sts) }
             o.line("</score-partwise>")
             return o.sb.toString()
         }
@@ -60,7 +61,7 @@ object MusicXmlWriter {
 
     private fun number(f: Float): String = Math.round(f * 100).let { if (it % 100 == 0) "${it / 100}" else "${it / 100f}" }
 
-    private fun part(o: Out, score: Score, id: String, staves: List<Int>, tempo: Int, first: Boolean, directions: Boolean) {
+    private fun part(o: Out, score: Score, id: String, staves: List<Int>, tempo: Int, first: Boolean, directions: Boolean, sings: Boolean = first) {
         o.line("""<part id="$id">""")
         val two = staves.size > 1
         val shift = score.ensemble?.line(staves[0])?.shift
@@ -73,7 +74,7 @@ object MusicXmlWriter {
         val pins = score.hairpins.withIndex().toList()
         val ott = HashMap<Int, Int>()
         // Liedtext gehört zur obersten Stimme; je Taktstelle nur einmal schreiben
-        val sungStaff = if (first) staves.first() else -1
+        val sungStaff = if (sings) staves.first() else -1
         val lyrics = score.lyrics.groupBy { it.measure to it.tick }.toMutableMap()
         val joined = score.lyrics.groupBy { it.verse }.values.flatMap { v ->
             v.sortedWith(compareBy({ it.measure }, { it.tick })).zipWithNext().filter { it.first.hyphen }.map { it.second }

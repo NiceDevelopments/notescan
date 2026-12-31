@@ -63,7 +63,11 @@ def _schluessel(blatt, sy):
     a, e = int(max(0, sy.xs[0] - 1.5 * lsx)), int(min(W, sy.xs[0] + 6 * lsx))
     mitte, tief, rand = [], [], []
     for x in range(a, e):
-        o, u = sy.y(x, 1), sy.y(x, 3)
+        # am Zeilenanfang ist manchmal eine einzelne Linie falsch gemessen: Es gilt die Lage, die zu den meisten passt
+        linien = [float(sy.y(x, i)) for i in range(5)]
+        g = (linien[4] - linien[0]) / 4
+        c = float(np.median([y - (i - 2) * g for i, y in enumerate(linien)]))
+        o, u = c - g, c + g
         innen = schwarz[int(o + 0.2 * ls):int(u - 0.2 * ls) + 1, x]
         mitte.append(float(innen.mean()) if innen.size else 0.0)
         tief.append(float(innen.min()) if innen.size else 0.0)
@@ -79,7 +83,9 @@ def _schluessel(blatt, sy):
             continue
         teil = m[p:q]
         h = (q - p) // 2
-        i, j = p + int(teil[:h].argmax()), p + h + int(teil[h:].argmax())
+        def gipfel(v):   # Mitte des Balkens: Scharf gedruckt ist er überall gleich dunkel
+            return int(round(float(np.flatnonzero(v >= v.max() - 0.03).mean())))
+        i, j = p + gipfel(teil[:h]), p + h + gipfel(teil[h:])
         tal = float(m[i:j + 1].min())
         if not 0.55 * lsx < j - i < 1.6 * lsx or min(m[i], m[j]) < 0.8 or min(tief[i], tief[j]) < 0.6 or tal > min(m[i], m[j]) - 0.08:
             continue
@@ -407,6 +413,18 @@ def _berichtigt(spalten, pausen, soll, lsx, homr, x1):
     viertel = neu(lambda k, i: {**nachbar(k, i), "hohl": False})
     if not pausen and all(n == 0 for sp in spalten for k in sp for n in k["h"].values()) and _zeiten(_stimme(viertel, [], None))[1] * 2 == soll and len(spalten) <= 3:
         return _einteilen(neu(lambda k, i: {**nachbar(k, i), "hohl": True, "art": None, "l": k["vorher"]}), pausen, soll, lsx)   # hohle Köpfe, im Foto zugelaufen
+    # mehrere Pausen blieben ungelesen („Schlag, Pause, Schlag, Pause“): hinter jede Note ohne eigene Pause eine von ihrer Länge
+    spalten_n = neu(nachbar)
+    gezaehlt = [max((n for k in sp for n in k["h"].values() if n is not None), default=0) for sp in spalten_n]
+    if gezaehlt and len(set(gezaehlt)) == 1 and gezaehlt[0] > 0:
+        orte = [float(np.mean([k["x"] for k in sp])) for sp in spalten]
+        dazu = [(x + 0.5 * (y - x), None, str(4 << min(gezaehlt[0], 3)), None) for x, y in zip(orte, orte[1:] + [x1])
+                if y - x > 3 * lsx and not any(x < p[0] < y for p in pausen)]
+        ohne_seite = [(x, y, w, None) for x, y, w, _ in pausen] + dazu
+        if dazu:
+            plan = _einteilen(spalten_n, ohne_seite, soll, lsx)
+            if plan is not None:
+                return plan
     # eine unscharfe Pause blieb ungelesen: dort, wo zwischen den Noten am meisten Platz bleibt
     xs = [float(np.mean([k["x"] for k in sp])) for sp in spalten]
     if len(xs) >= 2:
@@ -459,6 +477,20 @@ def _taktstriche(b, sy, bekannt, ab, koepfe):
     return sorted(out)
 
 
+def _nach_nachbarn(b, sy, xs, soll, koepfe):
+    """
+    Taktstriche einer Schlagzeugzeile dorthin, wo die anderen Stimmen ihre haben ([soll] = [(links, rechts)]): Der Hals vom Becken-Kreuz bis zur
+    großen Trommel läuft über alle fünf Linien und sieht im Bild genauso aus wie ein Strich.
+    """
+    from vomblatt_fein import _senkrecht
+
+    out, lsx = [xs[0]], b.lsx
+    for l, r in soll:
+        da = [x for x in xs[1:-1] if l + 0.3 * lsx < x < r - 0.2 * lsx]
+        out.append(max(da, key=lambda x: (min((abs(k["x"] - x) for k in koepfe), default=9 * lsx) > lsx, _senkrecht(b, [sy], x))) if da else max((l + r) / 2, r - 1.5 * lsx))
+    return out + [xs[-1]] if out == sorted(out) and out[-1] < xs[-1] else xs
+
+
 def _uebliche_laenge(takte, lsx):
     """Taktlänge, wenn keine Taktart zu lesen ist: die häufigste Summe der gemessenen Notenwerte"""
     summen = []
@@ -490,10 +522,15 @@ def _auf_einer_linie(alt):
     return out
 
 
+def _mit_verbindung(seq, gruppe):
+    """Stellen einer Gruppe samt den „chord“-Zeichen dazwischen"""
+    return range(min(gruppe), max(gruppe) + 1)
+
+
 def lesen(voices, zeilen, feld, balken, geerbt=None):
     """Schlagzeugzeilen neu lesen; liefert, wie viele Takte"""
     from homr.transformer.vocabulary import EncodedSymbol
-    from vomblatt_fein import Lage, _ist_strich, _striche, _ton
+    from vomblatt_fein import Lage, _ist_strich, _striche, _ton, nachbarstriche
     from vomblatt_hals import haelse
     from vomblatt_stimmen import _gedruckte_pausen, aufbauen
     from vomblatt_takt import EINHEIT, _ohne_linien
@@ -506,6 +543,16 @@ def lesen(voices, zeilen, feld, balken, geerbt=None):
     ls, lsx = b.ls, b.lsx
     striche = _striche(b, balken)
     takte = 0
+    # vorher ansehen: Danach stimmen die Stellen in [zeilen] für die neu gelesenen Stimmen nicht mehr
+    from collections import Counter
+    from vomblatt_fein import _takte_der_zeile
+    from vomblatt_omr import _bar_length
+    toene = [z for z in zeilen if not any(s is not None and id(s) in feld.schlag for s in z.systeme)]
+    andere = {id(z): nachbarstriche(voices, toene + [z], feld, z) for z in zeilen if z.systeme[0] is not None and id(z.systeme[0]) in feld.schlag}
+    # Fehlt der Schlagzeugzeile die Taktart, gilt, wie lang die Takte der übrigen Stimmen sind
+    laengen = Counter(_bar_length([voices[z.vi][i] for g in gruppen for i in _mit_verbindung(voices[z.vi], g)]) for z in toene for gruppen, _ in _takte_der_zeile(voices[z.vi], z.a, z.e))
+    haeufig = laengen.most_common(1)[0] if laengen else (0, 0)
+    von_anderen = int(haeufig[0] * VOLL) if haeufig[1] >= 6 and haeufig[1] * 2 > sum(laengen.values()) else None
     for vi, seq in enumerate(voices):
         neu, ende, jetzt, offen = [], 0, None, []
         if geerbt:
@@ -540,13 +587,16 @@ def lesen(voices, zeilen, feld, balken, geerbt=None):
             koepfe = []
             for x, y, art, hohl, klein, *vorher in _koepfe(feld, sy, ab):
                 l, l0 = (Lage(sy, x, v, True, int(round(2 * (sy.y(x, 2) - v) / sy.gap(x)))) for v in (y, (vorher or [y])[0]))
-                koepfe.append({"x": x, "l": l, "art": art, "hohl": hohl, "klein": klein, "vorher": l0, "h": haelse(satt, l, masse=masse(b)), "punkt": False})
+                koepfe.append({"x": x, "l": l, "art": art, "hohl": hohl, "klein": klein, "vorher": l0, "h": haelse(satt, l, masse=masse(b), fahne=True), "punkt": False})
             _haelse_erben(satt, koepfe, lsx)
             for k in koepfe:
                 k["punkt"] = not any(0 < q["x"] - k["x"] < 2 * lsx for q in koepfe) and _punkt(b, _ohne_linien, k["x"], k["l"].y)
             striche_alt = [s for s in alt if _ist_strich(s)]
             gelesen = [s for s in alt if s.rhythm.startswith("note") and getattr(s, "lage", None) is not None]
             xs = _taktstriche(b, sy, striche[sy.row], feld.schlag[id(sy)] + 2 * lsx, koepfe)   # der Schlüssel selbst sieht aus wie ein Doppelstrich
+            nachbarn = andere.get(id(z))
+            if nachbarn is not None and nachbarn[1] >= 2:
+                xs = _nach_nachbarn(b, sy, xs, nachbarn[2], koepfe)
             grenzen = [(x, [s for s in striche_alt if wo(s) is not None and min(xs, key=lambda q: abs(q - wo(s))) == x and abs(wo(s) - x) < 2.5 * lsx]) for x in xs]
             neu += kopf
             for i, ((x0, s0), (x1, s1)) in enumerate(zip(grenzen, grenzen[1:])):
@@ -622,7 +672,7 @@ def lesen(voices, zeilen, feld, balken, geerbt=None):
                 takte += 1
                 neu += s1[:2] or [EncodedSymbol("barline")]
         if ende:
-            ueblich = _uebliche_laenge([q[3] for q in offen], lsx) if any(q[1] is None for q in offen) else None
+            ueblich = von_anderen or _uebliche_laenge([q[3] for q in offen], lsx) if any(q[1] is None for q in offen) else None
             for stelle, soll, bauen, _ in reversed(offen):
                 neu[stelle:stelle] = bauen(soll or ueblich)
             seq[:] = neu + seq[ende:]

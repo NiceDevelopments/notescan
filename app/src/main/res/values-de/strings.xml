@@ -197,6 +197,9 @@
     <string name="melody">Melodie</string>
     <string name="voice_n">Stimme %1$d</string>
     <string name="organ_pedal">Pedal</string>
+    <string name="soprano">Sopran</string>
+    <string name="alto">Alt</string>
+    <string name="tenor">Tenor</string>
     <string name="bass_voice">Bass</string>
     <string name="cancel_recognition">Erkennung abbrechen?</string>
     <string name="cancel_recognition_body">Die bisher gelesenen Noten gehen verloren.</string>
@@ -239,6 +242,7 @@
     <string name="settings_lines_note">Gilt für fotografierte Blätter.</string>
     <string name="chords">Akkorde</string>
     <string name="export_chords_desc">Liedtext mit den Akkorden darüber, wie sie auf dem Blatt stehen. Stellen ohne Text erscheinen als Takte. Vom Foto gelesen – bitte vor dem Weitergeben prüfen.</string>
+    <string name="voices_apart">Jede Stimme auf eigener Notenzeile</string>
     <string name="with_lyrics">Mit Liedtext</string>
     <string name="chords_printed">Vom Blatt</string>
     <string name="chords_found">Aus den Noten</string>
@@ -250,6 +254,7 @@
     <string name="sound_leadguitar">E-Gitarre verzerrt</string>
     <string name="sound_bass">E-Bass</string>
     <string name="both_hands">Beide Hände</string>
+    <string name="staves_separate">Notenzeilen getrennt</string>
     <string name="hands_separate">Hände getrennt</string>
     <string name="sound_g_keys">Tasten</string>
     <string name="sound_g_strings">Saiten</string>
@@ -271,6 +276,8 @@
     <string name="sound_altosax">Altsaxophon</string>
     <string name="sound_trumpet">Trompete</string>
     <string name="sound_horn">Horn</string>
+    <string name="sound_trombone">Posaune</string>
+    <string name="sound_tuba">Tuba</string>
     <string name="sound_vibraphone">Vibraphon</string>
     <string name="sound_marimba">Marimba</string>
     <string name="sound_glockenspiel">Glockenspiel</string>

@@ -265,7 +265,7 @@ class Engraver(
     private fun written(c: Chord, diatonic: Int) = diatonic - 7 * c.ottava
 
     /** Halsrichtung und Ausdehnung je Akkord – für Bögen und Oktavklammern. */
-    private class ChordInfo(val measure: Int, val staff: Int, val x: Float, val top: Float, val bottom: Float, val up: Boolean, val stemEnd: Float, val hasStem: Boolean) {
+    private class ChordInfo(val measure: Int, val staff: Int, val x: Float, val top: Float, val bottom: Float, val up: Boolean, val stemEnd: Float, val hasStem: Boolean, val voice: Int = 0) {
         /** Äußerster Punkt oben bzw. unten (Hals eingeschlossen). */
         val outerTop: Float get() = if (hasStem && up) min(top, stemEnd) else top
         val outerBottom: Float get() = if (hasStem && !up) max(bottom, stemEnd) else bottom
@@ -308,6 +308,24 @@ class Engraver(
         val top = max(sys.staffTops[0] + sp * 4, near.filter { it.staff == 0 }.maxOfOrNull { it.outerBottom + sp * 0.5f } ?: -Float.MAX_VALUE)
         val bottom = min(sys.staffTops[1], near.filter { it.staff == 1 }.minOfOrNull { it.outerTop - sp * (if (it.up && it.hasStem) 0f else 0.5f) } ?: Float.MAX_VALUE)
         return clearMid(mid, top, bottom, half + sp * 0.25f)
+    }
+
+    /**
+     * Wie weit zwei Stimmen eines Systems mit ihren Hälsen über den Rand der Notenlinien ragen: nach oben ([up]) die obere,
+     * nach unten die untere. Null, wenn dort nur eine Stimme steht.
+     */
+    private fun stemReach(m: Measure, staff: Int, up: Boolean): Float? {
+        val all = m.chords.filter { it.staff == staff }
+        if (all.map { it.voice }.distinct().size < 2) return null
+        val cross = crossGroups(m).flatten().toSet()
+        var far = 0f
+        for (c in all) {
+            if (c.isRest || c.id in cross) continue
+            val ps = c.notes.map { pos(written(c, it.pitch.diatonic), m.clefAt(staff, c.start)) }
+            val stem = if (!c.type.stemless && (c.voice % 2 == 1) == up) 7 else 1
+            far = max(far, (if (up) ps.max() + stem - 8 else stem - ps.min()) * sp / 2f)
+        }
+        return far
     }
 
     private fun yOf(staffTop: Float, p: Int) = staffTop + (8 - p) * sp / 2f
@@ -485,7 +503,13 @@ class Engraver(
             val verses = if (sung < 0) emptyList() else score.lyrics.filter { it.measure in firstIdx..lastIdx }.map { it.verse }.distinct().sorted()
             val textRoom = if (verses.isEmpty()) 0f else sp * (0.6f + LYRIC_LINE_SP * verses.size)
             val sungLow = if (sung >= 2 || ens != null) exBottom.getOrElse(max(sung, 0)) { 0 } else upBottom
-            val gap = max(sp * 6.5f, half(-upBottom) + half(loTop - 8) + sp * 4.5f) + (if (sung == 0) textRoom else 0f)
+            // Zwei Stimmen in einem System: Die Hälse der unteren ragen nach unten, die der oberen des nächsten Systems ihnen entgegen
+            fun crowd(a: Int, b: Int) = sys.maxOf { pl ->
+                val lo = stemReach(pl.m, a, false); val hi = stemReach(pl.m, b, true)
+                if (lo == null && hi == null) 0f else sp * 1.4f + (lo ?: 0f) + (hi ?: 0f)
+            }
+            val crowded = if (single || ens != null) 0f else crowd(0, 1) + (if (sung == 0) textRoom else 0f)
+            val gap = maxOf(sp * 6.5f + (if (sung == 0) textRoom else 0f), half(-upBottom) + half(loTop - 8) + sp * 4.5f + (if (sung == 0) textRoom else 0f), crowded)
             val ornLow = sys.any { pl -> pl.m.chords.any { c -> c.staff == 1 && c.orn.any { it in ABOVE_STAFF } } }
             // einstimmig: Lautstärke, Gabeln und Pedal stehen unter dem einzigen System
             val marksBelow = single && (score.dynamics.any { it.measure in firstIdx..lastIdx } || score.hairpins.any { it.measure in firstIdx..lastIdx || it.endMeasure in firstIdx..lastIdx })
@@ -508,14 +532,14 @@ class Engraver(
                 (if (sys.any { pl -> pl.m.chords.any { c -> c.staff == 0 && c.orn.any { it in ABOVE_STAFF } } }) sp * 1.2f else 0f)
             val top0 = if (fs != null) maxOf(fs.prefTop0, yy + upper) else yy + upper
             var topAll = extras.firstOrNull()?.let { staffTop[it] } ?: top0
-            val top1 = if (single) top0 else if (fs != null) top0 + fs.gap01.coerceAtLeast(if (sung == 0 && textRoom > 0f) sp * 4 + gap else sp * 7f) else top0 + sp * 4 + gap
+            val top1 = if (single) top0 else if (fs != null) top0 + fs.gap01.coerceAtLeast(if (sung == 0 && textRoom > 0f) sp * 4 + gap else max(sp * 7f, sp * 4 + crowded)) else top0 + sp * 4 + gap
             staffTop[0] = top0; staffTop[1] = top1
             // Orgelpedal bzw. Bass unter dem Klavier
             if (low != null) staffTop[low] = top1 + sp * 4 + max(sp * 6.5f, below - sp * 4.2f + max(0f, half(exTop[low] - 8)) + sp * 4.5f)
             var endAll = (if (low != null) staffTop[low] else top1) + 4 * sp
             var bottom = if (low != null) endAll + max(sp * 3.2f, half(-exBottom[low]) + sp * 4.2f) else endAll + below
             // Mehrstimmiger Satz: Zeilen in der Reihenfolge des Blatts, Abstand nach dem Umfang der Nachbarn
-            val textBase = if (textRoom == 0f) 0f else sp * 4 + max(sp * 2.9f, half(-sungLow) + sp * 2.6f)
+            val textBase = if (textRoom == 0f) 0f else sp * 4 + maxOf(sp * 2.9f, half(-sungLow) + sp * 2.6f, if (sung < 0) 0f else (sys.maxOf { stemReach(it.m, sung, false) ?: 0f } + sp * 1.7f))
             var mid = if (sung != 0 || textRoom == 0f) Float.NaN else (top0 + textBase + sp * (LYRIC_LINE_SP * (verses.size - 1) + 0.4f)).let { end ->
                 if (single) end + sp * 1.7f else (end + top1 - half(loTop - 8)) / 2
             }
@@ -526,7 +550,7 @@ class Engraver(
                     val before = score.rows.getOrNull(i - 1)
                     val piano = before == 0 && st == 1
                     staffTop[st] = if (before == null) y + above
-                        else end + tail + max(sp * if (piano) 6.5f else 5.2f, half(-exBottom[before]) + half(exTop[st] - 8) + sp * if (piano) 4.5f else 3.4f) + if (before == 0 && !piano && marks) sp * 2.2f else 0f
+                        else end + tail + maxOf(sp * if (piano) 6.5f else 5.2f, half(-exBottom[before]) + half(exTop[st] - 8) + sp * if (piano) 4.5f else 3.4f, crowd(before, st)) + if (before == 0 && !piano && marks) sp * 2.2f else 0f
                     end = staffTop[st] + 4 * sp; tail = if (st == sung) textRoom else 0f
                     if (st == 0 && 1 !in staves) mid = end + tail + max(sp * 3.0f, half(-exBottom[0]) + sp * 2.4f)
                 }
@@ -1046,7 +1070,7 @@ class Engraver(
             }
             for (p in placed) if (p.chord.type.stemless) articulations(ops, p, top, staff, acc)
             for (p in placed) {
-                info[p.chord.id] = ChordInfo(pl.index, staff, p.x, p.ys.min(), p.ys.max(), p.up, p.stemEnd, !p.chord.type.stemless)
+                info[p.chord.id] = ChordInfo(pl.index, staff, p.x, p.ys.min(), p.ys.max(), p.up, p.stemEnd, !p.chord.type.stemless, if (multiVoice) p.chord.voice else 0)
                 p.nextX = pl.slots.firstOrNull { it.tick >= p.chord.end }?.x
                 if (p.chord.graces.isNotEmpty()) graces(ops, p, m.clefAt(staff, p.chord.start), top, m, acc)
             }
@@ -1655,8 +1679,9 @@ class Engraver(
             val sa = systemOf[a.measure] ?: continue
             val sb = systemOf[b.measure] ?: continue
             if (sb < sa) continue
-            // Unter den Köpfen nur, wenn beide Hälse nach oben zeigen
-            val above = !(a.up && b.up)
+            // Zwei Stimmen im System: die obere bindet oben, die untere unten. Sonst unter den Köpfen nur, wenn beide Hälse nach oben zeigen
+            val voice = if (a.voice != 0) a.voice else b.voice
+            val above = if (voice != 0) voice % 2 == 1 else !(a.up && b.up)
             fun yOf(ci: ChordInfo) = if (above) (if (ci.up && ci.hasStem) ci.outerTop - sp * 0.5f else ci.top - sp * 0.9f)
                 else (if (!ci.up && ci.hasStem) ci.outerBottom + sp * 0.5f else ci.bottom + sp * 0.9f)
             val xa = a.x + headW * 0.6f
@@ -1675,7 +1700,7 @@ class Engraver(
                 shift = shift.coerceIn(-sp * 3f, sp * 3f)
                 ops.add(Op.Curve(x1, y1 + shift, x2, y2 + shift, above, sp * 0.16f, sl.from))
             }
-            val inner = info.values.filter { it.staff == a.staff }
+            val inner = info.values.filter { it.staff == a.staff && (voice == 0 || it.voice == 0 || it.voice % 2 == voice % 2) }
             if (sa == sb) {
                 arc(xa, yOf(a), xb, yOf(b), inner.filter { systemOf[it.measure] == sa && it.x > xa && it.x < b.x })
             } else {
@@ -2128,7 +2153,7 @@ class Engraver(
                 val target = candidates.sortedBy { if (it in m.chords) it.start else 100000 + it.start }
                     .firstOrNull { t -> t.notes.any { it.pitch.midi == n.pitch.midi && it.tieStop } }
                 val stemUp = c.notes.size == 1 && from.y > (systems.getOrNull(systemOfMeasure[mi] ?: 0)?.let { s -> s.staffTops[c.staff] + 2 * sp } ?: 0f)
-                val up = !stemUp
+                val up = if (m.chords.filter { it.staff == c.staff }.distinctBy { it.voice }.size > 1) c.voice % 2 == 1 else !stemUp
                 val x1 = from.rect.right - sp * 0.2f
                 val yOff = if (up) -sp * 0.55f else sp * 0.55f
                 if (target == null) {

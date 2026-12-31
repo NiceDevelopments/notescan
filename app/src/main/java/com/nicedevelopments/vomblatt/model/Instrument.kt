@@ -41,6 +41,9 @@ enum class Instrument(
     ALTOSAX("altosax", 44, 81, 50..80, 0.05, held = true),
     TRUMPET("trumpet", 54, 86, 55..85, 0.05, held = true),
     HORN("horn", 41, 76, 42..75, 0.07, held = true),
+    TROMBONE("trombone", 34, 75, 35..74, 0.06, held = true),
+    /** Nach oben bis zum Umfang von Euphonium und Tenorhorn. */
+    TUBA("tuba", 24, 71, 25..70, 0.07, held = true),
 
     VIBRAPHONE("vibraphone", 53, 88, 54..87, 0.1),
     MARIMBA("marimba", 45, 95, 46..94, 0.5),

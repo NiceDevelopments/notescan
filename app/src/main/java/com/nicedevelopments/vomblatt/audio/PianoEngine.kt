@@ -328,7 +328,7 @@ class PianoEngine(context: Context) {
             while (nextIdx < notes.size && notes[nextIdx].tick < edge) {
                 val i = nextIdx++
                 val n = notes[i]
-                if ((n.staff == 0 && !playRight) || (n.staff == 1 && !playLeft) || (n.staff >= 2 && !playVoice) || n.staff in muted) continue
+                if ((n.staff == 0 && !playRight) || (n.staff == 1 && !playLeft) || (n.staff >= 2 && !playVoice) || n.silent(muted)) continue
                 val midi = voicing[i]
                 if (midi != Sounds.SILENT) startNote(sounds.of(n), midi, n.velocity, (n.tick + n.length).toDouble(), n.staff, 0, cents = n.cents)
             }

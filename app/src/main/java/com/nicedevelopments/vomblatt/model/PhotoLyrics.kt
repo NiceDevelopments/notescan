@@ -58,6 +58,8 @@ object PhotoLyrics {
                 parts.forEachIndexed { p, part -> notes[at[p]].let { out.add(Lyric(it.measure, it.tick, v + 1, part.text, part.hyphen)) } }
             }
         }
+        // Partitur ohne Liedtext: Einzelne Wörter („Solo!“) bleiben, verlesene Lautstärken („nf“, „fu“) nicht
+        if ((score.ensemble?.lines?.size ?: 0) >= 4 && out.size * 2 < score.measures.size * 3) return out.filter { it.text.length >= 4 }
         return out
     }
 

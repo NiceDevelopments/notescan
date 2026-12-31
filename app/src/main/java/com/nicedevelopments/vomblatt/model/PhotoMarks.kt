@@ -185,6 +185,26 @@ object PhotoMarks {
         return "$root$alter$kind" + if (bass.isEmpty()) "" else "/$bass" + bassSign.ifEmpty { signed(bass[0], k?.bass) }
     }
 
+    /**
+     * Eingerahmte Formteile „A“, „B“, „C“ … über den Noten sehen aus wie Akkorde. Sie sind keine, wenn auf dem ganzen Blatt nur
+     * einzelne Buchstaben stehen, jeder einmal, in der Folge des Alphabets und weit auseinander (Rückmeldung 31.12.2026, „Wald-Polka“).
+     * [known]: Buchstaben, die schon als Formteil erkannt sind. Ergebnis: Takt → Buchstabe; null = es sind Akkorde.
+     */
+    internal fun sectionLetters(read: List<Triple<Int, Int, String>>, known: List<WordMark>, score: Score): List<Pair<Int, String>>? {
+        if (read.isEmpty() || read.any { it.third.isEmpty() || it.third.drop(1) !in setOf("", "b", "#") }) return null
+        // Der Rahmen steht über dem Taktstrich: Zur letzten Note des Takts davor gehört er nicht
+        val at = read.map { (m, t, x) -> (if (t * 2 >= (score.measures.getOrNull(m)?.length ?: return null) && m + 1 < score.measures.size) m + 1 else m) to x.take(1) }.distinct()
+            .let { l -> l.filter { (m, x) -> l.none { it.second == x && it.first == m - 1 } } }
+        val all = (at + known.filter { it.text.length == 1 }.map { it.measure to it.text }).distinct().sortedBy { it.first }
+        val letters = all.map { it.second[0] }
+        // Über einer Partitur mit vielen Stimmen stehen kaum Akkordsymbole: dort genügt schon ein „A“
+        val few = letters.size < 3
+        if (few && ((score.ensemble?.lines?.size ?: 0) < 4 || letters.firstOrNull() != 'A')) return null
+        if (letters.first() > 'B' || letters.zipWithNext().any { (a, b) -> b - a !in 1..2 }) return null
+        if (all.zipWithNext().any { (a, b) -> b.first - a.first < 4 } || letters.last() - letters.first() + 1 > letters.size + 1) return null
+        return at
+    }
+
     private val REHEARSAL = Regex("""^\d{0,3}\W?([A-Z])\W?$""")
 
     /**
@@ -583,6 +603,7 @@ object PhotoMarks {
                 // Formteil-Buchstabe, oft mit der Taktzahl davor zusammengelesen („9B“, „[A]“)
                 val letter = REHEARSAL.matchEntire(txt)?.groupValues?.get(1)
                 if (zone == 0 && letter != null && w.r < firstX - s.ls * 0.3f) {
+                    if (letter == "I" && words.none { it.text == "H" }) continue // ein Strich, etwa vom Klammerrand
                     val a = nearest(si, firstX) ?: continue
                     words.add(WordMark(a.measure, 0, 0, letter, WordKind.REHEARSAL))
                     continue
@@ -612,7 +633,10 @@ object PhotoMarks {
             taken.add(next); moved.add(Triple(a, w, next)); read[i] = Triple(next, read[i].second, read[i].third)
         }
         // jede Stelle einmal (manches Symbol ist mehrfach gelesen), dann an Bild und Noten prüfen
-        val seen = read.distinctBy { it.first.measure to it.first.tick }
+        val single = read.distinctBy { it.first.measure to it.first.tick }
+        val parts = sectionLetters(single.map { Triple(it.first.measure, it.first.tick, it.second) }, words.filter { it.kind == WordKind.REHEARSAL }, score)
+        parts?.forEach { (m, letter) -> words.add(WordMark(m, 0, 0, letter, WordKind.REHEARSAL)) }
+        val seen = if (parts == null) single else emptyList()
         val chords = seen.map { (a, chord, look) ->
             val m = score.measures[a.measure]
             val to = seen.filter { it.first.measure == a.measure && it.first.tick > a.tick }.minOfOrNull { it.first.tick } ?: m.length

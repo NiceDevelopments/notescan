@@ -25,6 +25,7 @@ SETS = {
     "doublebass": (32, 28, 58, False, 0), "strings": (48, 28, 100, True, -1), "flute": (73, 60, 96, True, -1),
     "recorder": (74, 60, 96, True, -1), "clarinet": (71, 50, 92, True, -1), "oboe": (68, 58, 91, True, -1),
     "altosax": (65, 49, 82, True, -1), "trumpet": (56, 54, 87, True, -1), "horn": (60, 41, 77, True, -1),
+    "trombone": (57, 34, 75, True, -1), "tuba": (58, 24, 71, True, -1),
     "harp": (46, 24, 102, False, 0), "vibraphone": (11, 53, 89, False, 0), "marimba": (12, 45, 96, False, 0),
     "glockenspiel": (9, 72, 108, False, -1), "harmonica": (22, 55, 97, True, -1), "choir": (52, 43, 85, True, -1),
 }

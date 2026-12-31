@@ -204,6 +204,9 @@
     <string name="melody">Melodia</string>
     <string name="voice_n">Głos %1$d</string>
     <string name="organ_pedal">Pedał</string>
+    <string name="soprano">Sopran</string>
+    <string name="alto">Alt</string>
+    <string name="tenor">Tenor</string>
     <string name="bass_voice">Bas</string>
     <string name="cancel_recognition">Przerwać odczytywanie?</string>
     <string name="cancel_recognition_body">Odczytane dotąd nuty przepadną.</string>
@@ -248,6 +251,7 @@
     <string name="settings_lines_note">Dotyczy sfotografowanych nut.</string>
     <string name="chords">Akordy</string>
     <string name="export_chords_desc">Tekst piosenki z akordami nad nim, tak jak wydrukowano w nutach. Fragmenty bez tekstu są pokazane jako takty. Odczytano ze zdjęcia – sprawdź przed udostępnieniem.</string>
+    <string name="voices_apart">Każdy głos na osobnej pięciolinii</string>
     <string name="with_lyrics">Z tekstem piosenki</string>
     <string name="chords_printed">Z kartki</string>
     <string name="chords_found">Z nut</string>
@@ -259,6 +263,7 @@
     <string name="sound_leadguitar">Gitara przesterowana</string>
     <string name="sound_bass">Gitara basowa</string>
     <string name="both_hands">Obie ręce</string>
+    <string name="staves_separate">Pięciolinie osobno</string>
     <string name="hands_separate">Ręce osobno</string>
     <string name="sound_g_keys">Klawiszowe</string>
     <string name="sound_g_strings">Strunowe</string>
@@ -280,6 +285,8 @@
     <string name="sound_altosax">Saksofon altowy</string>
     <string name="sound_trumpet">Trąbka</string>
     <string name="sound_horn">Waltornia</string>
+    <string name="sound_trombone">Puzon</string>
+    <string name="sound_tuba">Tuba</string>
     <string name="sound_vibraphone">Wibrafon</string>
     <string name="sound_marimba">Marimba</string>
     <string name="sound_glockenspiel">Dzwonki</string>

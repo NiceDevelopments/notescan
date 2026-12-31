@@ -16,7 +16,13 @@ data class PlayNote(
     val cents: Int = 0,
     /** Schlagzeug: [midi] ist die Taste nach General MIDI, keine Tonhöhe. */
     val drum: Boolean = false,
-)
+    /** Zwei Stimmen auf einer Notenzeile: für welche dieser Ton klingt ([Divisi.UPPER], [Divisi.LOWER], beide), 0 = nicht geteilt. */
+    val part: Int = 0,
+) {
+    /** Schweigt der Ton, wenn diese Systeme bzw. Stimmen stumm sind? Ein gemeinsamer Ton klingt, solange eine von beiden ihn singt. */
+    fun silent(muted: Set<Int>): Boolean = muted.isNotEmpty() && (staff in muted ||
+        part != 0 && (part and Divisi.UPPER == 0 || Divisi.key(staff, Divisi.UPPER) in muted) && (part and Divisi.LOWER == 0 || Divisi.key(staff, Divisi.LOWER) in muted))
+}
 
 /**
  * Abschnitt der Aufführung: welcher notierte Takt zu welcher absoluten Zeit erklingt.
@@ -497,6 +503,7 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
             }
 
             // „pizz.“ und Dämpfer gelten je Stimme, bis sie aufgehoben werden – am Klavier haben sie keine Bedeutung
+            val owners = Divisi.owners(score)
             val techniques = if (score.ensemble == null && 1 in score.staves) emptyList() else
                 score.words.filter { it.kind == WordKind.TECHNIQUE }.sortedBy { score.abs(it.measure, it.tick) }.map { Triple(score.abs(it.measure, it.tick), it.staff, it.text) }
             fun state(staff: Int, at: Int, of: (String) -> Boolean?) = techniques.lastOrNull { it.first <= at && it.second == staff && of(it.third) != null }?.let { of(it.third) } == true
@@ -543,10 +550,12 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 val pm = PlayedMeasure(mi, t, pPts.last(), beatTicks, nPts, pPts, lead, m.full)
                 timeline.add(pm)
                 fun at(n: Int) = t + pm.toPlayed(swing.at(mi, n, lead))
+                /** Welcher der beiden Stimmen einer Zeile der Ton gehört; Vorschläge gehen mit dem obersten Ton. */
+                fun partOf(c: Chord, n: Note?): Int = owners[c.id]?.let { w -> w.getOrNull(if (n == null) 0 else c.notes.indexOfFirst { it === n }) ?: w.maxOrNull() } ?: 0
                 fun add(start: Int, end: Int, midi: Int, vel: Int, c: Chord, n: Note? = null): Int {
                     val s = at(start).coerceAtLeast(0)
                     notes.add(PlayNote(s, (at(end) - s).coerceAtLeast(TPQ / 12), midi, vel.coerceIn(16, 127), if (score.grand) c.staff % 2 else if (c.staff == low && score.third != Third.PEDAL && score.third != Third.BASS) 1 else c.staff, c.id,
-                        cents = (n?.micro ?: 0) * 50, drum = n != null && n.drum > 0))
+                        cents = (n?.micro ?: 0) * 50, drum = n != null && n.drum > 0, part = partOf(c, n)))
                     return notes.size - 1
                 }
                 for (c in m.chords.sortedBy { it.start }) {
@@ -623,7 +632,7 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                         if (n.tieStop && sounding != null && rolls) { openTies.remove(key); heldTies.remove(key) }
                         else if (n.tieStop && sounding != null) {
                             val prev = notes[sounding]
-                            notes[sounding] = prev.copy(length = maxOf(prev.length, at(soundEnd) - prev.tick))
+                            notes[sounding] = prev.copy(length = maxOf(prev.length, at(soundEnd) - prev.tick), part = prev.part or partOf(c, n))
                             val goesOn = n.tieStart || twin?.goesOn == true
                             if (goesOn) openTies[key] = sounding else openTies.remove(key)
                             heldTies[key] = HeldTie(sounding, at(c.start), goesOn)

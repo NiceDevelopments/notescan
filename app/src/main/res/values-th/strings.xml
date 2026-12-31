@@ -183,6 +183,9 @@
     <string name="melody">ทำนอง</string>
     <string name="voice_n">แนวเสียง %1$d</string>
     <string name="organ_pedal">เพดัล</string>
+    <string name="soprano">โซปราโน</string>
+    <string name="alto">อัลโต</string>
+    <string name="tenor">เทเนอร์</string>
     <string name="bass_voice">เบส</string>
     <string name="cancel_recognition">หยุดอ่านโน้ตไหม</string>
     <string name="cancel_recognition_body">โน้ตที่อ่านแล้วจะหายไป</string>
@@ -224,6 +227,7 @@
     <string name="settings_lines_note">ใช้กับโน้ตที่ถ่ายรูป</string>
     <string name="chords">คอร์ด</string>
     <string name="export_chords_desc">เนื้อเพลงพร้อมคอร์ดด้านบนตามที่พิมพ์ในโน้ต ท่อนที่ไม่มีเนื้อร้องจะแสดงเป็นห้องเพลง ข้อมูลอ่านจากภาพถ่าย โปรดตรวจสอบก่อนแชร์</string>
+    <string name="voices_apart">แต่ละแนวเสียงบนบรรทัดห้าเส้นของตัวเอง</string>
     <string name="with_lyrics">พร้อมเนื้อเพลง</string>
     <string name="chords_printed">จากหน้าโน้ต</string>
     <string name="chords_found">จากตัวโน้ต</string>
@@ -235,6 +239,7 @@
     <string name="sound_leadguitar">กีตาร์ไฟฟ้าเสียงแตก</string>
     <string name="sound_bass">เบสไฟฟ้า</string>
     <string name="both_hands">สองมือ</string>
+    <string name="staves_separate">แยกบรรทัดห้าเส้น</string>
     <string name="hands_separate">แยกมือ</string>
     <string name="sound_g_keys">คีย์บอร์ด</string>
     <string name="sound_g_strings">เครื่องสาย</string>
@@ -256,6 +261,8 @@
     <string name="sound_altosax">อัลโตแซกโซโฟน</string>
     <string name="sound_trumpet">ทรัมเป็ต</string>
     <string name="sound_horn">เฟรนช์ฮอร์น</string>
+    <string name="sound_trombone">ทรอมโบน</string>
+    <string name="sound_tuba">ทูบา</string>
     <string name="sound_vibraphone">ไวบราโฟน</string>
     <string name="sound_marimba">มาริมบา</string>
     <string name="sound_glockenspiel">กล็อกเคนชปีล</string>

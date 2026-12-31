@@ -1,0 +1,5 @@
+• Choir and brass scores with two voices per staff: hear, mute and export each voice separately (Pro).
+• Single parts such as “B♭ Trumpet” or “E♭ Horn” now sound at the correct pitch.
+• Full scores: bar lines are checked across all parts, and percussion lines are read better.
+• New sounds: trombone and tuba.
+• Better reading applies to newly photographed sheet music.

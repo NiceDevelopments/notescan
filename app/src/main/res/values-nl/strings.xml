@@ -190,6 +190,9 @@
     <string name="melody">Melodie</string>
     <string name="voice_n">Stem %1$d</string>
     <string name="organ_pedal">Pedaal</string>
+    <string name="soprano">Sopraan</string>
+    <string name="alto">Alt</string>
+    <string name="tenor">Tenor</string>
     <string name="bass_voice">Bas</string>
     <string name="cancel_recognition">Lezen stoppen?</string>
     <string name="cancel_recognition_body">De tot nu toe gelezen noten gaan verloren.</string>
@@ -232,6 +235,7 @@
     <string name="settings_lines_note">Geldt voor gefotografeerde bladen.</string>
     <string name="chords">Akkoorden</string>
     <string name="export_chords_desc">De songtekst met de akkoorden erboven, zoals ze op het blad staan. Passages zonder tekst verschijnen als maten. Gelezen van de foto – controleer dit vóór het delen.</string>
+    <string name="voices_apart">Elke stem op een eigen notenbalk</string>
     <string name="with_lyrics">Met songtekst</string>
     <string name="chords_printed">Van het blad</string>
     <string name="chords_found">Uit de noten</string>
@@ -243,6 +247,7 @@
     <string name="sound_leadguitar">Vervormde gitaar</string>
     <string name="sound_bass">Basgitaar</string>
     <string name="both_hands">Beide handen</string>
+    <string name="staves_separate">Notenbalken apart</string>
     <string name="hands_separate">Handen apart</string>
     <string name="sound_g_keys">Toetsen</string>
     <string name="sound_g_strings">Snaren</string>
@@ -264,6 +269,8 @@
     <string name="sound_altosax">Altsaxofoon</string>
     <string name="sound_trumpet">Trompet</string>
     <string name="sound_horn">Hoorn</string>
+    <string name="sound_trombone">Trombone</string>
+    <string name="sound_tuba">Tuba</string>
     <string name="sound_vibraphone">Vibrafoon</string>
     <string name="sound_marimba">Marimba</string>
     <string name="sound_glockenspiel">Klokkenspel</string>

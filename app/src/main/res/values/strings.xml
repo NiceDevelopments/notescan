@@ -208,6 +208,9 @@
     <string name="melody">Melody</string>
     <string name="voice_n">Voice %1$d</string>
     <string name="organ_pedal">Pedal</string>
+    <string name="soprano">Soprano</string>
+    <string name="alto">Alto</string>
+    <string name="tenor">Tenor</string>
     <string name="bass_voice">Bass</string>
     <string name="cancel_recognition">Stop reading?</string>
     <string name="cancel_recognition_body">The notes read so far are not kept.</string>
@@ -250,6 +253,7 @@
     <string name="settings_lines_note">Applies to photographed sheets.</string>
     <string name="chords">Chords</string>
     <string name="export_chords_desc">Song lyrics with the chords above them, as printed on the sheet. Passages without lyrics appear as bars. Read from the photo – please check before passing it on.</string>
+    <string name="voices_apart">Each voice on its own staff</string>
     <string name="with_lyrics">With lyrics</string>
     <string name="chords_printed">From the sheet</string>
     <string name="chords_found">From the notes</string>
@@ -261,6 +265,7 @@
     <string name="sound_leadguitar">Distorted guitar</string>
     <string name="sound_bass">Electric bass</string>
     <string name="both_hands">Both hands</string>
+    <string name="staves_separate">Staves separately</string>
     <string name="hands_separate">Hands separately</string>
     <string name="sound_g_keys">Keyboards</string>
     <string name="sound_g_strings">Strings</string>
@@ -282,6 +287,8 @@
     <string name="sound_altosax">Alto saxophone</string>
     <string name="sound_trumpet">Trumpet</string>
     <string name="sound_horn">French horn</string>
+    <string name="sound_trombone">Trombone</string>
+    <string name="sound_tuba">Tuba</string>
     <string name="sound_vibraphone">Vibraphone</string>
     <string name="sound_marimba">Marimba</string>
     <string name="sound_glockenspiel">Glockenspiel</string>

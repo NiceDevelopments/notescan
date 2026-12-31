@@ -183,6 +183,9 @@
     <string name="melody">Melodi</string>
     <string name="voice_n">Suara %1$d</string>
     <string name="organ_pedal">Pedal</string>
+    <string name="soprano">Sopran</string>
+    <string name="alto">Alto</string>
+    <string name="tenor">Tenor</string>
     <string name="bass_voice">Bas</string>
     <string name="cancel_recognition">Hentikan pembacaan?</string>
     <string name="cancel_recognition_body">Not yang sudah terbaca akan hilang.</string>
@@ -224,6 +227,7 @@
     <string name="settings_lines_note">Berlaku untuk partitur yang difoto.</string>
     <string name="chords">Akor</string>
     <string name="export_chords_desc">Lirik lagu dengan akor di atasnya, seperti yang tercetak pada partitur. Bagian tanpa lirik ditampilkan sebagai birama. Dibaca dari foto – periksa sebelum dibagikan.</string>
+    <string name="voices_apart">Setiap suara pada paranada sendiri</string>
     <string name="with_lyrics">Dengan lirik</string>
     <string name="chords_printed">Dari lembar</string>
     <string name="chords_found">Dari not</string>
@@ -235,6 +239,7 @@
     <string name="sound_leadguitar">Gitar listrik distorsi</string>
     <string name="sound_bass">Bas elektrik</string>
     <string name="both_hands">Kedua tangan</string>
+    <string name="staves_separate">Paranada terpisah</string>
     <string name="hands_separate">Tangan terpisah</string>
     <string name="sound_g_keys">Papan tuts</string>
     <string name="sound_g_strings">Dawai</string>
@@ -256,6 +261,8 @@
     <string name="sound_altosax">Saksofon alto</string>
     <string name="sound_trumpet">Trompet</string>
     <string name="sound_horn">Horn</string>
+    <string name="sound_trombone">Trombon</string>
+    <string name="sound_tuba">Tuba</string>
     <string name="sound_vibraphone">Vibrafon</string>
     <string name="sound_marimba">Marimba</string>
     <string name="sound_glockenspiel">Glockenspiel</string>

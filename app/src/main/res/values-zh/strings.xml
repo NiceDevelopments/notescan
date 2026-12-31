@@ -183,6 +183,9 @@
     <string name="melody">旋律</string>
     <string name="voice_n">声部 %1$d</string>
     <string name="organ_pedal">踏板</string>
+    <string name="soprano">女高音</string>
+    <string name="alto">女低音</string>
+    <string name="tenor">男高音</string>
     <string name="bass_voice">低音</string>
     <string name="cancel_recognition">停止识别？</string>
     <string name="cancel_recognition_body">目前已识别的音符将丢失。</string>
@@ -224,6 +227,7 @@
     <string name="settings_lines_note">适用于拍摄的乐谱。</string>
     <string name="chords">和弦</string>
     <string name="export_chords_desc">歌词及其上方的和弦，与乐谱上印刷的一致。没有歌词的部分以小节显示。内容由照片识别，分享前请先核对。</string>
+    <string name="voices_apart">每个声部单独一行谱表</string>
     <string name="with_lyrics">包含歌词</string>
     <string name="chords_printed">来自谱面</string>
     <string name="chords_found">来自音符</string>
@@ -235,6 +239,7 @@
     <string name="sound_leadguitar">失真电吉他</string>
     <string name="sound_bass">电贝斯</string>
     <string name="both_hands">双手</string>
+    <string name="staves_separate">各谱表分别设置</string>
     <string name="hands_separate">左右手分别设置</string>
     <string name="sound_g_keys">键盘乐器</string>
     <string name="sound_g_strings">弦乐器</string>
@@ -256,6 +261,8 @@
     <string name="sound_altosax">中音萨克斯</string>
     <string name="sound_trumpet">小号</string>
     <string name="sound_horn">圆号</string>
+    <string name="sound_trombone">长号</string>
+    <string name="sound_tuba">大号</string>
     <string name="sound_vibraphone">颤音琴</string>
     <string name="sound_marimba">马林巴</string>
     <string name="sound_glockenspiel">钟琴</string>

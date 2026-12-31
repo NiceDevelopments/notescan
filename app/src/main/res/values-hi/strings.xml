@@ -190,6 +190,9 @@
     <string name="melody">धुन</string>
     <string name="voice_n">स्वर %1$d</string>
     <string name="organ_pedal">पैडल</string>
+    <string name="soprano">सोप्रानो</string>
+    <string name="alto">आल्टो</string>
+    <string name="tenor">टेनर</string>
     <string name="bass_voice">बेस</string>
     <string name="cancel_recognition">पढ़ना रोकें?</string>
     <string name="cancel_recognition_body">अब तक पढ़े गए नोट खो जाएँगे।</string>
@@ -232,6 +235,7 @@
     <string name="settings_lines_note">फ़ोटो से पढ़े गए पन्नों पर लागू।</string>
     <string name="chords">कॉर्ड</string>
     <string name="export_chords_desc">गीत के बोल और उनके ऊपर कॉर्ड, जैसे शीट पर छपे हैं। बिना बोल वाले हिस्से मात्रा-खंडों के रूप में दिखते हैं। फ़ोटो से पढ़ा गया है – साझा करने से पहले जाँच लें।</string>
+    <string name="voices_apart">हर स्वर अपनी अलग स्वर-पंक्ति पर</string>
     <string name="with_lyrics">बोल के साथ</string>
     <string name="chords_printed">शीट से</string>
     <string name="chords_found">स्वरों से</string>
@@ -243,6 +247,7 @@
     <string name="sound_leadguitar">डिस्टॉर्शन गिटार</string>
     <string name="sound_bass">इलेक्ट्रिक बेस</string>
     <string name="both_hands">दोनों हाथ</string>
+    <string name="staves_separate">स्वर-पंक्तियाँ अलग-अलग</string>
     <string name="hands_separate">हाथ अलग-अलग</string>
     <string name="sound_g_keys">कीबोर्ड वाद्य</string>
     <string name="sound_g_strings">तार वाद्य</string>
@@ -264,6 +269,8 @@
     <string name="sound_altosax">ऑल्टो सैक्सोफ़ोन</string>
     <string name="sound_trumpet">ट्रम्पेट</string>
     <string name="sound_horn">फ़्रेंच हॉर्न</string>
+    <string name="sound_trombone">ट्रॉम्बोन</string>
+    <string name="sound_tuba">ट्यूबा</string>
     <string name="sound_vibraphone">वाइब्राफ़ोन</string>
     <string name="sound_marimba">मरिम्बा</string>
     <string name="sound_glockenspiel">ग्लॉकेनश्पील</string>

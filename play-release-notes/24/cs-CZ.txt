@@ -1,0 +1,5 @@
+• Sborové a žesťové noty se dvěma hlasy v osnově: každý hlas lze zvlášť přehrát, ztlumit a exportovat (Pro).
+• Jednotlivé party jako „Trubka B“ nebo „Lesní roh Es“ znějí ve správné výšce.
+• Partitury: taktové čáry se porovnávají mezi hlasy, bicí se čtou lépe.
+• Nové zvuky: pozoun a tuba.
+• Lepší čtení platí pro nově vyfocené noty.

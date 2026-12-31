@@ -253,4 +253,23 @@ class PhotoMarksTest {
         val piano = g.map { it.copy(top1 = it.top0 + 90f, bot1 = it.bot0 + 90f) }
         assertTrue(PhotoMarks.lyricRows(words, piano).isEmpty())
     }
+
+    /** Wald-Polka: „A“, „B“, „D“, „E“ im Rahmen sind Formteile, keine Akkorde – auch wenn ein ♭ dazugeraten wurde */
+    @Test fun formteile_sind_keine_akkorde() {
+        val long = score().let { it.copy(measures = List(52) { i -> it.measures[i % 2] }) }
+        val read = listOf(Triple(2, 0, "Ab"), Triple(2, 24.t, "Ab"), Triple(10, 90.t, "Bb"), Triple(11, 0, "Bb"), Triple(30, 0, "Db"), Triple(36, 24.t, "Eb"))
+        assertEquals(listOf(2 to "A", 11 to "B", 30 to "D", 36 to "E"), PhotoMarks.sectionLetters(read, emptyList(), long))
+        val c = WordMark(20, 0, 0, "C", WordKind.REHEARSAL)
+        assertEquals(4, PhotoMarks.sectionLetters(read, listOf(c), long)?.size)
+        // echte Akkorde: Wiederholung, Zusätze, dicht beieinander, andere Reihenfolge
+        assertNull(PhotoMarks.sectionLetters(read + Triple(40, 0, "A"), emptyList(), long))
+        assertNull(PhotoMarks.sectionLetters(read + Triple(41, 0, "F7"), emptyList(), long))
+        assertNull(PhotoMarks.sectionLetters(listOf(Triple(0, 0, "A"), Triple(1, 0, "B"), Triple(2, 0, "C")), emptyList(), long))
+        assertNull(PhotoMarks.sectionLetters(listOf(Triple(0, 0, "C"), Triple(8, 0, "F"), Triple(16, 0, "G")), emptyList(), long))
+        assertNull(PhotoMarks.sectionLetters(listOf(Triple(0, 0, "A"), Triple(8, 0, "B")), emptyList(), long))
+        // Partitur mit vielen Stimmen: schon zwei genügen, aber nur von A an
+        val big = long.copy(ensemble = Ensemble(List(5) { PartLine(if (it == 0) 0 else it + 1, "") }))
+        assertEquals(listOf(2 to "A", 11 to "B"), PhotoMarks.sectionLetters(listOf(Triple(2, 0, "Ab"), Triple(11, 0, "Bb")), emptyList(), big))
+        assertNull(PhotoMarks.sectionLetters(listOf(Triple(0, 0, "B"), Triple(8, 0, "C")), emptyList(), big))
+    }
 }

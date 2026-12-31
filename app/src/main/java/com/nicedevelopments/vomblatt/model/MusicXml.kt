@@ -96,7 +96,9 @@ object MusicXml {
             Shift(chromatic + 12 * octaves, diatonic + 7 * octaves).takeIf { it.chromatic != 0 || it.diatonic != 0 }?.let { pi to it }
         }.toMap()
         if (given.isNotEmpty() || !arr.fromPhoto || arr.right != null || arr.systems.size < 2) return given
-        val used = arr.systems.map { it.first }.distinct()
+        // Schlagzeug steht immer ohne Vorzeichen da
+        val used = arr.systems.map { it.first }.distinct().filter { scores[it].measures.firstOrNull()?.clefs?.contains(Clef.PERCUSSION) != true }
+        if (used.size < 2) return given
         val rows = scores.first().measures.indices.map { i -> used.map { scores[it].measures.getOrNull(i)?.fifths ?: 0 } }
         return used.mapIndexedNotNull { k, pi ->
             val diffs = rows.map { it[k] - it.min() }

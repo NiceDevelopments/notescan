@@ -48,6 +48,8 @@ object PartNames {
     data class Known(val sound: Instrument, val shift: Shift? = null)
 
     private val B_FLAT = Shift(-2, -1)
+    /** Ces-Flöte der Spielmannszüge: einen Halbton tiefer, als sie notiert ist */
+    private val C_FLAT = Shift(-1, 0)
     private val TENOR = Shift(-14, -8)
     private val E_FLAT = Shift(-9, -5)
     private val BARITONE = Shift(-21, -12)
@@ -63,10 +65,10 @@ object PartNames {
         r("ba(ss|s|ß)[ -]*(k|c)larin|clarin\\w* ba[sj]") to Known(Instrument.CLARINET, TENOR),
         r("(k|c)larin.*\\b(in )?A$") to Known(Instrument.CLARINET, Shift(-3, -2)),
         r("(k|c)larin") to Known(Instrument.CLARINET, B_FLAT),
-        r("tr[oôó]mb[oô]n|posaun|тромбон") to Known(Instrument.HORN),
-        r("trumpet|trompet|tromba|cornet|kornett|fl[uü]gelhorn|bugle|труб") to Known(Instrument.TRUMPET, B_FLAT),
+        r("tr[oôó]mb[oô]n|posaun|тромбон") to Known(Instrument.TROMBONE),
+        r("trumpet|trompet|tromba|fanfaren?\\b|cornet|kornett|fl[uü]gelhorn|bugle|труб") to Known(Instrument.TRUMPET, B_FLAT),
         r("engl\\w* ?horn|english horn|cor anglais|corno inglese") to Known(Instrument.OBOE, IN_F),
-        r("\\btuba|sousaphon|euphoni|bariton ?horn|tenorhorn") to Known(Instrument.HORN),
+        r("\\btuba|sousaphon|euphoni|bariton ?horn|tenorhorn|туба|тенорхорн") to Known(Instrument.TUBA),
         r("\\bhorn|\\bcorn[oi]|\\bcor\\b|waldhorn|trompa|валторн") to Known(Instrument.HORN, IN_F),
         r("contra ?bb?(ass|aj|as)|kontraba(ss|ß)|double ?bass|string bass|контрабас") to Known(Instrument.DOUBLEBASS, OCTAVE),
         r("e-?bass|bass ?guit|bassgit|electric bass") to Known(Instrument.BASS, OCTAVE),
@@ -93,15 +95,64 @@ object PartNames {
         r("sopran|soprano|mezzo|\\balto?\\b|\\btenore?\\b|bariton|\\bbass[oe]?\\b|chor|choir|gesang|vocal|\\bsatb\\b|coro|сопрано|тенор") to Known(Instrument.CHOIR),
     )
 
-    fun known(name: String): Known? = name.trim().takeIf { it.length in 2..40 }?.let { n -> TABLE.firstOrNull { it.first.containsMatchIn(n) }?.second }
+    fun known(name: String): Known? = name.trim().takeIf { it.length in 2..40 }?.let { n -> TABLE.firstOrNull { it.first.containsMatchIn(n) }?.second }?.let { k ->
         // „Trumpet in C“, „Horn in C“: nicht transponierend
-        ?.let { if (Regex("\\bin C\\b|\\(C\\)").containsMatchIn(name)) it.copy(shift = null) else it }
+        if (Regex("\\bin C\\b(?![♭b])|\\(C\\)").containsMatchIn(name)) return@let k.copy(shift = null)
+        val key = tuning(name) ?: return@let k
+        family(name)?.let { k.copy(shift = shift(key, it)) } ?: k
+    }
+
+    /** Stimmung: Halbtöne über C und Stammton. „B“ ist auf Instrumenten immer das tiefe H, auch wenn die Texterkennung das ♭ verliert. */
+    private class Tuning(val semitones: Int, val step: Int)
+
+    private const val LETTERS = "(Ces|Des|Es|As|Ges|[A-H])"
+    private const val FLAT = "(♭|b|[>»°])?"
+    /** „B-Trompete“, „E♭ Horn“, „Ces-Flöte“ */
+    private val KEY_BEFORE = Regex("^\\W*(?:\\d+\\.? *)?$LETTERS$FLAT(?: ?- ?| +)(?=\\p{L}{3})")
+    /** „Horn in Es“, „Trompete (B)“, „Clarinet in B♭“, „Clarinette en Si♭“ */
+    private val KEY_AFTER = Regex("(?:\\bin +|\\()$LETTERS$FLAT(?![\\p{L}])")
+    private val KEY_LATIN = Regex("\\b(?:in|en|em) +(do|ut|r[eé]|mi|fa|sol|la|si) ?(♭|b|bemoll?e?|b[eé]mol)?(?![\\p{L}])", RegexOption.IGNORE_CASE)
+    private val NATURAL = mapOf('C' to (0 to 0), 'D' to (2 to 1), 'E' to (4 to 2), 'F' to (5 to 3), 'G' to (7 to 4), 'A' to (9 to 5), 'B' to (10 to 6), 'H' to (11 to 6))
+
+    private fun tuning(name: String): Tuning? {
+        KEY_LATIN.find(name)?.let { m ->
+            val step = listOf("do", "re", "mi", "fa", "sol", "la", "si").indexOf(m.groupValues[1].lowercase().replace('é', 'e').replace("ut", "do"))
+            return Tuning(Pitch.STEP_SEMITONES[step] - if (m.groupValues[2].isEmpty()) 0 else 1, step)
+        }
+        val before = KEY_BEFORE.find(name)
+        val (word, sign) = (before ?: KEY_AFTER.find(name) ?: return null).destructured
+        val (semis, step) = NATURAL.getValue(word[0])
+        val flat = word.length > 1 || sign.isNotEmpty()
+        // „E Horn“: Das ♭ ist verloren gegangen; echte E-Stimmungen heißen „Horn in E“
+        return Tuning(semis - if (word[0] != 'B' && (flat || word == "E" && before != null)) 1 else 0, step)
+    }
+
+    /** In welche Richtung ein Instrument transponiert: Halbtöne von [from] bis eine Oktave darüber. */
+    private enum class Family(val from: Int) { HIGH(-6), HORN(-12), TENOR(-23), TUBA(-26) }
+
+    private fun family(name: String): Family? = when {
+        Regex("sa[xk]|engl|anglais|ba(ss|s|ß)[ -]*(k|c)larin|pic+olo", RegexOption.IGNORE_CASE).containsMatchIn(name) -> null      // Die Bauart legt die Stimmung schon fest
+        Regex("tenor ?horn|bariton|euphon|posaun|tr[oó]mb[oô]n", RegexOption.IGNORE_CASE).containsMatchIn(name) -> Family.TENOR
+        Regex("tuba|sousaph", RegexOption.IGNORE_CASE).containsMatchIn(name) -> Family.TUBA
+        Regex("tr[ou]mp|tromb|tromp|cornet|kornett|fl[uü]gelhorn|bugle|fanfar|(k|c)larin|fl[uûöo]t|flaut", RegexOption.IGNORE_CASE).containsMatchIn(name) -> Family.HIGH
+        Regex("horn|\\bcorn[oi]|\\bcor\\b|trompa", RegexOption.IGNORE_CASE).containsMatchIn(name) -> Family.HORN
+        else -> null
+    }
+
+    private fun shift(k: Tuning, f: Family): Shift? {
+        val octaves = Math.floorDiv(f.from + 11 - k.semitones, 12)
+        val c = k.semitones + 12 * octaves
+        return Shift(c, k.step + 7 * octaves).takeIf { c != 0 }
+    }
+
+    /** Tiefe Blechbläser transponieren nur im Violinschlüssel; im Bassschlüssel stehen sie, wie sie klingen. */
+    private fun shiftFor(name: String, clef: Clef?): Shift? = known(name)?.shift?.takeIf { clef != Clef.BASS || family(name).let { f -> f != Family.TENOR && f != Family.TUBA } }
 
     /** Übliche Schreibweisen im Druck, an denen verlesene Namen gemessen werden („Altax“, „Tenor Sar“). */
     private val SPELLINGS = listOf(
         "Altsax", "Altsaxophon", "Altsaxofon", "Alto Sax", "Alto Saxophone", "Tenorsax", "Tenorsaxophon", "Tenor Sax", "Tenor Saxophone", "Baritonsax", "Baritonsaxophon",
         "Baritone Sax", "Baritone Saxophone", "Sopransax", "Sopransaxophon", "Soprano Sax", "Soprano Saxophone", "Saxophon", "Saxophone", "Trompete", "Trompeten", "Trumpet",
-        "Trumpets", "Tromba", "Trombe", "Trompette", "Trompeta", "Cornet", "Kornett", "Flügelhorn", "Flugelhorn", "Posaune", "Posaunen", "Trombone", "Trombones", "Tromboni",
+        "Trumpets", "Fanfare", "Horn", "Althorn", "Es-Horn", "Tuba", "Tuben", "Tromba", "Trombe", "Trompette", "Trompeta", "Cornet", "Kornett", "Flügelhorn", "Flugelhorn", "Posaune", "Posaunen", "Trombone", "Trombones", "Tromboni",
         "Bassposaune", "Bass Trombone", "Waldhorn", "Hörner", "Horns", "French Horn", "Corni", "Tenorhorn", "Bariton", "Baritone", "Euphonium", "Klarinette", "Klarinetten",
         "Clarinet", "Clarinets", "Clarinetto", "Clarinetti", "Clarinette", "Clarinete", "Bassklarinette", "Bass Clarinet", "Flöte", "Flöten", "Flute", "Flutes", "Flûte", "Flauto",
         "Flauti", "Flauta", "Piccolo", "Blockflöte", "Recorder", "Oboen", "Oboes", "Hautbois", "Englischhorn", "English Horn", "Fagott", "Fagotte", "Fagotti", "Fagotto",
@@ -144,8 +195,8 @@ object PartNames {
         return row[b.length]
     }
 
-    /** Gewöhnliches Instrument zu einem Unterschied der Vorzeichen (B, Es, F). */
-    fun usual(fifths: Int): Shift? = when (fifths) { 2 -> B_FLAT; 3 -> E_FLAT; 1 -> IN_F; else -> null }
+    /** Gewöhnliches Instrument zu einem Unterschied der Vorzeichen (B, Es, F, Ces). */
+    fun usual(fifths: Int): Shift? = when (fifths) { 2 -> B_FLAT; 3 -> E_FLAT; 1 -> IN_F; 7 -> C_FLAT; else -> null }
 
     /** Passende Klänge für die Stimmen ohne eigene Handknöpfe. */
     fun sounds(e: Ensemble): Map<Int, Instrument> = e.voices.associate { it.staff to (known(it.name)?.sound ?: Instrument.PIANO) }
@@ -183,7 +234,7 @@ object PartNames {
      * Vorzeichen dazu, klingt die Stimme entsprechend.
      */
     fun place(score: Score, texts: List<OcrText>, systems: List<SystemGeom>): Score {
-        val e = score.ensemble ?: return score
+        val e = score.ensemble ?: return single(score, texts, systems)
         if (e.lines.any { it.name.isNotEmpty() }) return score
         val heads = e.lines.filter { it.staff != 1 }
         val first = systems.sortedBy { it.top0 }.take(heads.size)
@@ -203,15 +254,44 @@ object PartNames {
         // Unbekanntes neben dem Notensystem kann alles Mögliche sein: nur zeigen, wenn die Seite wirklich Stimmen benennt
         if (known.values.count { it != null } * 2 < heads.size) return score
         var out = score.copy(ensemble = e.copy(lines = e.lines.map { it.copy(name = names[it.staff].orEmpty().take(28)) }))
-        val written = heads.associate { it.staff to (it.shift?.key(score.measures.first().fifths) ?: score.measures.first().fifths) }
-        val wanted = heads.associate { it.staff to (known[it.staff]?.shift ?: if (known[it.staff] == null) it.shift else null) }
+        // Schlagzeug steht immer ohne Vorzeichen da und sagt nichts über die Tonart
+        val tuned = heads.filter { !score.drumStaff(it.staff) && score.measures.first().clefs.getOrNull(it.staff) != Clef.PERCUSSION }
+        if (tuned.isEmpty()) return out
+        val written = tuned.associate { it.staff to (it.shift?.key(score.measures.first().fifths) ?: score.measures.first().fifths) }
+        val wanted = tuned.associate { it.staff to (names[it.staff]?.let { n -> shiftFor(n, score.measures.first().clefs.getOrNull(it.staff)) } ?: if (known[it.staff] == null) it.shift else null) }
         // Alle Stimmen müssen auf dieselbe klingende Tonart kommen – sonst ist das Blatt klingend notiert
-        val concert = heads.map { h -> wanted[h.staff]?.concertKey(written.getValue(h.staff)) ?: written.getValue(h.staff) }.distinct()
+        val concert = tuned.map { h -> wanted[h.staff]?.concertKey(written.getValue(h.staff)) ?: written.getValue(h.staff) }.distinct()
         val shifts = if (concert.size == 1) wanted
             // klingend notierte Partitur: nur die Oktave von Kontrabass und Gitarre
             else if (written.values.distinct().size == 1) wanted.mapValues { (_, s) -> s?.takeIf { it.fifths == 0 } }
             else return out
         out = reshift(out, shifts + e.lines.filter { it.staff == 1 }.associate { it.staff to it.shift })
         return out
+    }
+
+    private val NUMBERING = Regex("\\b([1-4]|I{1,3}|IV)\\b\\.?|\\b(Stimme|part|voice|in|en|em|solo|u|und|and|et|e|y|&)\\b\\.?|[+&/.,()\\-–]", RegexOption.IGNORE_CASE)
+
+    /** Ist die Zeile genau eine Stimmbezeichnung („B♭ Trompete 1+2“, „Horn in Es“)? „Trumpet Voluntary“ oder „für Flöte und Klavier“ sind keine. */
+    internal fun isPart(text: String): Boolean {
+        val t = text.trim()
+        val k = known(t) ?: return false
+        if (k.sound == Instrument.PIANO || t.length > 36) return false
+        val bare = t.replace(KEY_LATIN, " ").replace(KEY_AFTER, " ").replace(KEY_BEFORE, "").replace(NUMBERING, " ").replace(Regex(" +"), " ").trim()
+        return SPELLINGS.any { it.equals(bare, true) || it.equals(spelled(bare), true) }
+    }
+
+    /**
+     * Einzelstimme (Rückmeldung 31.12.2026): Oben auf dem Blatt steht „B-Trompete 1“ oder „E♭ Horn“ – dann klingt es auch so. Stehen
+     * Akkordsymbole darüber, bleibt alles, wie es gedruckt ist: Sie gelten für das, was dasteht.
+     */
+    private fun single(score: Score, texts: List<OcrText>, systems: List<SystemGeom>): Score {
+        if (score.staves != listOf(0) || score.drumStaff(0) || score.chordSymbols.isNotEmpty() || score.grand) return score
+        val g = systems.minByOrNull { it.top0 } ?: return score
+        val name = texts.filter { !it.checked && it.cy < g.top0 - g.ls && isPart(it.text) }
+            .sortedWith(compareBy({ it.l > g.left + 12 * g.ls }, { it.cy })).firstOrNull()?.text?.trim() ?: return score
+        // „B> Trompete“: So liest die Texterkennung das ♭
+        val shown = KEY_BEFORE.find(name)?.takeIf { it.groupValues[2].isNotEmpty() }?.let { it.groupValues[1] + "♭ " + name.substring(it.range.last + 1).trim() } ?: name
+        val named = score.copy(ensemble = Ensemble(listOf(PartLine(0, spelled(shown).take(28)))))
+        return shiftFor(name, score.measures.first().clefs.firstOrNull())?.let { reshift(named, mapOf(0 to it)) } ?: named
     }
 }

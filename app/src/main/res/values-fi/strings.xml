@@ -190,6 +190,9 @@
     <string name="melody">Melodia</string>
     <string name="voice_n">Ääni %1$d</string>
     <string name="organ_pedal">Jalkio</string>
+    <string name="soprano">Sopraano</string>
+    <string name="alto">Altto</string>
+    <string name="tenor">Tenori</string>
     <string name="bass_voice">Basso</string>
     <string name="cancel_recognition">Keskeytetäänkö lukeminen?</string>
     <string name="cancel_recognition_body">Tähän mennessä luetut nuotit menetetään.</string>
@@ -232,6 +235,7 @@
     <string name="settings_lines_note">Koskee kuvattuja nuotteja.</string>
     <string name="chords">Soinnut</string>
     <string name="export_chords_desc">Laulun sanat ja soinnut niiden yläpuolella, kuten nuotissa on painettuna. Sanattomat kohdat näkyvät tahteina. Luettu valokuvasta – tarkista ennen jakamista.</string>
+    <string name="voices_apart">Jokainen ääni omalla viivastollaan</string>
     <string name="with_lyrics">Sanojen kanssa</string>
     <string name="chords_printed">Nuottilehdeltä</string>
     <string name="chords_found">Nuoteista</string>
@@ -243,6 +247,7 @@
     <string name="sound_leadguitar">Säröinen sähkökitara</string>
     <string name="sound_bass">Sähköbasso</string>
     <string name="both_hands">Molemmat kädet</string>
+    <string name="staves_separate">Viivastot erikseen</string>
     <string name="hands_separate">Kädet erikseen</string>
     <string name="sound_g_keys">Koskettimet</string>
     <string name="sound_g_strings">Kielisoittimet</string>
@@ -264,6 +269,8 @@
     <string name="sound_altosax">Alttosaksofoni</string>
     <string name="sound_trumpet">Trumpetti</string>
     <string name="sound_horn">Käyrätorvi</string>
+    <string name="sound_trombone">Pasuuna</string>
+    <string name="sound_tuba">Tuuba</string>
     <string name="sound_vibraphone">Vibrafoni</string>
     <string name="sound_marimba">Marimba</string>
     <string name="sound_glockenspiel">Kellopeli</string>

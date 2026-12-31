@@ -195,6 +195,9 @@
     <string name="melody">Melodia</string>
     <string name="voice_n">Voz %1$d</string>
     <string name="organ_pedal">Pedal</string>
+    <string name="soprano">Soprano</string>
+    <string name="alto">Contralto</string>
+    <string name="tenor">Tenor</string>
     <string name="bass_voice">Baixo</string>
     <string name="cancel_recognition">Parar a leitura?</string>
     <string name="cancel_recognition_body">As notas lidas até agora serão perdidas.</string>
@@ -238,6 +241,7 @@
     <string name="settings_lines_note">Vale para partituras fotografadas.</string>
     <string name="chords">Acordes</string>
     <string name="export_chords_desc">A letra com os acordes por cima, como estão impressos na partitura. Trechos sem letra aparecem como compassos. Lido da foto – verifique antes de compartilhar.</string>
+    <string name="voices_apart">Cada voz na sua própria pauta</string>
     <string name="with_lyrics">Com letra</string>
     <string name="chords_printed">Da folha</string>
     <string name="chords_found">Das notas</string>
@@ -249,6 +253,7 @@
     <string name="sound_leadguitar">Guitarra com distorção</string>
     <string name="sound_bass">Baixo elétrico</string>
     <string name="both_hands">Ambas as mãos</string>
+    <string name="staves_separate">Pautas separadas</string>
     <string name="hands_separate">Mãos separadas</string>
     <string name="sound_g_keys">Teclados</string>
     <string name="sound_g_strings">Cordas</string>
@@ -270,6 +275,8 @@
     <string name="sound_altosax">Saxofone alto</string>
     <string name="sound_trumpet">Trompete</string>
     <string name="sound_horn">Trompa</string>
+    <string name="sound_trombone">Trombone</string>
+    <string name="sound_tuba">Tuba</string>
     <string name="sound_vibraphone">Vibrafone</string>
     <string name="sound_marimba">Marimba</string>
     <string name="sound_glockenspiel">Glockenspiel</string>

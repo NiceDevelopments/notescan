@@ -183,6 +183,9 @@
     <string name="melody">멜로디</string>
     <string name="voice_n">성부 %1$d</string>
     <string name="organ_pedal">페달</string>
+    <string name="soprano">소프라노</string>
+    <string name="alto">알토</string>
+    <string name="tenor">테너</string>
     <string name="bass_voice">베이스</string>
     <string name="cancel_recognition">읽기를 중단할까요?</string>
     <string name="cancel_recognition_body">지금까지 읽은 음표가 사라집니다.</string>
@@ -224,6 +227,7 @@
     <string name="settings_lines_note">촬영한 악보에 적용됩니다.</string>
     <string name="chords">코드</string>
     <string name="export_chords_desc">악보에 인쇄된 대로 가사 위에 코드를 표시합니다. 가사가 없는 부분은 마디로 나타납니다. 사진에서 읽은 내용이므로 공유하기 전에 확인하세요.</string>
+    <string name="voices_apart">성부마다 별도의 오선에</string>
     <string name="with_lyrics">가사 포함</string>
     <string name="chords_printed">악보에서</string>
     <string name="chords_found">음표에서</string>
@@ -235,6 +239,7 @@
     <string name="sound_leadguitar">디스토션 기타</string>
     <string name="sound_bass">베이스 기타</string>
     <string name="both_hands">양손</string>
+    <string name="staves_separate">오선별로 따로</string>
     <string name="hands_separate">양손 따로</string>
     <string name="sound_g_keys">건반 악기</string>
     <string name="sound_g_strings">현악기</string>
@@ -256,6 +261,8 @@
     <string name="sound_altosax">알토 색소폰</string>
     <string name="sound_trumpet">트럼펫</string>
     <string name="sound_horn">호른</string>
+    <string name="sound_trombone">트롬본</string>
+    <string name="sound_tuba">튜바</string>
     <string name="sound_vibraphone">비브라폰</string>
     <string name="sound_marimba">마림바</string>
     <string name="sound_glockenspiel">글로켄슈필</string>

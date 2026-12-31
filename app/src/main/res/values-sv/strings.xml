@@ -190,6 +190,9 @@
     <string name="melody">Melodi</string>
     <string name="voice_n">Stämma %1$d</string>
     <string name="organ_pedal">Pedal</string>
+    <string name="soprano">Sopran</string>
+    <string name="alto">Alt</string>
+    <string name="tenor">Tenor</string>
     <string name="bass_voice">Bas</string>
     <string name="cancel_recognition">Avbryta läsningen?</string>
     <string name="cancel_recognition_body">Noterna som lästs hittills går förlorade.</string>
@@ -232,6 +235,7 @@
     <string name="settings_lines_note">Gäller fotograferade noter.</string>
     <string name="chords">Ackord</string>
     <string name="export_chords_desc">Sångtexten med ackorden ovanför, som de står på notbladet. Partier utan text visas som takter. Avläst från fotot – kontrollera innan du delar.</string>
+    <string name="voices_apart">Varje stämma på eget notsystem</string>
     <string name="with_lyrics">Med sångtext</string>
     <string name="chords_printed">Från bladet</string>
     <string name="chords_found">Från noterna</string>
@@ -243,6 +247,7 @@
     <string name="sound_leadguitar">Distad elgitarr</string>
     <string name="sound_bass">Elbas</string>
     <string name="both_hands">Båda händerna</string>
+    <string name="staves_separate">Notsystemen var för sig</string>
     <string name="hands_separate">Händerna var för sig</string>
     <string name="sound_g_keys">Klaviatur</string>
     <string name="sound_g_strings">Strängar</string>
@@ -264,6 +269,8 @@
     <string name="sound_altosax">Altsaxofon</string>
     <string name="sound_trumpet">Trumpet</string>
     <string name="sound_horn">Valthorn</string>
+    <string name="sound_trombone">Trombon</string>
+    <string name="sound_tuba">Tuba</string>
     <string name="sound_vibraphone">Vibrafon</string>
     <string name="sound_marimba">Marimba</string>
     <string name="sound_glockenspiel">Klockspel</string>

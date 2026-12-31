@@ -42,6 +42,7 @@ import com.nicedevelopments.vomblatt.engrave.Engraver
 import com.nicedevelopments.vomblatt.engrave.Op
 import com.nicedevelopments.vomblatt.engrave.TextStyle
 import com.nicedevelopments.vomblatt.model.ChordSheet
+import com.nicedevelopments.vomblatt.model.Divisi
 import com.nicedevelopments.vomblatt.model.MidiFile
 import com.nicedevelopments.vomblatt.model.MusicXmlWriter
 import com.nicedevelopments.vomblatt.model.Performance
@@ -92,13 +93,21 @@ fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Uni
     val first = score.measures.firstOrNull()
     val subtitle = listOfNotNull(if (score.keyName.isEmpty()) null else keyLabel(first?.fifths ?: 0, score.minor), first?.let { "${it.timeTop}/${it.beatType}" }, "♩ = $tempo").joinToString(" · ")
     val name = MidiFile.fileName(score.title).removeSuffix(".mid") + (if (format == Format.CHORD_PDF) " - " + stringResource(R.string.chords) else "") + "." + format.ext
-    fun bytes(): ByteArray = when (format) {
-        Format.PDF -> scorePdf(context, score)
-        Format.XML -> MusicXmlWriter.write(score, tempo).toByteArray()
-        Format.MIDI -> MidiFile.write(score, perf, tempo)
+    // Zwei Stimmen auf einer Notenzeile: auf Wunsch jede auf ihrer eigenen
+    val singers = remember(score) { Divisi.singers(score) }
+    val divisible = singers.any { it.bit != 0 }
+    var apart by remember { mutableStateOf(false) }
+    val names = singers.mapIndexed { i, g -> singerName(g, i) }
+    fun bytes(): ByteArray {
+        val s = if (apart && divisible && !chords) Divisi.separated(score) { _, i -> names[i] } else score
+        return when (format) {
+        Format.PDF -> scorePdf(context, s)
+        Format.XML -> MusicXmlWriter.write(s, tempo, everyoneSings = s !== score).toByteArray()
+        Format.MIDI -> MidiFile.write(s, if (s === score) perf else Performance.build(s), tempo)
         Format.CHORD_PDF -> chordPdf(context, sheet!!, subtitle)
         Format.CHORD_TEXT -> sheet!!.text(subtitle).toByteArray()
         Format.CHORD_PRO -> sheet!!.chordPro().toByteArray()
+        }
     }
     fun run(ok: Int?, use: suspend (ByteArray) -> Unit) {
         busy = true
@@ -129,6 +138,7 @@ fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Uni
                         else -> if (found) R.string.export_chords_found_desc else R.string.export_chords_desc }),
                     style = Type.body, color = ink.ink2,
                 )
+                if (divisible && !chords) SettingsSwitch(stringResource(R.string.voices_apart), apart) { if (!busy) apart = it }
                 val shown = sheet
                 if (chords && shown != null) {
                     Spacer(Modifier.height(14.dp))

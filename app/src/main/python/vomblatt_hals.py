@@ -37,10 +37,11 @@ def verbunden(feld, p, q):
     return da >= 22
 
 
-def haelse(feld, l, andere=(), masse=None):
+def haelse(feld, l, andere=(), masse=None, fahne=False):
     """
     {"auf": n, "ab": n} mit der Zahl der Balken/Fähnchen am Ende jedes Halses, der an diesem Kopf hängt; None = Hals da, Zahl unsicher.
     [masse]: Schwärze je Bildpunkt (0 … 1). Auf kleinen, weichen Bildern ist eine Notenlinie so breit wie ein halber Balken, aber viel blasser.
+    [fahne]: Ist kein Balken zu zählen, noch nach einem dünnen Fähnchen sehen.
     [andere]: Lagen der übrigen Köpfe an derselben Stelle – der Hals eines Akkords läuft an ihnen vorbei und gehört allen.
     """
     b = feld.blatt
@@ -51,8 +52,27 @@ def haelse(feld, l, andere=(), masse=None):
         if hals is None:
             continue
         x, ende = hals
-        out["auf" if auf else "ab"] = _balken(ink, x, l.y, ende, ls, lsx, auf, masse)
+        n = _balken(ink, x, l.y, ende, ls, lsx, auf, masse)
+        out["auf" if auf else "ab"] = 1 if fahne and n == 0 and masse is not None and _fahne(masse, x, l.y, ende, ls, lsx, auf) else n
     return out
+
+
+def _fahne(masse, x, kopf, ende, ls, lsx, auf):
+    """Ein Fähnchen ist kaum dicker als eine Notenlinie, wandert rechts vom Hals aber vom freien Ende weg; eine Linie bleibt auf ihrer Höhe"""
+    richtung = 1 if auf else -1
+    weit = int(min(abs(ende - kopf) - 0.8 * ls, 2.2 * ls))
+    lage = []
+    for d, genug in ((0.4, 0.28), (0.55, 0.22), (0.7, 0.18)):
+        q = int(round(x + d * lsx))
+        yy = int(ende) + richtung * np.arange(-int(0.3 * ls), weit)
+        yy = yy[(yy >= 0) & (yy < masse.shape[0])]
+        if q >= masse.shape[1] or len(yy) < ls:
+            return False
+        sp = masse[yy, q]
+        k = np.flatnonzero(np.diff(np.concatenate([[0], (sp > 0.15).astype(np.int8), [0]])))
+        lauf = [(s + (sp[s:e] * np.arange(e - s)).sum() / sp[s:e].sum()) for s, e in zip(k[::2], k[1::2]) if genug <= sp[s:e].sum() / ls < 0.7]
+        lage.append(lauf)
+    return any(0.06 * ls < b - a < 0.5 * ls and 0.06 * ls < c - b < 0.5 * ls and a < 1.6 * ls for a in lage[0] for b in lage[1] for c in lage[2])
 
 
 def _hals(ink, l, ls, lsx, auf):

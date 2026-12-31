@@ -1446,6 +1446,7 @@ def _drop_cue_notes(voices, multi_staffs, to_input_image) -> int:
     gut aufgeht wie vorher; ein Takt nur aus kleinen Noten bleibt, Vorschläge bleiben immer.
     """
     from collections import Counter
+    from fractions import Fraction
     from itertools import combinations
 
     import cv2
@@ -1497,6 +1498,27 @@ def _drop_cue_notes(voices, multi_staffs, to_input_image) -> int:
         close = other - near[0][0] < 1.6 * mw
         return (2 if near[0][1] else 1) if close else (3 if near[0][1] else 0)
 
+    def own_voice(a, b, seq, cues, want):
+        """
+        Klein gedruckte zweite Stimme („Solofanfare“, Rückmeldung 31.12.): Sie füllt den Takt für sich, und die andere Stimme pausiert
+        dabei mit eigenen Pausen. Der Rhythmus einer 2. Strophe ergänzt dagegen nur einzelne Noten der Melodie.
+        """
+        where = Counter(seq[k].position for k in cues).most_common(1)[0][0]
+        cues = {k for k in cues if seq[k].position == where}
+        rests, i = 0, a
+        filled = Fraction(0)
+        while i < b:
+            group = [i]
+            while i + 2 < b and seq[i + 1].rhythm == "chord":
+                i += 2
+                group.append(i)
+            i += 1
+            small_ones = [k for k in group if k in cues]
+            if small_ones:
+                filled += seq[small_ones[0]].get_duration().fraction
+                rests += any(seq[k].rhythm.startswith("rest") for k in group)
+        return rests > 0 and filled == want
+
     dropped = 0
     for seq in voices:
         single = not any("lower" in str(getattr(t, "position", "")) for t in seq)
@@ -1507,7 +1529,7 @@ def _drop_cue_notes(voices, multi_staffs, to_input_image) -> int:
                 start = i + 1
         bars.append((start, len(seq)))
         lengths = [_bar_length(seq[a:b]) for a, b in bars]
-        changed = []
+        changed, solo, fits = [], 0, set()
         for no, (a, b) in enumerate(bars):
             marks = {i: looks(seq[i]) for i in range(a, b) if _is_note(seq[i]) and "G" not in seq[i].rhythm}
             sure = [i for i, m in marks.items() if m == 3]
@@ -1524,6 +1546,9 @@ def _drop_cue_notes(voices, multi_staffs, to_input_image) -> int:
             if not around:
                 continue
             want = around.most_common(1)[0][0]
+            if lengths[no] == want:
+                fits.add((a, b))
+                solo += own_voice(a, b, seq, set(maybe), want)
 
             def rest_of(out):
                 left = [seq[i] for i in _without(seq, a, b, out)]
@@ -1548,8 +1573,10 @@ def _drop_cue_notes(voices, multi_staffs, to_input_image) -> int:
                 continue
             print(f"Stichnoten: Takt {no + 1}, {len(out)} weggelassen, Länge {lengths[no]} -> {_bar_length(rest_of(out))}", file=sys.stderr)
             changed.append((a, b, rest_of(out)))
-            dropped += len(out)
+        if solo >= 2:   # Blatt mit eigener kleiner Stimme: Nur Takte, die sonst nicht aufgehen, verlieren Noten
+            changed = [c for c in changed if (c[0], c[1]) not in fits]
         for a, b, left in reversed(changed):
+            dropped += b - a - len(left)
             seq[a:b] = left
     return dropped
 
@@ -3766,6 +3793,13 @@ def _correct(result_staffs, multi_staffs, to_input_image, blatt=None, funde=None
         zeilen[:] = vomblatt_fein.zeilen(result_staffs, feld) if n else zeilen
         return n
 
+    def striche_vergleichen():
+        nonlocal zeilen
+        n = vomblatt_fein.striche_abgleichen(result_staffs, zeilen, feld)
+        zeilen = vomblatt_fein.zeilen(result_staffs, feld) if n else zeilen
+        return n
+
+    fein("Taktstriche der Stimmen", striche_vergleichen)
     fein("Taktarten", taktarten)
     fein("Fehlende Taktstriche", striche_nachtragen)
     fein("Schlagzeugtakte", schlagzeug)

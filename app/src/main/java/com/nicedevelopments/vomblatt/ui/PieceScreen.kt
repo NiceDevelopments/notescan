@@ -121,6 +121,7 @@ import androidx.compose.ui.unit.dp
 import com.nicedevelopments.vomblatt.audio.PianoEngine
 import com.nicedevelopments.vomblatt.data.Library
 import com.nicedevelopments.vomblatt.data.PieceInfo
+import com.nicedevelopments.vomblatt.model.Divisi
 import com.nicedevelopments.vomblatt.model.Chord
 import com.nicedevelopments.vomblatt.model.NoteType
 import com.nicedevelopments.vomblatt.model.Performance
@@ -239,7 +240,18 @@ fun PieceScreen(
     var left by remember { mutableStateOf(play.left || !isPro) }
     var voice by remember { mutableStateOf(play.voice || !isPro) }
     val ens = s.ensemble
+    // Stimmen mit eigenem Knopf; stehen zwei auf einer Notenzeile, hat jede ihren
+    val singers = remember(s) { Divisi.singers(s) }
+    val chips = singers.size > 1 || ens != null && hasLeft
     var muted by remember { mutableStateOf(if (isPro) play.muted else emptySet()) }
+    // Vierstimmiger Satz auf zwei Systemen: Die Hand steht für ihre beiden Stimmen
+    val choir = ens == null && hasLeft && singers.isNotEmpty()
+    fun handOn(staff: Int) = if (choir) singers.any { it.staff == staff && it.key !in muted } else if (staff == 1) left else right
+    fun switchHand(staff: Int) {
+        val mine = singers.filter { it.staff == staff }.map { it.key }.toSet()
+        if (choir) { if (!handOn(staff)) muted = muted - mine else if (handOn(1 - staff)) muted = muted + mine }
+        else if (staff == 1) { if (right || !left) left = !left } else if (left || !right) right = !right
+    }
     var tuning by remember { mutableIntStateOf(if (isPro) play.tuning else 0) }
     LaunchedEffect(tuning) { engine.tuning = tuning }
     val firstSounds = remember { sounds }
@@ -623,9 +635,9 @@ fun PieceScreen(
                             if (loopPick == -1) stringResource(R.string.loop_pick_first) else stringResource(R.string.loop_pick_last),
                             style = Type.label, color = ink.accent,
                         )
-                        if (ens != null) VoiceChips(ens, muted, !isPro, right || left && hasLeft) { pro.require { muted = it } }
+                        if (chips) VoiceChips(singers, muted, !isPro, hands = ens != null && hasLeft && (right || left)) { pro.require { muted = it } }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (hasLeft) HandToggle(left = true, locked = !isPro, on = left, color = ink.leftHand) { pro.require { if (right || !left) left = !left } }
+                            if (hasLeft) HandToggle(left = true, locked = !isPro, on = handOn(1), color = ink.leftHand) { pro.require { switchHand(1) } }
                             IconAction(Icons.Outlined.SkipPrevious, stringResource(R.string.to_start), { toStart() }, size = 40.dp)
                             Timeline(pos, perf.totalTicks, Modifier.weight(1f)) { t -> jumpTo(t) }
                             s.third?.let { VoiceToggle(it, voice, locked = !isPro) { pro.require { voice = !voice } } }
@@ -633,15 +645,15 @@ fun PieceScreen(
                             ToggleTile(Icons.Outlined.Repeat, stringResource(R.string.loop), loop != null || loopPick != null, { toggleLoop() }, locked = !isPro)
                             PlayButton(playing, ready) { if (playing) engine.pause() else engine.play() }
                             ToggleTile(Icons.Outlined.Timer, stringResource(R.string.metronome), metro, { pro.require { metro = !metro } }, locked = !isPro)
-                            if (hasLeft) HandToggle(left = false, locked = !isPro, on = right, color = ink.accent) { pro.require { if (left || !right) right = !right } }
+                            if (hasLeft) HandToggle(left = false, locked = !isPro, on = handOn(0), color = ink.accent) { pro.require { switchHand(0) } }
                         }
                     }
                 } else {
                     Column {
                         KeyboardStrip(
                             low = keys.first, high = keys.last,
-                            right = sounding.filter { !it.drum }.filter { if (ens == null) it.staff == 0 else it.staff != 1 && it.staff !in muted }.map { it.midi }.toSet(),
-                            left = sounding.filter { it.staff == 1 && !it.drum }.map { it.midi }.toSet(),
+                            right = sounding.filter { !it.drum && !it.silent(muted) }.filter { if (ens == null) it.staff == 0 else it.staff != 1 }.map { it.midi }.toSet(),
+                            left = sounding.filter { it.staff == 1 && !it.drum && !it.silent(muted) }.map { it.midi }.toSet(),
                         )
                         Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -650,7 +662,7 @@ fun PieceScreen(
                             s.third?.let { VoiceToggle(it, voice, locked = !isPro) { pro.require { voice = !voice } } }
                             TempoStepper(tempo, sheetTempo = s.tempo, allowed = { pro.require(it) }) { t -> if (t != tempo) pro.require { tempo = t } }
                         }
-                        if (ens != null) VoiceChips(ens, muted, !isPro, right || left && hasLeft) { pro.require { muted = it } }
+                        if (chips) VoiceChips(singers, muted, !isPro, hands = ens != null && hasLeft && (right || left)) { pro.require { muted = it } }
                         Spacer(Modifier.height(6.dp))
                         if (loopPick != null) {
                             Text(
@@ -660,11 +672,11 @@ fun PieceScreen(
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             // Wie am Klavier: linke Hand links, rechte Hand rechts – Farben wie auf der Klaviatur.
-                            if (hasLeft) HandToggle(left = true, locked = !isPro, on = left, color = ink.leftHand) { pro.require { if (right || !left) left = !left } }
+                            if (hasLeft) HandToggle(left = true, locked = !isPro, on = handOn(1), color = ink.leftHand) { pro.require { switchHand(1) } }
                             ToggleTile(Icons.Outlined.Repeat, stringResource(R.string.loop), loop != null || loopPick != null, { toggleLoop() }, locked = !isPro)
                             PlayButton(playing, ready) { if (playing) engine.pause() else engine.play() }
                             ToggleTile(Icons.Outlined.Timer, stringResource(R.string.metronome), metro, { pro.require { metro = !metro } }, locked = !isPro)
-                            if (hasLeft) HandToggle(left = false, locked = !isPro, on = right, color = ink.accent) { pro.require { if (left || !right) right = !right } }
+                            if (hasLeft) HandToggle(left = false, locked = !isPro, on = handOn(0), color = ink.accent) { pro.require { switchHand(0) } }
                         }
                     }
                 }
@@ -782,19 +794,18 @@ private fun VoiceToggle(third: com.nicedevelopments.vomblatt.model.Third, on: Bo
     ToggleTile(if (sung) (if (on) Icons.Outlined.Mic else Icons.Outlined.MicOff) else if (on) Icons.Outlined.MusicNote else Icons.Outlined.MusicOff, stringResource(third.label), on, onClick, locked = locked)
 }
 
-/** Stimmen eines mehrstimmigen Satzes einzeln an/aus, von oben nach unten wie auf dem Blatt. [hands]: Daneben klingt noch das Klavier. */
+/** Stimmen einzeln an/aus, von oben nach unten wie auf dem Blatt; zwei auf einer Notenzeile haben je einen Knopf. [hands]: Daneben klingt noch das Klavier. */
 @Composable
-private fun VoiceChips(e: com.nicedevelopments.vomblatt.model.Ensemble, muted: Set<Int>, locked: Boolean, hands: Boolean, onChange: (Set<Int>) -> Unit) {
+private fun VoiceChips(singers: List<Divisi.Singer>, muted: Set<Int>, locked: Boolean, hands: Boolean, onChange: (Set<Int>) -> Unit) {
     val ink = LocalInk.current
-    if (e.voices.size < 2 && e.lines.none { it.staff == 1 }) return
     Row(Modifier.fillMaxWidth().padding(top = 4.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (v in e.voices) {
-            val on = v.staff !in muted
+        singers.forEachIndexed { i, g ->
+            val on = g.key !in muted
             // Eine Stimme bleibt immer an
-            val last = on && !(hands && e.lines.any { it.staff == 1 }) && e.voices.count { it.staff !in muted } <= 1
+            val last = on && !hands && singers.count { it.key !in muted } <= 1
             Row(
                 Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) ink.accentSoft else ink.bg.copy(alpha = 0f))
-                    .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { if (!last) onChange(if (on) muted + v.staff else muted - v.staff) }
+                    .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { if (!last) onChange(if (on) muted + g.key else muted - g.key) }
                     .heightIn(min = 44.dp).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -802,7 +813,7 @@ private fun VoiceChips(e: com.nicedevelopments.vomblatt.model.Ensemble, muted: S
                     Icon(if (on) Icons.Outlined.MusicNote else Icons.Outlined.MusicOff, null, tint = if (on) ink.accent else ink.ink2, modifier = Modifier.size(18.dp))
                     if (locked) LockMark()
                 }
-                Text(voiceName(e, v.staff), style = Type.label, color = if (on) ink.accent else ink.ink2, maxLines = 1)
+                Text(singerName(g, i), style = Type.label, color = if (on) ink.accent else ink.ink2, maxLines = 1)
             }
         }
     }

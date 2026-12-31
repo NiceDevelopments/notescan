@@ -204,6 +204,9 @@
     <string name="melody">Мелодия</string>
     <string name="voice_n">Голос %1$d</string>
     <string name="organ_pedal">Педаль</string>
+    <string name="soprano">Сопрано</string>
+    <string name="alto">Альт</string>
+    <string name="tenor">Тенор</string>
     <string name="bass_voice">Бас</string>
     <string name="cancel_recognition">Прервать распознавание?</string>
     <string name="cancel_recognition_body">Уже распознанные ноты будут потеряны.</string>
@@ -248,6 +251,7 @@
     <string name="settings_lines_note">Действует для сфотографированных нот.</string>
     <string name="chords">Аккорды</string>
     <string name="export_chords_desc">Текст песни с аккордами над ним, как напечатано в нотах. Места без текста показаны тактами. Прочитано с фотографии – проверьте перед отправкой.</string>
+    <string name="voices_apart">Каждый голос на отдельном нотоносце</string>
     <string name="with_lyrics">С текстом песни</string>
     <string name="chords_printed">С листа</string>
     <string name="chords_found">По нотам</string>
@@ -259,6 +263,7 @@
     <string name="sound_leadguitar">Электрогитара с перегрузом</string>
     <string name="sound_bass">Бас-гитара</string>
     <string name="both_hands">Обе руки</string>
+    <string name="staves_separate">Нотоносцы раздельно</string>
     <string name="hands_separate">Руки раздельно</string>
     <string name="sound_g_keys">Клавишные</string>
     <string name="sound_g_strings">Струнные</string>
@@ -280,6 +285,8 @@
     <string name="sound_altosax">Альт-саксофон</string>
     <string name="sound_trumpet">Труба</string>
     <string name="sound_horn">Валторна</string>
+    <string name="sound_trombone">Тромбон</string>
+    <string name="sound_tuba">Туба</string>
     <string name="sound_vibraphone">Вибрафон</string>
     <string name="sound_marimba">Маримба</string>
     <string name="sound_glockenspiel">Колокольчики</string>
