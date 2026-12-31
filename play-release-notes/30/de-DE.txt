@@ -1,0 +1,3 @@
+• Neu: Notennamen über den Noten, wahlweise C D E oder Do Re Mi (einschalten im Stückmenü).
+• Neu in NoteScan Pro: Stücke als Video oder Tondatei zum Anhören verschicken.
+• Das Notenbild läuft beim Abspielen ruhiger mit.

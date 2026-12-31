@@ -1,8 +1,8 @@
 """Übernimmt Gideons Logos aus Optik/ in die App.
 
-- Optik/Logo Icon.svg → res/drawable/ic_launcher_fg.xml (adaptives App-Symbol, Vordergrund) und
+- Optik/Logo Icon 2.svg → res/drawable/ic_launcher_fg.xml (adaptives App-Symbol, Vordergrund) und
   res/drawable/ic_launcher_mono.xml (einfarbig für Android-Designs mit Systemfarben)
-- Optik/Logo lang.svg → ui/LogoPaths.kt (Pfade für das lange Logo in der Bibliothek, Farben setzt die App je Modus)
+- Optik/Logo lang 2.svg → ui/LogoPaths.kt (Pfade für das lange Logo in der Bibliothek, Farben setzt die App je Modus)
 
 Aufruf: python tools/make_logo_res.py
 """
@@ -83,7 +83,7 @@ def bounds(ds):
 
 
 def launcher():
-    items, vb = shapes(os.path.join(ROOT, "Optik", "Logo Icon.svg"))
+    items, vb = shapes(os.path.join(ROOT, "Optik", "Logo Icon 2.svg"))
     # Adaptives Symbol: 108 dp Raster, sichtbar sind die mittleren 72 dp (Kreis-, Kreisel- oder Rundeck-Maske).
     # Maßgeblich ist der Sucher (die vier Kobalt-Ecken, Gideon 19.11.: „nicht richtig zentriert“, „wirkt recht klein“):
     # mittig gesetzt – der Notenkopf darf unten herausragen, er gehört nicht zur Mitte –, und so groß, dass seine
@@ -101,11 +101,15 @@ def launcher():
 
     # Notenhals (das Rechteck in Kobalt): in der einfarbigen Fassung verschmilzt er sonst mit dem S zum Dollarzeichen –
     # dort bekommt das S links und rechts vom Hals eine schmale Lücke (Ausschnitt über zwei Rechtecke neben dem Hals)
-    stem = [d for c, d in items if c == "accent" and "c" not in d and " L" not in d]
+    def tall(d):
+        a0, b0, a1, b1 = bounds([d])
+        return b1 - b0 > 5 * (a1 - a0)
+    stem = [d for c, d in items if c == "accent" and tall(d)]
+    assert len(stem) == 1
     sx0, _, sx1, _ = bounds(stem) if stem else (0, 0, 0, 0)
     gap = (sx1 - sx0) * 0.55
-    W, H = vb[2], vb[3]
-    clip = f"M0,0H{sx0 - gap:.1f}V{H}H0Z M{sx1 + gap:.1f},0H{W}V{H}H{sx1 + gap:.1f}Z"
+    X, Y, W, H = vb[0], vb[1], vb[0] + vb[2], vb[1] + vb[3]
+    clip = f"M{X:.1f},{Y:.1f}H{sx0 - gap:.1f}V{H:.1f}H{X:.1f}Z M{sx1 + gap:.1f},{Y:.1f}H{W:.1f}V{H:.1f}H{sx1 + gap:.1f}Z"
 
     def vector(color_of, comment, knockout=False):
         def line(c, d):
@@ -117,7 +121,7 @@ def launcher():
         else:
             paths = "\n".join(line(c, d) for c, d in items if c in colors)
         return f'''<?xml version="1.0" encoding="utf-8"?>
-<!-- {comment} Erzeugt mit tools/make_logo_res.py aus Optik/Logo Icon.svg – nicht von Hand ändern. -->
+<!-- {comment} Erzeugt mit tools/make_logo_res.py aus Optik/Logo Icon 2.svg – nicht von Hand ändern. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
@@ -135,14 +139,14 @@ def launcher():
 
 
 def long_logo():
-    items, vb = shapes(os.path.join(ROOT, "Optik", "Logo lang.svg"))
+    items, vb = shapes(os.path.join(ROOT, "Optik", "Logo lang 2.svg"))
     ink = [d for c, d in items if c == "ink"]
     accent = [d for c, d in items if c == "accent"]
     def arr(ds):
         return ",\n".join(f'        "{d}"' for d in ds)
     kt = f'''package com.nicedevelopments.vomblatt.ui
 
-/** Langes Logo „NoteScan“ (Optik/Logo lang.svg). Erzeugt mit tools/make_logo_res.py – nicht von Hand ändern. */
+/** Langes Logo „NoteScan“ (Optik/Logo lang 2.svg). Erzeugt mit tools/make_logo_res.py – nicht von Hand ändern. */
 internal object LogoPaths {{
     const val WIDTH = {vb[2]}f
     const val HEIGHT = {vb[3]}f

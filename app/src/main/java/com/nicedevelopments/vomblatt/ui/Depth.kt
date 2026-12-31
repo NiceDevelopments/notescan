@@ -47,7 +47,7 @@ internal fun Modifier.sheetShadow(corner: Dp, reach: Dp = 30.dp): Modifier {
     return drawWithCache {
         val r = corner.roundToPx(); val far = reach.roundToPx(); val side = r + far
         // linke Ecke: Mittelpunkt des Bogens unten rechts im Bild; die letzte Spalte ist zugleich die gerade Kante
-        val image = shade(side, if (dark) Color.Black else SHADE, if (dark) .38f else .15f) { x, y -> (hypot(side - 1f - x, side - 1f - y) - r) / far }
+        val image = shade(side, if (dark) Color.Black else SHADE, if (dark) .19f else .075f) { x, y -> (hypot(side - 1f - x, side - 1f - y) - r) / far }
         val wide = size.width.roundToInt()
         onDrawBehind {
             if (wide <= 2 * r) return@onDrawBehind

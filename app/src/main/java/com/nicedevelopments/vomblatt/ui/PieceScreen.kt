@@ -111,8 +111,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -291,6 +293,8 @@ fun PieceScreen(
     var mine by remember { mutableStateOf(app.getString("myShift", null) != null) }
     LaunchedEffect(Unit) { engine.withCountIn = app.getBoolean("countIn", false) }
     var showNotes by remember { mutableStateOf(prefs.getBoolean("notes", true)) }
+    // Notennamen über den Noten, null = aus
+    var nameOf by remember { mutableStateOf(NoteNames.of(ctx)) }
     var showClean by remember { mutableStateOf(prefs.getBoolean("cleanPhoto", true)) }
     // Zähler der Nachträge (Fingersätze, Notizen, aufgehelltes Foto), die nach dem Öffnen dazukommen
     var added by remember(info.id) { mutableIntStateOf(0) }
@@ -314,6 +318,7 @@ fun PieceScreen(
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var export by remember { mutableStateOf(false) }
+    var listen by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var transposing by remember { mutableStateOf(false) }
     var tunedFor by remember { mutableStateOf(false) }
@@ -528,6 +533,7 @@ fun PieceScreen(
                     // Trompete, Horn, Saxophon …: Die Noten klingen anders, als sie dastehen. Eine Korrektur, deshalb frei; beim Klavier gibt es sie nicht
                     if (remember(s) { com.nicedevelopments.vomblatt.model.PartNames.tunable(s) }) DropdownMenuItem(text = { Text(stringResource(R.string.written_for), style = Type.body) }, onClick = { menu = false; tunedFor = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.export), style = Type.body) }, onClick = { menu = false; pro.require { export = true } })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.send_listen), style = Type.body) }, onClick = { menu = false; pro.require { listen = true } })
                     if (remember(info.id, added) { info.clean.exists() }) DropdownMenuItem(
                         text = { Text(if (showClean) stringResource(R.string.show_original_photo) else stringResource(R.string.brighten_photo), style = Type.body) },
                         onClick = { menu = false; showClean = !showClean; prefs.edit().putBoolean("cleanPhoto", showClean).apply() },
@@ -536,6 +542,10 @@ fun PieceScreen(
                     if (notesLayer != null && info.clean.exists()) DropdownMenuItem(
                         text = { Text(if (showNotes) stringResource(R.string.hide_annotations) else stringResource(R.string.show_annotations), style = Type.body) },
                         onClick = { menu = false; showNotes = !showNotes; prefs.edit().putBoolean("notes", showNotes).apply() },
+                    )
+                    if (remember(s) { !com.nicedevelopments.vomblatt.engrave.SheetEngraver.fits(s) }) DropdownMenuItem(
+                        text = { Text(stringResource(if (nameOf != null) R.string.hide_note_names else R.string.show_note_names), style = Type.body) },
+                        onClick = { menu = false; NoteNames.set(ctx, nameOf == null); nameOf = NoteNames.of(ctx) },
                     )
                     DropdownMenuItem(text = { Text(stringResource(R.string.settings), style = Type.body) }, onClick = { menu = false; settings = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.discard_edits), style = Type.body) }, onClick = { menu = false; confirmDiscard = true })
@@ -552,7 +562,7 @@ fun PieceScreen(
         Box(Modifier.weight(1f)) {
             if (view == 0) ScoreArea(s, activeChords, selected?.first, located, loop, suspicious, frac = perf.beyond(pos),
                 notes = notesLayer?.let { (b, g) -> Triple(b, info.notesScale, g) }, showNotes = showNotes,
-                photoSystems = photoSystems, playing = playing, pos = pos, jump = jump, perf = perf, selectedNote = selected?.second ?: -1, added = added, dynamicLines = dynamicLines,
+                photoSystems = photoSystems, playing = playing, pos = pos, jump = jump, perf = perf, selectedNote = selected?.second ?: -1, added = added, dynamicLines = dynamicLines, nameOf = nameOf,
                 // Gedrückt halten: auf einer Note auswählen, an leerer Stelle eine neue Note setzen;
                 // weiter nach oben/unten ziehen ändert die Tonhöhe (gespeichert beim Loslassen)
                 onHold = { h ->
@@ -618,7 +628,7 @@ fun PieceScreen(
                         }
                     }
                 })
-            else PhotoArea(info, s, activeChords, located, clean = remember(showClean, info.id, added) { showClean && info.clean.exists() }, playing = playing, pos = pos, jump = jump, frac = perf.beyond(pos))
+            else PhotoArea(info, s, activeChords, located, clean = remember(showClean, info.id, added) { showClean && info.clean.exists() }, playing = playing, pos = pos, jump = jump, frac = perf.beyond(pos), nameOf = nameOf)
         }
             val side = selected
             if (sidePanel && side != null) Column(
@@ -719,9 +729,18 @@ fun PieceScreen(
         )
     }
     if (export) ExportDialog(s, perf, tempo) { export = false }
+    if (listen) {
+        // Was man gerade hört: Stimmen nur nennen, wenn welche stumm sind, Takte nur bei gesetzter Schleife
+        val names = singers.mapIndexed { i, g -> singerName(g, i) }.filterIndexed { i, _ -> chips && singers[i].key !in muted } + listOfNotNull(
+            if (!hands || !left) null else stringResource(R.string.left_hand), if (!hands || !right) null else stringResource(R.string.right_hand),
+            s.third.takeIf { voice }?.let { stringResource(it.label) })
+        val all = (!chips || singers.none { it.key in muted }) && (!hands || left && right) && (s.third == null || voice)
+        val bars = loop?.let { r -> s.numbers.let { n -> if (r.first == r.last) stringResource(R.string.bar_n, n[r.first]) else stringResource(R.string.bars_from_to, n[r.first], n[r.last]) } }
+        ListenDialog(engine, s.title, listOfNotNull(names.joinToString(", ").takeIf { !all && it.isNotEmpty() }, bars).joinToString(" · ")) { listen = false }
+    }
     if (settings) SettingsDialog(
         dark, onDark, onPro = if (pro.isPro.value) ({ settings = false; pro.sheet.value = true }) else null,
-        onChanged = { engine.withCountIn = app.getBoolean("countIn", false); dynamicLines = app.getInt("lineMode", 0) == 1; mine = app.getString("myShift", null) != null },
+        onChanged = { engine.withCountIn = app.getBoolean("countIn", false); dynamicLines = app.getInt("lineMode", 0) == 1; mine = app.getString("myShift", null) != null; nameOf = NoteNames.of(ctx) },
     ) { settings = false }
     if (choosingSound) SoundDialog(s, sounds, { sounds = it }) { choosingSound = false }
     if (tunedFor) WrittenForDialog(s, { tunedFor = false }) { staff, shift ->
@@ -1035,6 +1054,8 @@ private fun ScoreArea(
     added: Int = 0,
     /** Zwei oder drei Takte je Zeile wie auf dem Blatt statt immer zwei. */
     dynamicLines: Boolean = false,
+    /** Notennamen über den Noten, null = aus. */
+    nameOf: ((com.nicedevelopments.vomblatt.model.Pitch) -> String)? = null,
 ) {
     val font = rememberMusicFont()
     val density = LocalDensity.current.density
@@ -1050,7 +1071,7 @@ private fun ScoreArea(
         }
         val keep = remember(marks) { keepTogether(marks) }
         val room = remember(marks) { pictureRoom(marks, photoSystems, s) }
-        val layout = remember(s, w, constraints.maxHeight, keep, room, photoSystems, dynamicLines) { engrave(s, w, density, font, uiFont, keep, room, photoSystems, dynamicLines, constraints.maxHeight.toFloat()) }
+        val layout = remember(s, w, constraints.maxHeight, keep, room, photoSystems, dynamicLines, nameOf) { engrave(s, w, density, font, uiFont, keep, room, photoSystems, dynamicLines, constraints.maxHeight.toFloat(), nameOf) }
         val cursor = located?.let { (mi, t) -> playCursor(layout, mi, t + frac, jump) }
         val sysIndex = cursor?.let { c -> layout.measures.firstOrNull { it.index == c.measure }?.system }
         // Mitscrollen beim Abspielen, gleichmäßig nach der Zeit (ReadingView); bei Sprüngen gleitet der Ausschnitt weich mit
@@ -1131,6 +1152,7 @@ private fun ScoreArea(
 private fun PhotoArea(
     info: PieceInfo, s: Score, active: Set<Long>, located: Pair<Int, Int>?, clean: Boolean = false,
     playing: Boolean = false, pos: Double = 0.0, jump: Jump? = null, frac: Float = 0f,
+    nameOf: ((com.nicedevelopments.vomblatt.model.Pitch) -> String)? = null,
 ) {
     val ink = LocalInk.current
     val bmp by produceState<ImageBitmap?>(null, info.id, clean) {
@@ -1184,6 +1206,16 @@ private fun PhotoArea(
             glide.join(); stop.cancel()
         }
         val label = stringResource(R.string.original_photo)
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val namePaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.instrument_sans)?.let { android.graphics.Typeface.create(it, android.graphics.Typeface.BOLD) }; textAlign = android.graphics.Paint.Align.CENTER; strokeJoin = android.graphics.Paint.Join.ROUND } }
+        val names by produceState<List<PhotoName>>(emptyList(), b, s, nameOf) {
+            value = if (nameOf == null) emptyList() else withContext(Dispatchers.Default) {
+                runCatching {
+                    val measure = android.graphics.Paint(namePaint).apply { textSize = 100f }
+                    photoNames(s, com.nicedevelopments.vomblatt.recognize.Overlay.parse(info.layout.readText()).systems(), b.asAndroidBitmap(), k, nameOf) { measure.measureText(it) / 100f }
+                }.onFailure { android.util.Log.w("VomBlatt", "Notennamen im Foto", it) }.getOrDefault(emptyList())
+            }
+        }
         Canvas(
             Modifier.fillMaxSize().semantics { contentDescription = label }.pointerInput(Unit) {
                 awaitEachGesture {
@@ -1209,6 +1241,17 @@ private fun PhotoArea(
             here?.let { c ->
                 drawLine(ink.accent.copy(alpha = 0.18f), at(c.x, c.top), at(c.x, c.bottom), 10.dp.toPx())
                 drawLine(ink.accent, at(c.x, c.top), at(c.x, c.bottom), 2.5.dp.toPx())
+            }
+            // Notennamen: dunkles Blau mit hellem Rand, damit man sie vom Druck unterscheidet und nichts darunter verschwindet
+            if (names.isNotEmpty()) for (n in names) {
+                val q = at(n.x, n.y); val size = n.size * k * scale
+                if (q.y < -size || q.y > this.size.height + size || q.x < -4 * size || q.x > this.size.width + 4 * size) continue
+                val c = drawContext.canvas.nativeCanvas
+                namePaint.textSize = size
+                namePaint.style = android.graphics.Paint.Style.STROKE; namePaint.strokeWidth = size * 0.22f; namePaint.color = 0xD9FFFFFF.toInt()
+                c.drawText(n.text, q.x, q.y, namePaint)
+                namePaint.style = android.graphics.Paint.Style.FILL; namePaint.color = if (n.chordId in active) 0xFF2B4BDB.toInt() else 0xFF2A3550.toInt()
+                c.drawText(n.text, q.x, q.y, namePaint)
             }
             for ((id, x, y) in points) if (id in active) {
                 drawCircle(ink.accent.copy(alpha = 0.28f), 16.dp.toPx(), at(x, y))

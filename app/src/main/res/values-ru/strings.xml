@@ -332,4 +332,16 @@
     <string name="set_about">О NoteScan</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">ru</string>
+    <string name="note_names">Названия нот</string>
+    <string name="show_note_names">Показать названия нот</string>
+    <string name="hide_note_names">Скрыть названия нот</string>
+    <string name="send_listen">Отправить для прослушивания</string>
+    <string name="send_listen_desc">Отправляет пьесу так, как вы слышите её сейчас: с вашими голосами, инструментами и темпом.</string>
+    <string name="kind_video">Видео</string>
+    <string name="kind_audio">Только звук</string>
+    <string name="kind_video_desc">Для WhatsApp и других мессенджеров: воспроизводится прямо в чате. На экране — карточка с названием.</string>
+    <string name="kind_audio_desc">Звуковой файл (M4A) для занятий или музыкальных приложений.</string>
+    <string name="made_with">Создано в NoteScan для Android: %1$s</string>
+    <string name="bar_n">Такт %1$d</string>
+    <string name="bars_from_to">Такты %1$d–%2$d</string>
 </resources>

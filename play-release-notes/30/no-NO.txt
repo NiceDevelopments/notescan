@@ -1,0 +1,3 @@
+• Nytt: notenavn over notene, som C D E eller Do Re Mi (slås på i stykkets meny).
+• Nytt i NoteScan Pro: send stykker til lytting, som video eller lydfil.
+• Notene ruller jevnere under avspilling.

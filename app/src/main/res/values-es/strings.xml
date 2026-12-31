@@ -322,4 +322,16 @@
     <string name="set_about">Acerca de NoteScan</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">es</string>
+    <string name="note_names">Nombres de las notas</string>
+    <string name="show_note_names">Mostrar nombres de las notas</string>
+    <string name="hide_note_names">Ocultar nombres de las notas</string>
+    <string name="send_listen">Enviar para escuchar</string>
+    <string name="send_listen_desc">Envía la pieza tal como la oyes ahora: con tus voces, instrumentos y tempo.</string>
+    <string name="kind_video">Vídeo</string>
+    <string name="kind_audio">Solo audio</string>
+    <string name="kind_video_desc">Para WhatsApp y otras apps de mensajería: se reproduce en el propio chat. Muestra una tarjeta con el título.</string>
+    <string name="kind_audio_desc">Archivo de audio (M4A) para practicar o para apps de música.</string>
+    <string name="made_with">Creado con NoteScan para Android: %1$s</string>
+    <string name="bar_n">Compás %1$d</string>
+    <string name="bars_from_to">Compases %1$d–%2$d</string>
 </resources>

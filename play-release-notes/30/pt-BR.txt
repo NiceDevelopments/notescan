@@ -1,0 +1,3 @@
+• Novo: nomes das notas acima das notas, como C D E ou Dó Ré Mi (ative no menu da peça).
+• Novo no NoteScan Pro: envie peças para ouvir, em vídeo ou arquivo de áudio.
+• A partitura rola com mais suavidade durante a reprodução.

@@ -19,7 +19,7 @@ import com.nicedevelopments.vomblatt.ui.theme.LocalInk
 private val LogoBlue = Color(0xFF0C3BE6)
 
 /**
- * Langes Logo „NoteScan“ (Optik/Logo lang.svg): Schrift in der Textfarbe, Notenhals, Notenkopf und Sucherecken in Kobalt.
+ * Langes Logo „NoteScan“ (Optik/Logo lang 2.svg): Schrift in der Textfarbe, Notenhals, Notenkopf und Sucherecken in Kobalt.
  * Im dunklen Modus hell auf dunkel; die Innenflächen der Buchstaben sind Löcher, kein Weiß.
  */
 @Composable

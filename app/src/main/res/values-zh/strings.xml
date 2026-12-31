@@ -308,4 +308,16 @@
     <string name="set_about">关于 NoteScan</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">zh</string>
+    <string name="note_names">音名</string>
+    <string name="show_note_names">显示音名</string>
+    <string name="hide_note_names">隐藏音名</string>
+    <string name="send_listen">发送试听</string>
+    <string name="send_listen_desc">按你现在听到的样子发送乐曲：包含你设置的声部、乐器和速度。</string>
+    <string name="kind_video">视频</string>
+    <string name="kind_audio">仅音频</string>
+    <string name="kind_video_desc">适用于 WhatsApp 等聊天应用：可直接在聊天中播放，画面为带标题的卡片。</string>
+    <string name="kind_audio_desc">音频文件（M4A），用于练习或音乐应用。</string>
+    <string name="made_with">使用 NoteScan（Android）制作：%1$s</string>
+    <string name="bar_n">第 %1$d 小节</string>
+    <string name="bars_from_to">第 %1$d–%2$d 小节</string>
 </resources>

@@ -1,0 +1,3 @@
+• Nouveau : noms des notes au-dessus des notes, en C D E ou Do Ré Mi (à activer dans le menu du morceau).
+• Nouveau dans NoteScan Pro : envoyez un morceau à écouter, en vidéo ou en fichier audio.
+• La partition défile plus régulièrement pendant la lecture.

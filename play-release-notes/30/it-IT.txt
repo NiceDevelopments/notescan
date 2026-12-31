@@ -1,0 +1,3 @@
+• Novità: nomi delle note sopra le note, come C D E o Do Re Mi (si attiva nel menu del brano).
+• Novità in NoteScan Pro: invia i brani da ascoltare, come video o file audio.
+• Lo spartito scorre in modo più fluido durante la riproduzione.

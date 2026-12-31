@@ -171,11 +171,16 @@ fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Uni
 
 private fun share(context: Context, name: String, bytes: ByteArray, mime: String) {
     val dir = File(context.cacheDir, "export").apply { deleteRecursively(); mkdirs() }
-    val file = File(dir, name).apply { writeBytes(bytes) }
+    shareFile(context, File(dir, name).apply { writeBytes(bytes) }, mime)
+}
+
+/** Gibt [file] (aus cache/export) an eine andere App, auf Wunsch mit [message] als Text dazu. */
+internal fun shareFile(context: Context, file: File, mime: String, message: String? = null) {
     val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
     val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    send.clipData = ClipData.newRawUri(name, uri)
-    context.startActivity(Intent.createChooser(send, name))
+    if (message != null) send.putExtra(Intent.EXTRA_TEXT, message)
+    send.clipData = ClipData.newRawUri(file.name, uri)
+    context.startActivity(Intent.createChooser(send, file.name))
 }
 
 /** Notenbild als PDF im Format A4, als Vektoren gesetzt: Titel, Systeme, Seitenzahlen. */
@@ -197,7 +202,7 @@ fun scorePdf(context: Context, score: Score): ByteArray {
     }
     val inner = w - 2 * side
     val layout = if (sheet) com.nicedevelopments.vomblatt.engrave.SheetEngraver(sp, { glyph.measureText(it) * sp * 4 / 400f }, measure).layout(score, inner, marginX = sp * 1.4f, topPad = 0f)
-        else Engraver(sp, { glyph.measureText(it) * sp * 4 / 400f }, measure).layout(score, inner, marginX = sp * 1.4f, topPad = 0f)
+        else Engraver(sp, { glyph.measureText(it) * sp * 4 / 400f }, measure, { glyphBounds(glyph, it, sp * 4 / 400f) }, NoteNames.of(context)).layout(score, inner, marginX = sp * 1.4f, topPad = 0f)
     val painter = OpPainter(music, ui)
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 20f; color = Color.BLACK; textAlign = Paint.Align.CENTER }
     while (titlePaint.measureText(score.title) > inner && titlePaint.textSize > 9f) titlePaint.textSize -= 1f
@@ -224,7 +229,7 @@ fun scorePdf(context: Context, score: Score): ByteArray {
             val top = layout.systems[range.first].top; val bottom = layout.systems[range.last].bottom
             c.save()
             c.translate(side, y - top)
-            painter.draw(c, layout.ops.filter { yOf(it).let { v -> v >= top && v < bottom } }, sp, Color.rgb(0x5D, 0x63, 0x70)) { Color.BLACK }
+            painter.draw(c, layout.ops.filter { yOf(it).let { v -> v >= top && v < bottom } }, sp, Color.rgb(0x5D, 0x63, 0x70)) { if (it is Op.Label && it.style == TextStyle.NAME) Color.rgb(0x3C, 0x42, 0x50) else Color.BLACK }
             c.restore()
             if (pages.size > 1) c.drawText("${p + 1}", w / 2f, h - 24f, small)
             pdf.finishPage(page)

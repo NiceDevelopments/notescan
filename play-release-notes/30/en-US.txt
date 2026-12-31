@@ -1,0 +1,3 @@
+• New: note names above the notes, as C D E or Do Re Mi (turn on in the piece menu).
+• New in NoteScan Pro: send pieces as a video or audio file to listen to.
+• The score scrolls more smoothly during playback.

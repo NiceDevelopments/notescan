@@ -348,4 +348,16 @@
     <string name="set_about">حول NoteScan</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">ar</string>
+    <string name="note_names">أسماء النوتات</string>
+    <string name="show_note_names">إظهار أسماء النوتات</string>
+    <string name="hide_note_names">إخفاء أسماء النوتات</string>
+    <string name="send_listen">إرسال للاستماع</string>
+    <string name="send_listen_desc">يرسل المقطوعة كما تسمعها الآن: بأصواتك وآلاتك وسرعتك.</string>
+    <string name="kind_video">فيديو</string>
+    <string name="kind_audio">صوت فقط</string>
+    <string name="kind_video_desc">لواتساب وتطبيقات المراسلة الأخرى: يعمل مباشرة في المحادثة، وتظهر فيه بطاقة بالعنوان.</string>
+    <string name="kind_audio_desc">ملف صوتي (M4A) للتمرين أو لتطبيقات الموسيقى.</string>
+    <string name="made_with">أُنشئ باستخدام NoteScan لنظام Android: %1$s</string>
+    <string name="bar_n">المازورة %1$d</string>
+    <string name="bars_from_to">المازورات %1$d–%2$d</string>
 </resources>

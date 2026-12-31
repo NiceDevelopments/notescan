@@ -47,26 +47,29 @@ fun engrave(
     dynamicLines: Boolean = false,
     /** Sichtbare Höhe: ist der Bildschirm breit (Querformat, Tablet), kommen so viele Takte in eine Zeile, dass ganze Zeilen zu sehen sind. */
     viewportPx: Float = 0f,
+    /** Notennamen über den Noten, null = aus. */
+    nameOf: ((com.nicedevelopments.vomblatt.model.Pitch) -> String)? = null,
 ): Layout {
     val wide = widthPx / density > 600f
-    if (!wide || viewportPx <= 0f) return engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, 2, 1f)
+    if (!wide || viewportPx <= 0f) return engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, 2, 1f, nameOf)
     // Tablet: zwei Zeilen im Bild, Handy im Querformat: eine ganze
     val limit = if (viewportPx / density > 480f) viewportPx * 0.48f else viewportPx * 0.98f
     fun tallest(l: Layout) = l.systems.maxOfOrNull { it.bottom - it.top } ?: 0f
-    var best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, 2, 1f)
+    var best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, 2, 1f, nameOf)
     if (best.photoFrame != null) {
         var n = 3
-        while (tallest(best) > limit && n <= 6) best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, n++, 1f)
+        while (tallest(best) > limit && n <= 6) best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, n++, 1f, nameOf)
     }
     // passt es noch nicht (freier Satz, dichte Takte): Noten etwas kleiner, höchstens auf 70 %
     val t = tallest(best)
-    if (t > limit) best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, if (best.photoFrame != null) 6 else 2, (limit / t).coerceIn(0.7f, 1f))
+    if (t > limit) best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, if (best.photoFrame != null) 6 else 2, (limit / t).coerceIn(0.7f, 1f), nameOf)
     return best
 }
 
 private fun engrave(
     score: Score, widthPx: Float, density: Float, font: MusicFont, uiTypeface: Typeface?, keep: Set<Int>, room: Map<Int, Float>,
     photo: List<com.nicedevelopments.vomblatt.model.SystemGeom>?, dynamicLines: Boolean, perLine: Int, shrink: Float,
+    nameOf: ((com.nicedevelopments.vomblatt.model.Pitch) -> String)?,
 ): Layout {
     val topPad = 6f * density
     val sheet = com.nicedevelopments.vomblatt.engrave.SheetEngraver.fits(score)
@@ -90,7 +93,7 @@ private fun engrave(
         text.measureText(t)
     }
     val layout = if (sheet) com.nicedevelopments.vomblatt.engrave.SheetEngraver(sp, { paint.measureText(it) }, measure).layout(score, widthPx, marginX = 8f * density, topPad = topPad)
-        else Engraver(sp, { paint.measureText(it) }, measure).layout(score, widthPx, marginX = 12f * density + sp * 1.2f, topPad = topPad, keep = keep, fixed = frame?.fixed, room = room)
+        else Engraver(sp, { paint.measureText(it) }, measure, { glyphBounds(paint, it) }, nameOf).layout(score, widthPx, marginX = 12f * density + sp * 1.2f, topPad = topPad, keep = keep, fixed = frame?.fixed, room = room)
     if (frame != null) { frame.bind(layout); layout.photoFrame = frame }
     if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG) {
         // Prüfung Note für Note: steht der Zeitbalken beim Notenanfang genau über der Note?
@@ -122,6 +125,11 @@ private fun engrave(
         android.util.Log.d("VomBlatt", "Notenabstand: %d Noten weichen > 0,3 Linienabstände vom Zeitabstand ab, höchstens %.2f bei %s".format(shifted, shift / sp, shiftWhere))
     }
     return layout
+}
+
+internal fun glyphBounds(paint: Paint, glyph: String, k: Float = 1f): FloatArray {
+    val r = android.graphics.Rect(); paint.getTextBounds(glyph, 0, glyph.length, r)
+    return floatArrayOf(r.left * k, r.top * k, r.right * k, r.bottom * k)
 }
 
 /** Zeitbalken: notierter Takt und Lage im Notenbild. */
@@ -335,8 +343,9 @@ fun ScoreCanvas(
             }
         }
 
+        val nameC = ink.ink2.toArgb()
         painter.draw(c, layout.ops, sp, ink.ink3.toArgb()) { op ->
-            if (op.chordId >= 0 && (op.chordId == selected || op.chordId in active)) accentC else inkC
+            if (op.chordId >= 0 && (op.chordId == selected || op.chordId in active)) accentC else if (op is Op.Label && op.style == TextStyle.NAME) nameC else inkC
         }
     }
 }

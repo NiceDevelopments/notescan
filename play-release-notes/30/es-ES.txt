@@ -1,0 +1,3 @@
+• Nuevo: nombres de las notas sobre las notas, como C D E o Do Re Mi (se activa en el menú de la pieza).
+• Nuevo en NoteScan Pro: envía piezas para escuchar, en vídeo o como archivo de audio.
+• La partitura avanza con más suavidad al reproducir.

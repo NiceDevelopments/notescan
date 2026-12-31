@@ -316,4 +316,16 @@
     <string name="set_about">Tietoja NoteScanista</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">fi</string>
+    <string name="note_names">Nuottien nimet</string>
+    <string name="show_note_names">Näytä nuottien nimet</string>
+    <string name="hide_note_names">Piilota nuottien nimet</string>
+    <string name="send_listen">Lähetä kuunneltavaksi</string>
+    <string name="send_listen_desc">Lähettää kappaleen juuri sellaisena kuin kuulet sen nyt: omilla stemmoillasi, soittimillasi ja tempollasi.</string>
+    <string name="kind_video">Video</string>
+    <string name="kind_audio">Vain ääni</string>
+    <string name="kind_video_desc">WhatsAppiin ja muihin viestisovelluksiin: toistuu suoraan keskustelussa. Kuvassa on kortti, jossa on kappaleen nimi.</string>
+    <string name="kind_audio_desc">Äänitiedosto (M4A) harjoitteluun tai musiikkisovelluksiin.</string>
+    <string name="made_with">Tehty NoteScanilla Androidille: %1$s</string>
+    <string name="bar_n">Tahti %1$d</string>
+    <string name="bars_from_to">Tahdit %1$d–%2$d</string>
 </resources>

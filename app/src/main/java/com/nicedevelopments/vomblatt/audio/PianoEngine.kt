@@ -27,15 +27,16 @@ import kotlin.math.sin
  * Anschlagstufen werden überblendet, losgelassene Tasten klingen gedämpft aus, dazu leiser Raumhall.
  * Jede Hand hat ihren eigenen Klang ([Sounds]); die Begleitung aus den Akkordsymbolen läuft als zweite Tonliste mit.
  */
-class PianoEngine(context: Context) {
+class PianoEngine private constructor(context: Context, val bank: SampleBank, live: Boolean) {
 
-    val bank = SampleBank(context.applicationContext)
+    constructor(context: Context) : this(context, SampleBank(context.applicationContext), true)
 
     private val sr = 44100
     private val chunk = 64
     private val maxVoices = 64
 
-    private val track: AudioTrack
+    /** Ausgabe an den Lautsprecher; fehlt, wenn in eine Datei gerechnet wird ([record]). */
+    private val track: AudioTrack?
     private val latencyFrames: Int
 
     // --- Zustand, nur im Audio-Thread verändert ---
@@ -77,6 +78,8 @@ class PianoEngine(context: Context) {
     @Volatile var withCountIn = false
     @Volatile var loop: IntRange? = null
     @Volatile private var playingFlag = false
+    /** Nur beim Rechnen in eine Datei: hier ist Schluss, auch vor dem Ende des Stücks. */
+    private var until = Double.MAX_VALUE
 
     private val _playing = MutableStateFlow(false)
     val playing: StateFlow<Boolean> = _playing
@@ -101,15 +104,21 @@ class PianoEngine(context: Context) {
     }
 
     /** Nur Testfassung: liegt files/tap im App-Speicher, landet alles Gespielte in files/tap.f32 (44,1 kHz, Stereo, Float). */
-    private val tap = if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG && java.io.File(context.filesDir, "tap").exists())
+    private val tap = if (live && com.nicedevelopments.vomblatt.BuildConfig.DEBUG && java.io.File(context.filesDir, "tap").exists())
         java.io.File(context.filesDir, "tap.f32").outputStream().buffered(1 shl 20) else null
 
     private val clickHi = click(2300.0)
     private val clickLo = click(1600.0)
 
     init {
+        track = if (live) speaker() else null
+        latencyFrames = track?.bufferSizeInFrames ?: 0
+        if (live) Thread(::run, "piano-audio").apply { priority = Thread.MAX_PRIORITY; isDaemon = true; start() }
+    }
+
+    private fun speaker(): AudioTrack {
         val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
-        track = AudioTrack.Builder()
+        return AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -127,8 +136,6 @@ class PianoEngine(context: Context) {
             .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
-        latencyFrames = track.bufferSizeInFrames
-        Thread(::run, "piano-audio").apply { priority = Thread.MAX_PRIORITY; isDaemon = true; start() }
     }
 
     // ------------------------------------------------------------------ API
@@ -202,6 +209,38 @@ class PianoEngine(context: Context) {
         startNote(inst, Sounds.fit(69, inst), 80, endTick = Double.NaN, staff = -1, releaseAfterFrames = (1.4 * sr).toInt())
     }
 
+    /**
+     * Rechnet, was gerade zu hören wäre – Stimmen, Instrumente, Begleitung, Tempo, Feinstimmung, Metronom, Vorzählen, bei gesetzter Schleife diese
+     * einmal –, in [sink] statt an den Lautsprecher: 44,1 kHz, Stereo, verschränkt; der Puffer gilt nur während des Aufrufs. Die Wiedergabe bleibt
+     * unberührt. Blockiert; bricht ab, sobald [go] falsch liefert. [progress]: 0–1.
+     */
+    fun record(context: Context, go: () -> Boolean, progress: (Float) -> Unit, sink: (FloatArray) -> Unit) {
+        val p = perf ?: return
+        val e = PianoEngine(context, bank, live = false)
+        e.perf = p; e.sounds = sounds; e.played = played; e.voicing = voicing; e.band = band; e.bandMix = bandMix
+        e.bpm = bpm; e.playRight = playRight; e.playLeft = playLeft; e.playVoice = playVoice; e.muted = muted
+        e.metronome = metronome; e.tuning = tuning
+        bank.preload((e.played.indices.filter { e.voicing.getOrElse(it) { Sounds.SILENT } != Sounds.SILENT }.map { e.sounds.of(e.played[it]) to e.voicing[it] } +
+            e.band.map { e.sounds.of(it.staff) to it.midi }).toSet())
+        val part = loop
+        val from = part?.first ?: 0; val to = minOf(part?.last ?: p.totalTicks, p.totalTicks)
+        e.seekInternal(from.toDouble())
+        if (to < p.totalTicks) e.until = to.toDouble()
+        if (withCountIn) e.startCountIn(p)
+        e.playingFlag = true
+        val out = FloatArray(chunk * 2)
+        var tail = 0; val most = 6 * sr / chunk
+        var n = 0
+        while (tail < most && (e.playingFlag || e.silentChunks < sr / chunk / 4)) {
+            if (!go()) return
+            e.sequence(); e.render(out)
+            // Nach dem letzten Ton klingt es aus; spätestens nach sechs Sekunden wird weich ausgeblendet
+            if (!e.playingFlag) { tail++; val left = most - tail; val fade = sr / chunk; if (left < fade) for (i in out.indices) out[i] *= left / fade.toFloat() }
+            sink(out)
+            if (n++ % 64 == 0) progress(((e.tick - from) / (to - from).coerceAtLeast(1)).toFloat().coerceIn(0f, 1f))
+        }
+    }
+
     private fun post(cmd: () -> Unit) {
         commands.add(cmd)
         lock.withLock { wake.signal() }
@@ -210,6 +249,7 @@ class PianoEngine(context: Context) {
     // ------------------------------------------------------------------ Audio-Thread
 
     private fun run() {
+        val track = track!!
         val out = FloatArray(chunk * 2)
         var started = false
         while (true) {
@@ -259,7 +299,7 @@ class PianoEngine(context: Context) {
      * schließt Mixer- und Treiberverzögerung ein), zurück in Ticks übersetzt.
      */
     private fun updatePosition() {
-        if (tsCount++ % 16 == 0 && track.getTimestamp(ts)) { tsFrame = ts.framePosition; tsNano = ts.nanoTime }
+        if (tsCount++ % 16 == 0 && track!!.getTimestamp(ts)) { tsFrame = ts.framePosition; tsNano = ts.nanoTime }
         val presented = if (tsFrame >= 0) tsFrame + ((System.nanoTime() - tsNano) * sr / 1e9).toLong()
         else framesWritten - latencyFrames
         if (!playingFlag) { stand(tick); return }
@@ -319,7 +359,7 @@ class PianoEngine(context: Context) {
             val end = tick + chunk * tpf
             val lp = loop
             // Was genau am Schleifenende beginnt, gehört schon zum nächsten Takt: Es klänge sonst bei jedem Rücksprung kurz an
-            val edge = if (lp != null) minOf(end, lp.last.toDouble()) else end
+            val edge = minOf(end, until, lp?.last?.toDouble() ?: end)
             val notes = played
             while (nextPedal < p.pedals.size && p.pedals[nextPedal].tick < edge) {
                 when (p.pedals[nextPedal++].type) {
@@ -359,6 +399,8 @@ class PianoEngine(context: Context) {
             if (lp != null && tick >= lp.last) {
                 stopAll(fast = false)
                 seekInternal(lp.first.toDouble())
+            } else if (tick >= until) {
+                stopAll(fast = false); playingFlag = false
             } else if (tick >= p.totalTicks) {
                 // gehaltene Klänge hören mit dem Stück auf, der Rest klingt aus
                 for (v in voices) if (v.active && v.inst.held && v.staff >= 0 && !v.releasing) v.release(v.inst.damp)

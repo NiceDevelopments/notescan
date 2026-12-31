@@ -308,4 +308,16 @@
     <string name="set_about">NoteScan 정보</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">ko</string>
+    <string name="note_names">계이름</string>
+    <string name="show_note_names">계이름 표시</string>
+    <string name="hide_note_names">계이름 숨기기</string>
+    <string name="send_listen">들을 수 있게 보내기</string>
+    <string name="send_listen_desc">지금 들리는 그대로 곡을 보냅니다. 설정한 성부, 악기, 템포가 그대로 담깁니다.</string>
+    <string name="kind_video">동영상</string>
+    <string name="kind_audio">소리만</string>
+    <string name="kind_video_desc">WhatsApp 등 메신저용: 채팅에서 바로 재생되며 제목 카드가 표시됩니다.</string>
+    <string name="kind_audio_desc">연습이나 음악 앱용 오디오 파일(M4A)입니다.</string>
+    <string name="made_with">Android용 NoteScan으로 제작: %1$s</string>
+    <string name="bar_n">%1$d마디</string>
+    <string name="bars_from_to">%1$d–%2$d마디</string>
 </resources>

@@ -316,4 +316,16 @@
     <string name="set_about">Om NoteScan</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">sv</string>
+    <string name="note_names">Notnamn</string>
+    <string name="show_note_names">Visa notnamn</string>
+    <string name="hide_note_names">Dölj notnamn</string>
+    <string name="send_listen">Skicka för lyssning</string>
+    <string name="send_listen_desc">Skickar stycket precis som du hör det nu: med dina stämmor, instrument och ditt tempo.</string>
+    <string name="kind_video">Video</string>
+    <string name="kind_audio">Endast ljud</string>
+    <string name="kind_video_desc">För WhatsApp och andra meddelandeappar: spelas direkt i chatten. Visar ett kort med titeln.</string>
+    <string name="kind_audio_desc">Ljudfil (M4A) för övning eller musikappar.</string>
+    <string name="made_with">Skapat med NoteScan för Android: %1$s</string>
+    <string name="bar_n">Takt %1$d</string>
+    <string name="bars_from_to">Takter %1$d–%2$d</string>
 </resources>

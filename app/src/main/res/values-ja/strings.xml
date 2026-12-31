@@ -308,4 +308,16 @@
     <string name="set_about">NoteScan について</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">ja</string>
+    <string name="note_names">音名</string>
+    <string name="show_note_names">音名を表示</string>
+    <string name="hide_note_names">音名を非表示</string>
+    <string name="send_listen">音声として送る</string>
+    <string name="send_listen_desc">今聞こえているとおりに曲を送ります。パート、楽器、テンポもそのままです。</string>
+    <string name="kind_video">動画</string>
+    <string name="kind_audio">音声のみ</string>
+    <string name="kind_video_desc">WhatsAppなどのメッセージアプリ向け。チャット内でそのまま再生でき、曲名のカードが表示されます。</string>
+    <string name="kind_audio_desc">練習や音楽アプリ用の音声ファイル（M4A）。</string>
+    <string name="made_with">Android版NoteScanで作成：%1$s</string>
+    <string name="bar_n">%1$d小節</string>
+    <string name="bars_from_to">%1$d～%2$d小節</string>
 </resources>

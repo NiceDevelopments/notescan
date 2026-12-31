@@ -1,0 +1,3 @@
+• Nyt: nodenavne over noderne, som C D E eller Do Re Mi (slås til i stykkets menu).
+• Nyt i NoteScan Pro: send stykker til aflytning som video eller lydfil.
+• Noderne ruller mere jævnt under afspilning.

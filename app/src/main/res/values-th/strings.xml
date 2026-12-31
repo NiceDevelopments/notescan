@@ -308,4 +308,16 @@
     <string name="set_about">เกี่ยวกับ NoteScan</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">th</string>
+    <string name="note_names">ชื่อโน้ต</string>
+    <string name="show_note_names">แสดงชื่อโน้ต</string>
+    <string name="hide_note_names">ซ่อนชื่อโน้ต</string>
+    <string name="send_listen">ส่งให้ฟัง</string>
+    <string name="send_listen_desc">ส่งเพลงตามที่คุณได้ยินอยู่ตอนนี้ พร้อมแนวเสียง เครื่องดนตรี และความเร็วที่คุณตั้งไว้</string>
+    <string name="kind_video">วิดีโอ</string>
+    <string name="kind_audio">เฉพาะเสียง</string>
+    <string name="kind_video_desc">สำหรับ WhatsApp และแอปแชตอื่น ๆ เล่นได้ทันทีในแชต โดยแสดงการ์ดพร้อมชื่อเพลง</string>
+    <string name="kind_audio_desc">ไฟล์เสียง (M4A) สำหรับฝึกซ้อมหรือแอปเพลง</string>
+    <string name="made_with">สร้างด้วย NoteScan สำหรับ Android: %1$s</string>
+    <string name="bar_n">ห้องที่ %1$d</string>
+    <string name="bars_from_to">ห้องที่ %1$d–%2$d</string>
 </resources>

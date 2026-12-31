@@ -316,4 +316,16 @@
     <string name="set_about">Over NoteScan</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">nl</string>
+    <string name="note_names">Nootnamen</string>
+    <string name="show_note_names">Nootnamen tonen</string>
+    <string name="hide_note_names">Nootnamen verbergen</string>
+    <string name="send_listen">Versturen om te beluisteren</string>
+    <string name="send_listen_desc">Verstuurt het stuk zoals je het nu hoort: met jouw stemmen, instrumenten en tempo.</string>
+    <string name="kind_video">Video</string>
+    <string name="kind_audio">Alleen geluid</string>
+    <string name="kind_video_desc">Voor WhatsApp en andere berichtenapps: speelt direct in de chat af. Je ziet een kaart met de titel.</string>
+    <string name="kind_audio_desc">Geluidsbestand (M4A) om te oefenen of voor muziekapps.</string>
+    <string name="made_with">Gemaakt met NoteScan voor Android: %1$s</string>
+    <string name="bar_n">Maat %1$d</string>
+    <string name="bars_from_to">Maten %1$d–%2$d</string>
 </resources>

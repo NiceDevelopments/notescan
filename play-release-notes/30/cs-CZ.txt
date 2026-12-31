@@ -1,0 +1,3 @@
+• Novinka: názvy not nad notami, jako C D E nebo Do Re Mi (zapnete v nabídce skladby).
+• Novinka v NoteScan Pro: posílejte skladby k poslechu jako video nebo zvukový soubor.
+• Noty se při přehrávání posouvají plynuleji.

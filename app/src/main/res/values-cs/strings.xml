@@ -332,4 +332,16 @@
     <string name="set_about">O aplikaci NoteScan</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">cs</string>
+    <string name="note_names">Názvy not</string>
+    <string name="show_note_names">Zobrazit názvy not</string>
+    <string name="hide_note_names">Skrýt názvy not</string>
+    <string name="send_listen">Poslat k poslechu</string>
+    <string name="send_listen_desc">Pošle skladbu tak, jak ji právě slyšíš: s tvými hlasy, nástroji a tempem.</string>
+    <string name="kind_video">Video</string>
+    <string name="kind_audio">Jen zvuk</string>
+    <string name="kind_video_desc">Pro WhatsApp a další aplikace na zprávy: přehraje se přímo v chatu. Je vidět karta s názvem.</string>
+    <string name="kind_audio_desc">Zvukový soubor (M4A) na cvičení nebo do hudebních aplikací.</string>
+    <string name="made_with">Vytvořeno v NoteScan pro Android: %1$s</string>
+    <string name="bar_n">Takt %1$d</string>
+    <string name="bars_from_to">Takty %1$d–%2$d</string>
 </resources>

@@ -107,10 +107,30 @@ class ReadingView(private val layout: Layout, private val score: Score, private 
 
     /** Wie [top], bei einem Sprung weich zum Bildausschnitt des Ziels. */
     fun top(measure: Int, tick: Float, pos: Double, jump: Jump?): Float? {
+        if (jump == null || jump.from != measure) return onward(measure, tick)
         val here = top(measure, tick) ?: return null
-        if (jump == null || jump.from != measure) return here
         val there = top(jump.to, 0f) ?: return here
         return here + (there - here) * jump.view(pos)
+    }
+
+    /** Wie [top] ohne Sprung; passt die nächste Zeile noch nicht ins Bild, rückt es schon vor ihrem Anfang weich dorthin ([lineGlide]). */
+    private fun onward(measure: Int, tick: Float): Float? {
+        val here = top(measure, tick) ?: return null
+        val length = (score.measures.getOrNull(measure)?.length ?: return here).toFloat()
+        val gap = (top(measure + 1, 0f) ?: return here) - (top(measure, length) ?: return here)
+        return here + lineGlide(gap, length - tick, length, viewport)
+    }
+
+    companion object {
+        /**
+         * Weicher Weg über einen Zeilenwechsel (Gideon, 31.12.2026: das Mitscrollen „springt etwas hin und her“): Beginnt die nächste Zeile bei einer
+         * anderen Bildstelle ([gap]) als die laufende aufhört, wird der Unterschied in den letzten [rest] Ticks davor zurückgelegt statt in einem Bild.
+         */
+        fun lineGlide(gap: Float, rest: Float, length: Float, viewport: Float): Float {
+            if (abs(gap) < 1f) return 0f
+            val w = minOf(TPQ * (1f + 1.5f * (abs(gap) / viewport).coerceAtMost(1f)), length * 0.8f)
+            return if (rest >= w) 0f else gap * Jump.ease(1.0 - rest / w)
+        }
     }
 }
 
@@ -154,7 +174,17 @@ class ReadingPlan(private val view: ReadingView, private val layout: Layout, pri
         }
     }
 
+    /** Bildstelle in Abschnitt [k]; schließt weich an den nächsten an, wenn es ohne Sprung weitergeht. */
     private fun at(k: Int, pos: Double): Float? {
+        val here = raw(k, pos) ?: return null
+        val pm = played[k]
+        if (played.getOrNull(k + 1)?.measureIndex != pm.measureIndex + 1) return here
+        val end = (pm.tick + pm.length).toDouble()
+        val gap = (raw(k + 1, end) ?: return here) - (raw(k, end) ?: return here)
+        return here + ReadingView.lineGlide(gap, (end - pos).toFloat(), pm.length.toFloat(), viewport)
+    }
+
+    private fun raw(k: Int, pos: Double): Float? {
         val pm = played[k]
         stills.firstOrNull { k in it.a..it.b }?.let { s ->
             return if (s.y == s.from) s.y else s.from + (s.y - s.from) * Jump.ease((pos - played[s.a].tick) / (2.0 * TPQ))
@@ -167,14 +197,20 @@ class ReadingPlan(private val view: ReadingView, private val layout: Layout, pri
 
     fun top(pos: Double, jump: Jump?): Float? {
         val k = perf.playedIndexAt(pos.toInt()).takeIf { it >= 0 } ?: return null
+        val here = calm(k, pos) ?: return null
+        if (jump == null || k + 1 >= played.size || jump.from != played[k].measureIndex) return here
+        val there = at(k + 1, played[k + 1].tick.toDouble()) ?: return here
+        return here + (there - here) * jump.view(pos)
+    }
+
+    /** Weich zum Stehen kommen statt mitten im Scrollen anzuhalten. */
+    private fun calm(k: Int, pos: Double): Float? {
         val here = at(k, pos) ?: return null
-        if (jump != null && k + 1 < played.size && jump.from == played[k].measureIndex) {
-            val there = at(k + 1, played[k + 1].tick.toDouble()) ?: return here
-            return here + (there - here) * jump.view(pos)
-        }
-        // weich zum Stehen kommen statt mitten im Scrollen anzuhalten
         val stop = stills.firstOrNull { it.a > 0 && abs(pos - played[it.a].tick) < TPQ && played[it.a].measureIndex == played[it.a - 1].measureIndex + 1 } ?: return here
-        val w = TPQ - abs(pos - played[stop.a].tick)
+        // nur über das mitteln, was ohne Sprung zusammenhängt
+        val from = back.lastOrNull { it < k }?.let { played[it + 1].tick } ?: 0
+        val to = back.firstOrNull { it >= k }?.let { played[it].tick + played[it].length } ?: perf.totalTicks
+        val w = minOf(TPQ - abs(pos - played[stop.a].tick), pos - from, to - pos).coerceAtLeast(0.0)
         return (0 until 12).mapNotNull { q -> (pos + w * ((2 * q + 1) / 12.0 - 1)).let { p -> perf.playedIndexAt(p.toInt()).takeIf { it >= 0 }?.let { at(it, p) } } }.average().toFloat()
     }
 

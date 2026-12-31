@@ -316,4 +316,16 @@
     <string name="set_about">NoteScan के बारे में</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">hi</string>
+    <string name="note_names">सुरों के नाम</string>
+    <string name="show_note_names">सुरों के नाम दिखाएँ</string>
+    <string name="hide_note_names">सुरों के नाम छिपाएँ</string>
+    <string name="send_listen">सुनने के लिए भेजें</string>
+    <string name="send_listen_desc">रचना को वैसे ही भेजता है जैसे आप अभी सुन रहे हैं: आपके स्वरों, वाद्यों और आपकी गति के साथ।</string>
+    <string name="kind_video">वीडियो</string>
+    <string name="kind_audio">केवल ऑडियो</string>
+    <string name="kind_video_desc">WhatsApp और दूसरे मैसेंजर के लिए: सीधे चैट में चलता है। इसमें शीर्षक वाला कार्ड दिखता है।</string>
+    <string name="kind_audio_desc">अभ्यास या संगीत ऐप के लिए ऑडियो फ़ाइल (M4A)।</string>
+    <string name="made_with">Android के लिए NoteScan से बनाया गया: %1$s</string>
+    <string name="bar_n">माप %1$d</string>
+    <string name="bars_from_to">माप %1$d–%2$d</string>
 </resources>

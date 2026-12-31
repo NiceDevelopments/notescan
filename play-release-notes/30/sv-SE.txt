@@ -1,0 +1,3 @@
+• Nytt: notnamn ovanför noterna, som C D E eller Do Re Mi (slås på i styckets meny).
+• Nytt i NoteScan Pro: skicka stycken att lyssna på, som video eller ljudfil.
+• Noterna rullar jämnare under uppspelning.

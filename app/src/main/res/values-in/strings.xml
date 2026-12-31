@@ -308,4 +308,16 @@
     <string name="set_about">Tentang NoteScan</string>
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">id</string>
+    <string name="note_names">Nama not</string>
+    <string name="show_note_names">Tampilkan nama not</string>
+    <string name="hide_note_names">Sembunyikan nama not</string>
+    <string name="send_listen">Kirim untuk didengar</string>
+    <string name="send_listen_desc">Mengirim lagu persis seperti yang kamu dengar sekarang: dengan suara, instrumen, dan tempo pilihanmu.</string>
+    <string name="kind_video">Video</string>
+    <string name="kind_audio">Hanya audio</string>
+    <string name="kind_video_desc">Untuk WhatsApp dan aplikasi pesan lain: langsung diputar di chat. Menampilkan kartu berisi judul.</string>
+    <string name="kind_audio_desc">File audio (M4A) untuk latihan atau aplikasi musik.</string>
+    <string name="made_with">Dibuat dengan NoteScan untuk Android: %1$s</string>
+    <string name="bar_n">Birama %1$d</string>
+    <string name="bars_from_to">Birama %1$d–%2$d</string>
 </resources>

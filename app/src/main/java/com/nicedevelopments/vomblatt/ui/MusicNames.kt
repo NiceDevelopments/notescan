@@ -64,6 +64,24 @@ object MusicNames {
         else -> LETTERS[p.step] + accSymbol(p.alter)
     }
 
+    /** Silben für Länder, die sonst Buchstaben schreiben: In Japan und Korea lernt man Noten so. */
+    private val SYLLABLES = mapOf(
+        "ja" to arrayOf("ド", "レ", "ミ", "ファ", "ソ", "ラ", "シ"),
+        "ko" to arrayOf("도", "레", "미", "파", "솔", "라", "시"),
+        "th" to arrayOf("โด", "เร", "มี", "ฟา", "ซอล", "ลา", "ที"),
+        "en" to arrayOf("Do", "Re", "Mi", "Fa", "Sol", "La", "Ti"),
+    )
+
+    /** Schreiben hier die meisten Do Re Mi über die Noten? */
+    fun usesSyllables(lang: String) = lang in SOLFEGE || lang == "ja" || lang == "ko"
+
+    /** Name über der Note: C D E in der Schreibweise des Landes ([syllables] = false) oder Do Re Mi mit fester Lage (C = Do). */
+    fun above(p: Pitch, lang: String, syllables: Boolean): String = when {
+        syllables -> (SOLFEGE[lang] ?: SYLLABLES[lang] ?: SOLFEGE.getValue("it"))[p.step] + accSymbol(p.alter)
+        lang in SOLFEGE -> LETTERS[p.step] + accSymbol(p.alter)
+        else -> note(p, lang)
+    }
+
     /** Deutsch: B und H verwechselt man leicht mit dem internationalen B, deshalb steht es dabei (Gideon, 31.12.2026): „ (int. B♭)“, „ (int. B)“, sonst leer. */
     fun world(p: Pitch, lang: String): String = if (lang == "de" && p.step == 6 && p.alter in -1..0) " (int. ${note(p, "en")})" else ""
 

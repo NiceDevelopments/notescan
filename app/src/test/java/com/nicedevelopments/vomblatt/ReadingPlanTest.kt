@@ -56,4 +56,24 @@ class ReadingPlanTest {
         assertTrue("scrollt mit", y[back - 40] > h * 0.8f)
         assertTrue("und kehrt zurück", y[back + 1] < h * 0.1f)
     }
+
+    /** Hohe Zeilen, von denen keine zwei ins Bild passen (Gesang mit Klavier): Der Zeilenwechsel gleitet, statt in einem Bild vorzurücken (Gideon, 31.12.2026). */
+    @Test fun zeilenwechsel_ohne_ruck() {
+        for (name in listOf("/voice/lied_foto.musicxml", "/lyrics/en.musicxml", "/koepfe/pruefblatt_vorzeichen.musicxml")) for (vp in listOf(1150f, 700f)) {
+            val s = MusicXml.parse(javaClass.getResourceAsStream(name)!!)
+            val l = Engraver(17f, { 20f }).layout(s, 1080f, marginX = 40f, topPad = 16f)
+            val p = Performance.build(s); val max = l.height + 60f - vp
+            if (max < 50f) continue
+            val view = ReadingView(l, s, vp, max); val plan = ReadingPlan(view, l, p, vp, max)
+            val step = 100 * com.nicedevelopments.vomblatt.model.TPQ / 60000.0 * 16.7 // ein Bild bei Tempo 100
+            for (way in 0..1) {
+                val y = generateSequence(0.0) { it + step }.takeWhile { it < p.totalTicks }.map { pos ->
+                    val j = Jump.next(p, pos, null, step / 16.7)
+                    val pm = p.playedAt(pos.toInt())!!
+                    if (j != null) null else if (way == 0) plan.top(pos, null) else view.top(pm.measureIndex, (pos - pm.tick).toFloat(), pos, null)
+                }.toList()
+                y.windowed(3).forEachIndexed { i, (a, b, c) -> if (a != null && b != null && c != null) assertTrue("$name $vp Bild $i: $a $b $c", kotlin.math.abs((c - b) - (b - a)) < 6f && c >= b - 1f) }
+            }
+        }
+    }
 }

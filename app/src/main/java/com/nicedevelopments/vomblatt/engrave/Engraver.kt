@@ -141,7 +141,8 @@ object G {
 }
 
 /** MUTED = graue Beschriftung (Taktzahlen), EXPR = kursive Vortragsangabe, PLAIN = Akkordsymbol, BOLD = Tempo/Formteil. */
-enum class TextStyle { MUTED, EXPR, PLAIN, BOLD, BOLD_EXPR }
+/** NAME: Notenname über bzw. unter der Note. */
+enum class TextStyle { MUTED, EXPR, PLAIN, BOLD, BOLD_EXPR, NAME }
 
 sealed class Op {
     abstract val chordId: Long
@@ -239,6 +240,10 @@ class Engraver(
     private val measureGlyph: (String) -> Float,
     /** Breite eines Texts in der Oberflächenschrift (Größe in Pixeln). */
     private val measureText: (String, Float, TextStyle) -> Float = { t, size, _ -> t.length * size * 0.55f },
+    /** Umriss eines Glyphs bei 4 sp (links, oben, rechts, unten ab Grundlinie) – Notennamen weichen ihm aus. */
+    private val glyphBox: (String) -> FloatArray = { floatArrayOf(0f, -sp * 1.1f, measureGlyph(it), sp * 0.5f) },
+    /** Notennamen einblenden: Schreibweise der gedruckten Note, null = keine. */
+    private val nameOf: ((com.nicedevelopments.vomblatt.model.Pitch) -> String)? = null,
 ) {
 
     private companion object {
@@ -266,9 +271,13 @@ class Engraver(
 
     /** Halsrichtung und Ausdehnung je Akkord – für Bögen und Oktavklammern. */
     private class ChordInfo(val measure: Int, val staff: Int, val x: Float, val top: Float, val bottom: Float, val up: Boolean, val stemEnd: Float, val hasStem: Boolean, val voice: Int = 0) {
-        /** Äußerster Punkt oben bzw. unten (Hals eingeschlossen). */
-        val outerTop: Float get() = if (hasStem && up) min(top, stemEnd) else top
-        val outerBottom: Float get() = if (hasStem && !up) max(bottom, stemEnd) else bottom
+        /** Rand der Notennamen, wenn welche dastehen; sie liegen außerhalb von Fingersätzen und Zeichen. */
+        var nameTop = Float.MAX_VALUE
+        var nameBottom = -Float.MAX_VALUE
+        val named: Boolean get() = nameTop != Float.MAX_VALUE
+        /** Äußerster Punkt oben bzw. unten (Hals und Notenname eingeschlossen). */
+        val outerTop: Float get() = min(nameTop, if (hasStem && up) min(top, stemEnd) else top)
+        val outerBottom: Float get() = max(nameBottom, if (hasStem && !up) max(bottom, stemEnd) else bottom)
     }
     private val info = HashMap<Long, ChordInfo>()
     /** Gesetzte Systeme: 0 = rechte Hand, 1 = linke (fehlt bei einstimmigen Noten), ab 2 weitere Stimmen über dem Klavier. */
@@ -359,6 +368,22 @@ class Engraver(
      * [room]: Takt → Höhe gedruckter Bilder (Griffbilder), die über allen Texten Platz brauchen, in Linienabständen.
      */
     fun layout(sounding: Score, width: Float, marginX: Float, topPad: Float, keep: Set<Int> = emptySet(), fixed: FixedLayout? = null, room: Map<Int, Float> = emptyMap()): Layout {
+        nameRoom.clear()
+        val plain = set(sounding, width, marginX, topPad, keep, fixed, room)
+        if (nameOf == null) return plain
+        // Erst jetzt steht fest, wie hoch die Notennamen reichen: noch einmal mit dem Platz dafür (waagrecht ändert sich nichts)
+        nameRoom.putAll(nameWant)
+        return if (nameRoom.isEmpty()) plain else set(sounding, width, marginX, topPad, keep, fixed, room)
+    }
+
+    /** Zusätzlicher Platz für Notennamen je (Zeile, System), außen am System; [nameWant] = was der laufende Satz gebraucht hätte. */
+    private val nameRoom = HashMap<Pair<Int, Int>, Float>()
+    private val nameWant = HashMap<Pair<Int, Int>, Float>()
+    /** Alles Gezeichnete je Takt und System – dem weichen die Notennamen aus. */
+    private class Inked(val measure: Int, val staff: Int, val ops: List<Op>)
+    private val inked = ArrayList<Inked>()
+
+    private fun set(sounding: Score, width: Float, marginX: Float, topPad: Float, keep: Set<Int>, fixed: FixedLayout?, room: Map<Int, Float>): Layout {
         val score = sounding.written
         val ops = mutableListOf<Op>()
         val heads = mutableListOf<HeadHit>()
@@ -366,7 +391,7 @@ class Engraver(
         val sboxes = mutableListOf<SystemBox>()
         val slotMap = HashMap<Int, List<Pair<Int, Float>>>()
         if (score.measures.isEmpty()) return Layout(width, topPad * 2, ops, heads, mboxes, sboxes, slotMap, sp)
-        info.clear(); brokenPairs.clear()
+        info.clear(); brokenPairs.clear(); inked.clear(); nameWant.clear()
         photoFingers = fixed != null
         staves = score.staves
         keyOf = { st, m -> score.key(st, m) }
@@ -495,7 +520,10 @@ class Engraver(
             // Generalbass: so viele Ziffern stehen untereinander
             val figured = (score.figures.filter { it.measure in firstIdx..lastIdx }.maxOfOrNull { it.rows.size } ?: 0) * sp * FIGURE_LINE_SP
             val pictures = (firstIdx..lastIdx).maxOf { room[it] ?: 0f }.let { if (it > 0f) sp * (it + 0.8f) else 0f }
-            val above = max(sp * 3.2f, half((if (ens != null || extras.isNotEmpty()) exTop[textStaff] else upTop) - 8) + sp * 4.2f) + pictures + (if (hasVolta) sp * 3.0f else 0f) +
+            // Platz für Notennamen: über dem System, bei der linken Hand und dem Orgelpedal darunter
+            fun nameUp(st: Int) = if (st == 1 || st == low) 0f else nameRoom[si to st] ?: 0f
+            fun nameDown(st: Int?) = if (st != null && (st == 1 || st == low)) nameRoom[si to st] ?: 0f else 0f
+            val above = nameUp(textStaff) + max(sp * 3.2f, half((if (ens != null || extras.isNotEmpty()) exTop[textStaff] else upTop) - 8) + sp * 4.2f) + pictures + (if (hasVolta) sp * 3.0f else 0f) +
                 (if (hasChords) sp * 2.3f else 0f) + (if (hasWordsAbove) sp * 2.1f else 0f) +
                 sp * 1.05f * (sys.flatMap { pl -> pl.m.chords.filter { it.staff == textStaff } }.maxOfOrNull { c -> c.notes.count { it.finger != null } } ?: 0) +
                 (if (alta) sp * 1.6f else 0f) + (if (hasOrn) sp * 1.2f else 0f)
@@ -513,7 +541,7 @@ class Engraver(
             val ornLow = sys.any { pl -> pl.m.chords.any { c -> c.staff == 1 && c.orn.any { it in ABOVE_STAFF } } }
             // einstimmig: Lautstärke, Gabeln und Pedal stehen unter dem einzigen System
             val marksBelow = single && (score.dynamics.any { it.measure in firstIdx..lastIdx } || score.hairpins.any { it.measure in firstIdx..lastIdx || it.endMeasure in firstIdx..lastIdx })
-            val below = max(sp * 3.2f, half(-(if (single) upBottom else loBottom)) + sp * 4.2f) + (if (marksBelow) sp * 2.4f else 0f) + (if (single && sung == 0) textRoom else 0f) + (if (bassa) sp * 1.6f else 0f) + (if (ornLow) sp * 1.4f else 0f) +
+            val below = nameDown(if (single) null else 1) + max(sp * 3.2f, half(-(if (single) upBottom else loBottom)) + sp * 4.2f) + (if (marksBelow) sp * 2.4f else 0f) + (if (single && sung == 0) textRoom else 0f) + (if (bassa) sp * 1.6f else 0f) + (if (ornLow) sp * 1.4f else 0f) +
                 sp * 1.05f * (sys.flatMap { pl -> pl.m.chords.filter { it.staff == 1 } }.maxOfOrNull { c -> c.notes.count { it.finger != null } } ?: 0) +
                 (if (hasWordsBelow) sp * 2.2f else 0f) + figured
             val fs = fixed?.systems?.getOrNull(si)
@@ -521,12 +549,12 @@ class Engraver(
             val staffTop = FloatArray(max(2, firstM.clefs.size))
             var yy = y
             if (ens == null) for (e in extras) {
-                yy += if (e == textStaff) above else max(sp * 3.2f, half(exTop[e] - 8) + sp * 4.2f)
+                yy += if (e == textStaff) above else nameUp(e) + max(sp * 3.2f, half(exTop[e] - 8) + sp * 4.2f)
                 staffTop[e] = yy
                 yy += sp * 4 + max(sp * 1.6f, half(-exBottom[e]) + sp * 2.4f) + if (e == sung) textRoom else 0f
             }
             // über dem Klavier selbst nur, was zu seinen Noten gehört
-            val upper = if (extras.isEmpty() || ens != null) above else max(sp * 3.2f, half(upTop - 8) + sp * 4.2f) +
+            val upper = if (extras.isEmpty() || ens != null) above else nameUp(0) + max(sp * 3.2f, half(upTop - 8) + sp * 4.2f) +
                 sp * 1.05f * (sys.flatMap { pl -> pl.m.chords.filter { it.staff == 0 } }.maxOfOrNull { c -> c.notes.count { it.finger != null } } ?: 0) +
                 (if (sys.any { pl -> pl.m.chords.any { it.staff == 0 && it.ottava > 0 } }) sp * 1.6f else 0f) +
                 (if (sys.any { pl -> pl.m.chords.any { c -> c.staff == 0 && c.orn.any { it in ABOVE_STAFF } } }) sp * 1.2f else 0f)
@@ -537,7 +565,7 @@ class Engraver(
             // Orgelpedal bzw. Bass unter dem Klavier
             if (low != null) staffTop[low] = top1 + sp * 4 + max(sp * 6.5f, below - sp * 4.2f + max(0f, half(exTop[low] - 8)) + sp * 4.5f)
             var endAll = (if (low != null) staffTop[low] else top1) + 4 * sp
-            var bottom = if (low != null) endAll + max(sp * 3.2f, half(-exBottom[low]) + sp * 4.2f) else endAll + below
+            var bottom = if (low != null) endAll + nameDown(low) + max(sp * 3.2f, half(-exBottom[low]) + sp * 4.2f) else endAll + below
             // Mehrstimmiger Satz: Zeilen in der Reihenfolge des Blatts, Abstand nach dem Umfang der Nachbarn
             val textBase = if (textRoom == 0f) 0f else sp * 4 + maxOf(sp * 2.9f, half(-sungLow) + sp * 2.6f, if (sung < 0) 0f else (sys.maxOf { stemReach(it.m, sung, false) ?: 0f } + sp * 1.7f))
             var mid = if (sung != 0 || textRoom == 0f) Float.NaN else (top0 + textBase + sp * (LYRIC_LINE_SP * (verses.size - 1) + 0.4f)).let { end ->
@@ -550,12 +578,12 @@ class Engraver(
                     val before = score.rows.getOrNull(i - 1)
                     val piano = before == 0 && st == 1
                     staffTop[st] = if (before == null) y + above
-                        else end + tail + maxOf(sp * if (piano) 6.5f else 5.2f, half(-exBottom[before]) + half(exTop[st] - 8) + sp * if (piano) 4.5f else 3.4f, crowd(before, st)) + if (before == 0 && !piano && marks) sp * 2.2f else 0f
+                        else end + tail + nameDown(before) + nameUp(st) + maxOf(sp * if (piano) 6.5f else 5.2f, half(-exBottom[before]) + half(exTop[st] - 8) + sp * if (piano) 4.5f else 3.4f, crowd(before, st)) + if (before == 0 && !piano && marks) sp * 2.2f else 0f
                     end = staffTop[st] + 4 * sp; tail = if (st == sung) textRoom else 0f
                     if (st == 0 && 1 !in staves) mid = end + tail + max(sp * 3.0f, half(-exBottom[0]) + sp * 2.4f)
                 }
                 topAll = staffTop[score.rows.first()]; endAll = end
-                bottom = end + tail + max(sp * 3.2f, half(-exBottom[score.rows.last()]) + sp * 4.2f) + (if (hasWordsBelow) sp * 2.2f else 0f) + figured + if (score.rows.last() == 0 && marks) sp * 2.4f else 0f
+                bottom = end + tail + nameDown(score.rows.last()) + max(sp * 3.2f, half(-exBottom[score.rows.last()]) + sp * 4.2f) + (if (hasWordsBelow) sp * 2.2f else 0f) + figured + if (score.rows.last() == 0 && marks) sp * 2.4f else 0f
             }
             val x0 = fs?.x0 ?: (marginX + signLead + if (si == 0) indent else 0f)
             val systemOpsStart = ops.size
@@ -737,6 +765,7 @@ class Engraver(
         ties(ops, score, heads, sboxes, mboxes)
         slurs(ops, score, sboxes, mboxes)
         spans(ops, score, sboxes, mboxes)
+        nameOf?.let { names(ops, score, sboxes, mboxes, low, it) }
         figures(ops, score, sboxes, mboxes, slotMap)
         pedals(ops, score, sboxes, mboxes, slotMap)
         dynamics(ops, score, sboxes, mboxes, slotMap)
@@ -745,6 +774,66 @@ class Engraver(
         voltas(ops, score, sboxes, mboxes)
         ottavas(ops, score, sboxes, mboxes)
         return Layout(width, y + topPad, ops, heads, mboxes, sboxes, slotMap, sp)
+    }
+
+    /**
+     * Notennamen (Gideon, 31.12.2026): je Notenanfang und System ein Stapel, höchster Ton oben – über dem System, bei der linken Hand
+     * und dem Orgelpedal darunter, damit zwischen den Klaviersystemen Platz für Lautstärke und Gabeln bleibt. Was schon dasteht
+     * (Balken, Bögen, Fingersätze, der Name nebenan), bleibt frei: Der Stapel rückt weiter nach außen.
+     */
+    private fun names(ops: MutableList<Op>, score: Score, systems: List<SystemBox>, mboxes: List<MeasureBox>, low: Int?, nameOf: (com.nicedevelopments.vomblatt.model.Pitch) -> String) {
+        val size = sp * NAME_SP
+        val line = size * 0.98f
+        val bows = ops.filterIsInstance<Op.Curve>()
+        val byMeasure = inked.groupBy { it.measure to it.staff }
+        systems.forEachIndexed { si, sys ->
+            val here = mboxes.filter { it.system == si }.map { it.index }
+            for (staff in staves) {
+                if (score.drumStaff(staff)) continue
+                val under = staff == 1 || staff == low
+                val top = sys.staffTops[staff]
+                val boxes = ArrayList<FloatArray>()
+                for (mi in here) byMeasure[mi to staff]?.forEach { i -> i.ops.forEach { boxes(it, boxes) } }
+                for (b in bows) if (b.y1 > top - sp * 9 && b.y1 < top + sp * 13 && staves.minByOrNull { abs(sys.staffTops[it] - (b.y1 + b.y2) / 2 + 2 * sp) } == staff) boxes(b, boxes)
+                var reach = 0f; var notes = 0f
+                for (mi in here) for ((_, cs) in score.measures[mi].chords.filter { it.staff == staff && !it.isRest && info[it.id] != null }.groupBy { it.start }.toSortedMap()) {
+                    val ns = cs.flatMap { c -> c.notes.filter { it.nameable }.map { c to it.pitch } }.distinctBy { it.second }.sortedByDescending { it.second.diatonic * 10 + it.second.alter }
+                    if (ns.isEmpty()) continue
+                    val cis = cs.map { info.getValue(it.id) }
+                    val cx = cis[0].x + (if (cs[0].type.stemless) wholeW else headW) / 2
+                    val texts = ns.map { (c, p) -> Triple(c.id, nameOf(p), 0f) }.map { it.copy(third = measureText(it.second, size, TextStyle.NAME)) }
+                    val w = texts.maxOf { it.third }
+                    val h = line * texts.size
+                    val from = if (under) max(top + sp * 4.6f, cis.maxOf { it.outerBottom } + sp * 0.3f) else min(top - sp * 0.6f, cis.minOf { it.outerTop } - sp * 0.3f)
+                    val y = freeSpot(boxes, cx - w / 2 - sp * 0.12f, cx + w / 2 + sp * 0.12f, h, from, under, sp * 0.18f)
+                    boxes.add(floatArrayOf(cx - w / 2, y, cx + w / 2, y + h))
+                    texts.forEachIndexed { k, t -> ops.add(Op.Label(t.second, cx - t.third / 2, y + line * k + size * 0.82f, size, t.first, TextStyle.NAME)) }
+                    for (ci in cis) { ci.nameTop = y; ci.nameBottom = y + h }
+                    reach = max(reach, if (under) y + h - top - 4 * sp else top - y)
+                    notes = max(notes, if (under) cis.maxOf { it.bottom } - top - 4 * sp else top - cis.minOf { it.top })
+                }
+                // Der Satz lässt über den Köpfen ohnehin Luft (zwischen den Stimmen einer Partitur weniger), nur was fehlt, kommt dazu
+                val spare = if (score.ensemble != null && staff != textStaff) sp * 2.4f else sp * 4.2f
+                (reach - notes - spare + sp * 1.4f).takeIf { reach > 0f && it > 0f }?.let { nameWant[si to staff] = it }
+            }
+        }
+    }
+
+    /** Umrisse eines Zeichens (Bögen in Stücken, sonst nähmen sie den ganzen Raum darunter weg). */
+    private fun boxes(op: Op, out: MutableList<FloatArray>) {
+        when (op) {
+            is Op.Glyph -> glyphBox(op.text).let { b -> val k = op.scale; out.add(floatArrayOf(op.x + b[0] * k, op.y + b[1] * k * op.scaleY, op.x + b[2] * k, op.y + b[3] * k * op.scaleY)) }
+            is Op.Line -> { val w = op.width / 2; out.add(floatArrayOf(min(op.x1, op.x2) - w, min(op.y1, op.y2) - w, max(op.x1, op.x2) + w, max(op.y1, op.y2) + w)) }
+            is Op.Poly -> { val xs = op.pts.filterIndexed { i, _ -> i % 2 == 0 }; val ys = op.pts.filterIndexed { i, _ -> i % 2 == 1 }; out.add(floatArrayOf(xs.min(), ys.min(), xs.max(), ys.max())) }
+            is Op.Label -> out.add(floatArrayOf(op.x, op.y - op.size * 0.8f, op.x + measureText(op.text, op.size, op.style), op.y + op.size * 0.2f))
+            is Op.Curve -> {
+                val dx = op.x2 - op.x1
+                val h = min(sp * 1.3f, dx * 0.16f + sp * 0.35f) * if (op.up) -1 else 1
+                fun at(t: Float) = op.y1 + (op.y2 - op.y1) * t + 3 * t * (1 - t) * h
+                for (k in 0 until 8) { val a = at(k / 8f); val b = at((k + 1) / 8f); out.add(floatArrayOf(op.x1 + dx * k / 8, min(a, b) - sp * 0.1f, op.x1 + dx * (k + 1) / 8, max(a, b) + sp * 0.1f)) }
+            }
+            is Op.Shape -> {}
+        }
     }
 
     /** Bezifferter Bass: Ziffern unter dem tiefsten System, jede Zeile des Notenbilds auf einer gemeinsamen Höhe. */
@@ -1021,6 +1110,7 @@ class Engraver(
         for (staff in staves) {
             if (staff in m.same) continue // dort steht nur das Wiederholungszeichen
             val top = staffTop[staff]
+            val drawnFrom = ops.size
             val chords = m.chords.filter { it.staff == staff }
             val multiVoice = chords.map { it.voice }.distinct().size > 1
             val placed = mutableListOf<Placed>()
@@ -1077,6 +1167,7 @@ class Engraver(
             tuplets(ops, chords, placed, groups, slotX, top, m)
             for (a in placed) if (Orn.TREMOLO_TO in a.chord.orn) placed.firstOrNull { it.chord.voice == a.chord.voice && it.chord.start == a.chord.end && Orn.TREMOLO_FROM in it.chord.orn }?.let { pairTremolo(ops, a, it) }
             for (p in placed) fingerings(ops, p, top, staff)
+            if (nameOf != null) inked.add(Inked(pl.index, staff, ops.subList(drawnFrom, ops.size).toList()))
         }
         for (g in cross) crossBeam(ops, g.mapNotNull { crossed[it] })
         for ((id, p) in crossed) info[id] = ChordInfo(pl.index, p.chord.staff, p.x, p.ys.min(), p.ys.max(), p.up, p.stemEnd, true)
@@ -1790,7 +1881,8 @@ class Engraver(
     private fun texts(ops: MutableList<Op>, score: Score, systems: List<SystemBox>, mboxes: List<MeasureBox>, slotMap: Map<Int, List<Pair<Int, Float>>>) {
         textTop.clear()
         val systemOf = mboxes.associate { it.index to it.system }
-        val chordSize = sp * 1.75f
+        // Neben Notennamen kräftiger und größer: Beides sind Buchstaben über den Noten, sonst liest man das Akkordsymbol als Notennamen
+        val chordSize = sp * (if (nameOf != null) 2f else 1.75f)
         val wordSize = sp * 1.55f
         systems.forEachIndexed { si, sys ->
             val ms = mboxes.filter { it.system == si }
@@ -1802,8 +1894,8 @@ class Engraver(
                 info[c.id]?.let { ci ->
                     val fingers = c.notes.count { it.finger != null }
                     // Fingersätze stehen über dem System – Text kommt darüber
-                    val fingerTop = if (fingers > 0) min(st0 - sp * 0.6f, ci.outerTop - sp * 0.7f) - fingers * sp * 1.05f else Float.MAX_VALUE
-                    min(ci.outerTop - (if (c.orn.any { it in ABOVE_STAFF }) sp * 2.2f else 0f), fingerTop)
+                    val fingerTop = if (fingers > 0 && !ci.named) min(st0 - sp * 0.6f, ci.outerTop - sp * 0.7f) - fingers * sp * 1.05f else Float.MAX_VALUE
+                    min(ci.outerTop - (if (!ci.named && c.orn.any { it in ABOVE_STAFF }) sp * 2.2f else 0f), fingerTop)
                 }
             } }.minOrNull() ?: st0
             var base = min(st0 - sp * 1.2f, highest - sp * 1.0f)
@@ -1954,11 +2046,12 @@ class Engraver(
     private fun chordSymbol(ops: MutableList<Op>, text: String, x0: Float, y: Float, size: Float): Float {
         var x = x0
         var i = 0
+        val face = if (nameOf != null) TextStyle.BOLD else TextStyle.PLAIN
         val buf = StringBuilder()
         fun flush() {
             if (buf.isEmpty()) return
-            ops.add(Op.Label(buf.toString(), x, y, size, style = TextStyle.PLAIN))
-            x += measureText(buf.toString(), size, TextStyle.PLAIN)
+            ops.add(Op.Label(buf.toString(), x, y, size, style = face))
+            x += measureText(buf.toString(), size, face)
             buf.clear()
         }
         while (i < text.length) {
@@ -1989,7 +2082,7 @@ class Engraver(
                 var j = i
                 while (j + 1 < ms.size && score.measures[ms[j + 1].index].voltas == v && !score.measures[ms[j].index].voltaClosed) j++
                 // Knapp über den höchsten Noten der Klammer, mindestens 2,6 Linienabstände über dem System
-                val highest = (i..j).flatMap { k -> score.measures[ms[k].index].chords.filter { it.staff == textStaff }.mapNotNull { c -> info[c.id]?.let { ci -> ci.outerTop - (if (c.orn.any { it in ABOVE_STAFF }) sp * 2.2f else 0f) } } }.minOrNull() ?: sys.staffTops[textStaff]
+                val highest = (i..j).flatMap { k -> score.measures[ms[k].index].chords.filter { it.staff == textStaff }.mapNotNull { c -> info[c.id]?.let { ci -> ci.outerTop - (if (!ci.named && c.orn.any { it in ABOVE_STAFF }) sp * 2.2f else 0f) } } }.minOrNull() ?: sys.staffTops[textStaff]
                 val y = max(sys.top + sp * 0.4f, min(min(sys.staffTops[textStaff] - sp * 2.6f, highest - sp * 3.4f), (textTop[si] ?: Float.MAX_VALUE) - sp * 2.2f))
                 sys.textTop = min(sys.textTop, y - sp * 0.4f)
                 val x1 = ms[i].rect.left + sp * 0.2f
@@ -2211,6 +2304,22 @@ internal fun spread(want: FloatArray, w: FloatArray, gap: FloatArray, lo: Float,
     val out = FloatArray(n); var i = 0
     for (g in 0 until k) { val v = (sum[g] / cnt[g]).coerceAtMost(max(a, b)).coerceAtLeast(a); repeat(cnt[g]) { out[i] = v + off[i]; i++ } }
     return out
+}
+
+private const val NAME_SP = 1.4f
+
+/** Töne mit Namen: keine Trommeln, Geräusche und Cluster. */
+internal val com.nicedevelopments.vomblatt.model.Note.nameable: Boolean get() = drum == 0 && head != Head.CROSS && head != Head.CIRCLE_X && head != Head.SLASH && head != Head.CLUSTER
+
+/** Oberkante für etwas der Höhe [h] zwischen [l] und [r], das ab [from] nach oben (bzw. [down] nach unten) rückt, bis es nichts aus [boxes] (links, oben, rechts, unten) berührt. */
+internal fun freeSpot(boxes: List<FloatArray>, l: Float, r: Float, h: Float, from: Float, down: Boolean, gap: Float): Float {
+    val near = boxes.filter { it[2] > l && it[0] < r }
+    var y = if (down) from else from - h
+    while (true) {
+        val hit = near.filter { it[3] + gap > y && it[1] - gap < y + h }
+        if (hit.isEmpty()) return y
+        y = if (down) max(y + gap * 0.1f, hit.maxOf { it[3] } + gap * 1.01f) else min(y - gap * 0.1f, hit.minOf { it[1] } - gap * 1.01f - h)
+    }
 }
 
 /** Mitte eines Zeichens zwischen [top] und [bottom], möglichst bei [mid]; ist es dort zu eng für [half], genau dazwischen. */

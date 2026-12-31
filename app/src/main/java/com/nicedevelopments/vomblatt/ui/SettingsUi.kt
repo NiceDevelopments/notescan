@@ -203,6 +203,7 @@ internal fun SettingsDialog(
     var countIn by remember { mutableStateOf(app.getBoolean("countIn", false)) }
     var mine by remember { mutableStateOf(com.nicedevelopments.vomblatt.model.Shift.parse(app.getString("myShift", null))) }
     var pickMine by remember { mutableStateOf(false) }
+    var names by remember { mutableStateOf(if (!NoteNames.on(context)) 0 else if (NoteNames.syllables(context)) 2 else 1) }
     var moreApps by remember { mutableStateOf(false) }
     // Das geöffnete Stück ist immer links → rechts festgehalten; diese Seite folgt der Sprache
     val rtl = LocalConfiguration.current.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
@@ -214,6 +215,11 @@ internal fun SettingsDialog(
                 stringResource(R.string.settings_bars_per_line), listOf(stringResource(R.string.settings_always_2), stringResource(R.string.settings_2_or_3)), bars,
                 sub = stringResource(R.string.settings_lines_note),
             ) { bars = it; app.edit().putInt("lineMode", it).apply(); onChanged() }
+
+            // Notennamen über den Noten; schnell ein und aus geht es im Menü des Stücks
+            SettingRow(
+                stringResource(R.string.note_names), listOf(stringResource(R.string.off), NoteNames.sample(context, false), NoteNames.sample(context, true)), names,
+            ) { names = it; NoteNames.set(context, it > 0, if (it > 0) it == 2 else NoteNames.syllables(context)); onChanged() }
 
             SettingSection(stringResource(R.string.set_playback))
             OnOffRow(stringResource(R.string.count_in), countIn) { countIn = it; app.edit().putBoolean("countIn", it).apply(); onChanged() }
