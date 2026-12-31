@@ -1,0 +1,3 @@
+• Körnoter: varje stämma kan ha sitt eget instrument, även när två delar notsystem.
+• Mjuka skuggor gör att kort och knappar syns bättre mot bakgrunden.
+• När du rättar körnoter visas nu stämman, till exempel ”Sopran”, i stället för handen.

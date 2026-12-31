@@ -21,8 +21,8 @@ android {
         applicationId = "com.nicedevelopments.vomblatt"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "0.1.27"
+        versionCode = 29
+        versionName = "0.1.28"
 
         // Python (Chaquopy) und ONNX Runtime gibt es nativ nur für diese Architekturen:
         // arm64 für echte Handys, x86_64 für den Emulator.

@@ -128,6 +128,7 @@
     <string name="move_earlier">Earlier</string>
     <string name="move_later">Later</string>
     <string name="other_hand">Other hand</string>
+    <string name="other_staff">Other staff</string>
     <string name="edit_hint">Hold a note and slide up or down to change its pitch. Hold an empty spot on the staff to add a note there.</string>
     <string name="redo">Redo</string>
     <string name="measure_missing">%1$s: %2$s missing</string>

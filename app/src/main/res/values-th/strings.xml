@@ -112,6 +112,7 @@
     <string name="move_earlier">ก่อนหน้า</string>
     <string name="move_later">ถัดไป</string>
     <string name="other_hand">อีกมือหนึ่ง</string>
+    <string name="other_staff">บรรทัดห้าเส้นอื่น</string>
     <string name="edit_hint">กดโน้ตค้างไว้แล้วลากขึ้นหรือลงเพื่อเปลี่ยนระดับเสียง กดค้างที่ว่างบนบรรทัดห้าเส้นเพื่อเพิ่มโน้ตตรงนั้น</string>
     <string name="redo">ทำซ้ำ</string>
     <string name="measure_missing">%1$s: ขาด %2$s</string>

@@ -115,6 +115,7 @@
     <string name="move_earlier">Aiemmin</string>
     <string name="move_later">Myöhemmin</string>
     <string name="other_hand">Toinen käsi</string>
+    <string name="other_staff">Toinen viivasto</string>
     <string name="edit_hint">Pidä nuottia painettuna ja liu’uta ylös tai alas muuttaaksesi sävelkorkeutta. Pidä viivaston tyhjää kohtaa painettuna lisätäksesi siihen nuotin.</string>
     <string name="redo">Tee uudelleen</string>
     <string name="measure_missing">%1$s: puuttuu %2$s</string>

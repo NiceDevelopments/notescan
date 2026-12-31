@@ -112,6 +112,7 @@
     <string name="move_earlier">提前</string>
     <string name="move_later">延后</string>
     <string name="other_hand">换另一只手</string>
+    <string name="other_staff">换到另一行谱表</string>
     <string name="edit_hint">按住音符并上下滑动可改变音高。按住谱表上的空白处可在那里添加音符。</string>
     <string name="redo">重做</string>
     <string name="measure_missing">%1$s：缺少%2$s</string>

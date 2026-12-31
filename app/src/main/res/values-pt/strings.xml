@@ -118,6 +118,7 @@
     <string name="move_earlier">Antes</string>
     <string name="move_later">Depois</string>
     <string name="other_hand">Outra mão</string>
+    <string name="other_staff">Outra pauta</string>
     <string name="edit_hint">Mantenha uma nota pressionada e deslize para cima ou para baixo para mudar a altura. Mantenha pressionado um espaço vazio da pauta para adicionar uma nota ali.</string>
     <string name="redo">Refazer</string>
     <string name="measure_missing">%1$s: falta %2$s</string>

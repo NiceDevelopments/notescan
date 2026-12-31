@@ -1,0 +1,3 @@
+• Kornoter: hver stemme kan ha sitt eget instrument, også når to deler notelinje.
+• Myke skygger gjør at kort og knapper skiller seg bedre fra bakgrunnen.
+• Når du retter kornoter, vises nå stemmen, for eksempel «Sopran», i stedet for hånden.

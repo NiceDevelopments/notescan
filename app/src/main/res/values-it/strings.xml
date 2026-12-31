@@ -118,6 +118,7 @@
     <string name="move_earlier">Prima</string>
     <string name="move_later">Dopo</string>
     <string name="other_hand">Altra mano</string>
+    <string name="other_staff">Altro rigo</string>
     <string name="edit_hint">Tieni premuta una nota e trascina in alto o in basso per cambiarne l’altezza. Tieni premuto un punto vuoto del pentagramma per aggiungervi una nota.</string>
     <string name="redo">Ripeti</string>
     <string name="measure_missing">%1$s: manca %2$s</string>

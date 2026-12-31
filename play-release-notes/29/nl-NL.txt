@@ -1,0 +1,3 @@
+• Koormuziek: elke stem kan een eigen instrument hebben, ook als twee stemmen één notenbalk delen.
+• Zachte schaduwen laten kaarten en knoppen beter afsteken tegen de achtergrond.
+• Bij het corrigeren van koormuziek staat nu de stem erbij, bijvoorbeeld ‘Sopraan’, in plaats van de hand.

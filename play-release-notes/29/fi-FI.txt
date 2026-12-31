@@ -1,0 +1,3 @@
+• Kuoronuotit: jokaisella äänellä voi olla oma soittimensa, vaikka kaksi ääntä olisi samalla viivastolla.
+• Pehmeät varjot erottavat kortit ja painikkeet paremmin taustasta.
+• Kuoronuotteja korjattaessa näkyy nyt ääni, esimerkiksi ”Sopraano”, käden sijaan.

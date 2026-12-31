@@ -112,6 +112,7 @@
     <string name="move_earlier">앞으로</string>
     <string name="move_later">뒤로</string>
     <string name="other_hand">다른 손</string>
+    <string name="other_staff">다른 오선</string>
     <string name="edit_hint">음표를 길게 누른 채 위아래로 밀면 음높이가 바뀝니다. 오선의 빈 곳을 길게 누르면 그곳에 음표가 추가됩니다.</string>
     <string name="redo">다시 실행</string>
     <string name="measure_missing">%1$s: %2$s 부족</string>

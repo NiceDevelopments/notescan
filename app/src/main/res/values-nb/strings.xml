@@ -115,6 +115,7 @@
     <string name="move_earlier">Tidligere</string>
     <string name="move_later">Senere</string>
     <string name="other_hand">Annen hånd</string>
+    <string name="other_staff">Annen notelinje</string>
     <string name="edit_hint">Hold på en note og dra opp eller ned for å endre tonehøyden. Hold på et tomt sted i notesystemet for å legge til en note der.</string>
     <string name="redo">Gjør om</string>
     <string name="measure_missing">%1$s: %2$s mangler</string>

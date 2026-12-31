@@ -121,6 +121,7 @@
     <string name="move_earlier">Dříve</string>
     <string name="move_later">Později</string>
     <string name="other_hand">Druhá ruka</string>
+    <string name="other_staff">Druhá osnova</string>
     <string name="edit_hint">Podrž notu a posuň ji nahoru nebo dolů, tím změníš výšku. Podržením prázdného místa v osnově tam přidáš notu.</string>
     <string name="redo">Znovu</string>
     <string name="measure_missing">%1$s: chybí %2$s</string>

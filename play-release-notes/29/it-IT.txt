@@ -1,0 +1,3 @@
+• Partiture per coro: ogni voce può avere il proprio strumento, anche se due condividono un rigo.
+• Ombre morbide staccano meglio schede e pulsanti dallo sfondo.
+• Correggendo una partitura per coro ora è indicata la voce, ad esempio “Soprano”, invece della mano.

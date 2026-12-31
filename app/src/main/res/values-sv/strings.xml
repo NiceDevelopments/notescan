@@ -115,6 +115,7 @@
     <string name="move_earlier">Tidigare</string>
     <string name="move_later">Senare</string>
     <string name="other_hand">Andra handen</string>
+    <string name="other_staff">Andra notsystemet</string>
     <string name="edit_hint">Håll på en not och dra uppåt eller nedåt för att ändra tonhöjden. Håll på en tom plats i notsystemet för att lägga till en not där.</string>
     <string name="redo">Gör om</string>
     <string name="measure_missing">%1$s: %2$s saknas</string>

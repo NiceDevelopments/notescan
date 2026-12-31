@@ -121,6 +121,7 @@
     <string name="move_earlier">Wcześniej</string>
     <string name="move_later">Później</string>
     <string name="other_hand">Druga ręka</string>
+    <string name="other_staff">Druga pięciolinia</string>
     <string name="edit_hint">Przytrzymaj nutę i przesuń w górę lub w dół, aby zmienić jej wysokość. Przytrzymaj puste miejsce na pięciolinii, aby dodać tam nutę.</string>
     <string name="redo">Ponów</string>
     <string name="measure_missing">%1$s: brakuje %2$s</string>

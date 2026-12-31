@@ -1,0 +1,3 @@
+• Choir scores: each voice can have its own instrument, even when two share a staff.
+• Soft shadows make cards and buttons stand out better from the background.
+• When you correct a choir score, the app now names the voice, such as “Soprano”, instead of the hand.

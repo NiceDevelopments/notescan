@@ -1,0 +1,3 @@
+• Sborové noty: každý hlas může mít vlastní nástroj, i když jsou dva na jedné osnově.
+• Jemné stíny lépe oddělují karty a tlačítka od pozadí.
+• Při opravách sborových not se nyní zobrazuje hlas, například „Soprán“, místo ruky.

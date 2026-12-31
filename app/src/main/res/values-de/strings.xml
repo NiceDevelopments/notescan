@@ -120,6 +120,7 @@
     <string name="move_earlier">Früher</string>
     <string name="move_later">Später</string>
     <string name="other_hand">Andere Hand</string>
+    <string name="other_staff">Andere Notenzeile</string>
     <string name="edit_hint">Note gedrückt halten und nach oben oder unten ziehen ändert die Tonhöhe. Auf einer leeren Stelle im System gedrückt halten setzt dort eine Note.</string>
     <string name="redo">Wiederholen</string>
     <string name="measure_missing">%1$s: %2$s fehlt</string>

@@ -127,6 +127,7 @@
     <string name="move_earlier">أبكر</string>
     <string name="move_later">لاحقًا</string>
     <string name="other_hand">اليد الأخرى</string>
+    <string name="other_staff">المدرّج الآخر</string>
     <string name="edit_hint">اضغط مطولًا على نوتة واسحب لأعلى أو لأسفل لتغيير طبقتها. اضغط مطولًا على مكان فارغ في المدرج لإضافة نوتة هناك.</string>
     <string name="redo">إعادة</string>
     <string name="measure_missing">%1$s: ينقص %2$s</string>

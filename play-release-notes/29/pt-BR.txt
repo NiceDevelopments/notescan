@@ -1,0 +1,3 @@
+• Partituras de coro: cada voz pode ter seu próprio instrumento, mesmo quando duas dividem a pauta.
+• Sombras suaves destacam melhor os cartões e botões do fundo.
+• Ao corrigir uma partitura de coro, agora aparece a voz, por exemplo “Soprano”, em vez da mão.

@@ -49,6 +49,7 @@ fun PrimaryButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifie
     Row(
         modifier
             .heightIn(min = 56.dp)
+            .then(if (enabled) Modifier.lifted(RoundedCornerShape(28.dp), 2.dp) else Modifier)
             .clip(RoundedCornerShape(28.dp))
             .background(if (enabled) ink.accent else ink.raised)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)

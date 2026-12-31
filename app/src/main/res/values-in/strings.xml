@@ -112,6 +112,7 @@
     <string name="move_earlier">Lebih awal</string>
     <string name="move_later">Lebih akhir</string>
     <string name="other_hand">Tangan lain</string>
+    <string name="other_staff">Paranada lain</string>
     <string name="edit_hint">Tahan not lalu geser ke atas atau bawah untuk mengubah tinggi nadanya. Tahan tempat kosong di paranada untuk menambahkan not di sana.</string>
     <string name="redo">Ulangi</string>
     <string name="measure_missing">%1$s: kurang %2$s</string>

@@ -631,6 +631,7 @@ fun PieceScreen(
         if (!(landscape && selected != null)) Column(
             Modifier
                 .fillMaxWidth()
+                .sheetShadow(26.dp)
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .background(ink.surface)
                 .navigationBarsPadding()
@@ -753,7 +754,7 @@ fun PieceScreen(
 private fun PlayButton(playing: Boolean, ready: Boolean, onClick: () -> Unit) {
     val ink = LocalInk.current
     Box(
-        Modifier.size(64.dp).clip(CircleShape).background(if (ready) ink.accent else ink.raised).clickable(enabled = ready, onClick = onClick),
+        Modifier.size(64.dp).then(if (ready) Modifier.lifted(CircleShape, 2.dp) else Modifier).clip(CircleShape).background(if (ready) ink.accent else ink.raised).clickable(enabled = ready, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         // die Töne werden noch geladen
@@ -1217,8 +1218,17 @@ private fun PhotoArea(
     }
 }
 
+/** Wem das System gehört: Hand, benannte Stimme oder im Chorsatz „Sopran + Alt“; [part]: nur die obere bzw. untere Stimme darauf. */
 @Composable
-private fun staffLabel(staff: Int, score: Score): String = score.ensemble?.takeIf { e -> e.voices.any { it.staff == staff } }?.let { voiceName(it, staff) } ?: stringResource(when (staff) {
+private fun staffLabel(staff: Int, score: Score, singers: List<Divisi.Singer>, part: Int = 0): String {
+    val mine = singers.withIndex().filter { (_, g) -> g.staff == staff && g.bit != 0 && (part == 0 || part and g.bit != 0) }
+    // „Trompete 1+2“ bleibt, wie es gedruckt ist, solange beide gemeint sind
+    if (mine.isEmpty() || mine.size > 1 && score.ensemble != null) return staffName(staff, score)
+    return mine.map { (i, g) -> singerName(g, i) }.joinToString(" + ")
+}
+
+@Composable
+private fun staffName(staff: Int, score: Score): String = score.ensemble?.takeIf { e -> e.voices.any { it.staff == staff } }?.let { voiceName(it, staff) } ?: stringResource(when (staff) {
     0 -> R.string.right_hand_lower
     1 -> R.string.left_hand_lower
     score.below?.staff -> if (score.below.pedal) R.string.organ_pedal else R.string.bass_voice
@@ -1239,6 +1249,10 @@ private fun EditPanel(
 ) {
     val ink = LocalInk.current
     val note = chord.notes.getOrNull(noteIndex)
+    // Im Chorsatz gehört die Note einer Stimme, keiner Hand (Gideon 31.12.2026)
+    val singers = remember(score) { Divisi.singers(score) }
+    val owner = remember(score, chord.id, noteIndex) { Divisi.owners(score)[chord.id]?.let { it.getOrNull(noteIndex) ?: it.firstOrNull() } ?: 0 }
+    val choir = score.ensemble == null && 1 in score.staves && singers.isNotEmpty()
     // Panel wächst, schrumpft aber nicht: sonst springen Rückgängig & Co. auf dem Bildschirm, sobald Bilanzzeile oder
     // Umbruch wechseln, und der zweite Tipp trifft einen anderen Knopf (Fable-Prüfung 3)
     var tallest by remember { mutableStateOf(0) }
@@ -1258,7 +1272,7 @@ private fun EditPanel(
                 Text(
                     noteTypeLabel(chord.type, chord.dots > 0) +
                         (if (chord.notes.size > 1) " · " + pluralStringResource(R.plurals.chord_notes, chord.notes.size, chord.notes.size) else "") +
-                        " · " + staffLabel(chord.staff, score),
+                        " · " + staffLabel(chord.staff, score, singers, owner),
                     style = Type.label, color = ink.ink2,
                 )
             }
@@ -1298,7 +1312,7 @@ private fun EditPanel(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             IconAction(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.move_earlier), { onMove(-1) }, size = 44.dp, filled = true)
             IconAction(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.move_later), { onMove(1) }, size = 44.dp, filled = true)
-            if (note != null && chord.staff < 2 && (score.ensemble == null || 1 in score.staves)) SecondaryButton(stringResource(R.string.other_hand), Icons.Outlined.SwapVert, onOtherHand, Modifier.weight(1f))
+            if (note != null && chord.staff < 2 && (score.ensemble == null || 1 in score.staves)) SecondaryButton(stringResource(if (choir) R.string.other_staff else R.string.other_hand), Icons.Outlined.SwapVert, onOtherHand, Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
         // Gegenstücke nebeneinander: Ton dazu / Ton weg
@@ -1325,7 +1339,7 @@ private fun EditPanel(
         }
         // Warum der rote Punkt? Was im Takt fehlt bzw. zu viel ist, je Hand
         for ((staff, ticks) in balance) {
-            val hand = staffLabel(staff, score)
+            val hand = staffLabel(staff, score, singers)
             val amount = ScoreEdit.pieces(kotlin.math.abs(ticks)).map { (t, d) -> noteTypeLabel(t, d > 0) }.joinToString(" + ")
             Spacer(Modifier.height(6.dp))
             Text(

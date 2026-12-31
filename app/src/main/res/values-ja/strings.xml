@@ -112,6 +112,7 @@
     <string name="move_earlier">前へ</string>
     <string name="move_later">後ろへ</string>
     <string name="other_hand">反対の手</string>
+    <string name="other_staff">もう一方の五線</string>
     <string name="edit_hint">音符を長押しして上下にドラッグすると音の高さが変わります。五線の空いている場所を長押しすると、そこに音符を追加します。</string>
     <string name="redo">やり直す</string>
     <string name="measure_missing">%1$s：%2$sが足りません</string>

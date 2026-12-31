@@ -115,6 +115,7 @@
     <string name="move_earlier">Eerder</string>
     <string name="move_later">Later</string>
     <string name="other_hand">Andere hand</string>
+    <string name="other_staff">Andere notenbalk</string>
     <string name="edit_hint">Houd een noot vast en schuif omhoog of omlaag om de toonhoogte te veranderen. Houd een lege plek op de notenbalk vast om daar een noot toe te voegen.</string>
     <string name="redo">Opnieuw</string>
     <string name="measure_missing">%1$s: %2$s ontbreekt</string>

@@ -121,6 +121,7 @@
     <string name="move_earlier">Раньше</string>
     <string name="move_later">Позже</string>
     <string name="other_hand">Другая рука</string>
+    <string name="other_staff">Другой нотоносец</string>
     <string name="edit_hint">Удерживай ноту и веди вверх или вниз, чтобы изменить высоту. Удерживай пустое место на нотном стане, чтобы добавить туда ноту.</string>
     <string name="redo">Повторить</string>
     <string name="measure_missing">%1$s: не хватает: %2$s</string>

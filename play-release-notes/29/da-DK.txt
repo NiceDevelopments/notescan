@@ -1,0 +1,3 @@
+• Kornoder: hver stemme kan have sit eget instrument, også når to deler nodelinje.
+• Bløde skygger får kort og knapper til at skille sig bedre ud fra baggrunden.
+• Når du retter kornoder, vises nu stemmen, for eksempel “Sopran”, i stedet for hånden.

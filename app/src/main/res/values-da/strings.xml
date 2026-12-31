@@ -115,6 +115,7 @@
     <string name="move_earlier">Tidligere</string>
     <string name="move_later">Senere</string>
     <string name="other_hand">Anden hånd</string>
+    <string name="other_staff">Anden nodelinje</string>
     <string name="edit_hint">Hold på en node og træk op eller ned for at ændre tonehøjden. Hold på et tomt sted i nodesystemet for at tilføje en node der.</string>
     <string name="redo">Gentag</string>
     <string name="measure_missing">%1$s: %2$s mangler</string>

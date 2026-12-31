@@ -118,6 +118,7 @@
     <string name="move_earlier">Plus tôt</string>
     <string name="move_later">Plus tard</string>
     <string name="other_hand">Autre main</string>
+    <string name="other_staff">Autre portée</string>
     <string name="edit_hint">Maintiens une note et glisse vers le haut ou le bas pour changer sa hauteur. Maintiens un endroit vide de la portée pour y ajouter une note.</string>
     <string name="redo">Rétablir</string>
     <string name="measure_missing">%1$s : il manque %2$s</string>

@@ -115,6 +115,7 @@
     <string name="move_earlier">पहले</string>
     <string name="move_later">बाद में</string>
     <string name="other_hand">दूसरा हाथ</string>
+    <string name="other_staff">दूसरी स्वर-पंक्ति</string>
     <string name="edit_hint">किसी नोट को दबाए रखें और ऊपर या नीचे खिसकाकर उसकी ऊँचाई बदलें। स्टाफ़ पर किसी खाली जगह को दबाए रखकर वहाँ नोट जोड़ें।</string>
     <string name="redo">फिर से करें</string>
     <string name="measure_missing">%1$s: %2$s कम है</string>

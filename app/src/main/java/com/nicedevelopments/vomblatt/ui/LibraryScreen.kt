@@ -189,6 +189,7 @@ fun LibraryScreen(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .fadeAbove(ink.bg)
                 .background(ink.bg)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -236,7 +237,7 @@ private fun plain(t: String): String =
 private fun SearchField(query: String, onQuery: (String) -> Unit, onDone: () -> Unit) {
     val ink = LocalInk.current
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(24.dp)).background(ink.surface).heightIn(min = 48.dp).padding(start = 16.dp),
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).lifted(RoundedCornerShape(24.dp), 2.dp).clip(RoundedCornerShape(24.dp)).background(ink.surface).heightIn(min = 48.dp).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Search, null, tint = ink.ink2, modifier = Modifier.size(20.dp))
@@ -280,6 +281,7 @@ private fun PieceRow(p: PieceInfo, modifier: Modifier, selecting: Boolean, check
         modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
+            .lifted(RoundedCornerShape(18.dp))
             .clip(RoundedCornerShape(18.dp))
             .background(if (checked) ink.raised else ink.surface)
             .combinedClickable(
@@ -296,7 +298,7 @@ private fun PieceRow(p: PieceInfo, modifier: Modifier, selecting: Boolean, check
             )
         }
         Box(
-            Modifier.size(width = 56.dp, height = 72.dp).clip(RoundedCornerShape(10.dp)).background(ink.raised),
+            Modifier.size(width = 56.dp, height = 72.dp).lifted(RoundedCornerShape(10.dp), 2.dp).clip(RoundedCornerShape(10.dp)).background(ink.raised),
             contentAlignment = Alignment.Center,
         ) {
             thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
