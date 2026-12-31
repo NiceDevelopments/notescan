@@ -93,6 +93,27 @@ class DivisiTest {
         assertEquals(setOf(76, 60, 48), heard(setOf(alt), 8 * TPQ))
     }
 
+    @Test fun eigenesInstrumentJeStimme() {
+        val s = choir(); val all = Performance.build(s).notes
+        val g = Divisi.singers(s); val inst = listOf(Instrument.TRUMPET, Instrument.CLARINET, Instrument.HORN, Instrument.TUBA)
+        val snd = Sounds(parts = g.mapIndexed { i, x -> x.key to inst[i] }.toMap())
+        val n = snd.spread(all); val v = snd.voicing(n)
+        fun at(tick: Int, muted: Set<Int> = emptySet()) = n.indices.filter { n[it].tick == tick && !n[it].silent(muted) && v[it] >= 0 }.map { snd.of(n[it]) to v[it] }.toSet()
+        assertEquals(setOf(Instrument.TRUMPET to 72, Instrument.CLARINET to 67, Instrument.HORN to 60, Instrument.TUBA to 48), at(0))
+        // gekreuzt: Jede behält ihr Instrument
+        assertEquals(setOf(Instrument.TRUMPET to 67, Instrument.CLARINET to 72), at(4 * TPQ).filter { it.second > 60 }.toSet())
+        // der gemeinsame Ton klingt in beiden, bei stummem Alt nur in der Trompete
+        assertEquals(setOf(Instrument.TRUMPET to 72, Instrument.CLARINET to 72), at(12 * TPQ).filter { it.second > 60 }.toSet())
+        assertEquals(setOf(Instrument.TRUMPET to 72), at(12 * TPQ, setOf(g[1].key)).filter { it.second > 60 }.toSet())
+        assertEquals(n.map { it.tick }.sorted(), n.map { it.tick })
+        // zwei Bässe auf einer Zeile: Beide Linien bleiben, statt dass nur die tiefere spielt
+        val low = Sounds(parts = mapOf(g[2].key to Instrument.BASS, g[3].key to Instrument.BASS))
+        assertTrue(low.spread(all).let { x -> low.voicing(x).withIndex().all { (i, m) -> x[i].staff != 1 || m >= 0 } })
+        // ohne eigene Wahl alles wie bisher
+        assertTrue(Sounds().spread(all) === all)
+        assertEquals(all.map { it.midi }, Sounds().voicing(all).toList())
+    }
+
     @Test fun uebergebundenerGemeinsamerTon() {
         val s = choir()
         val ms = s.measures.toMutableList()

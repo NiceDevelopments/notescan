@@ -248,7 +248,7 @@
     <string name="sound_leadguitar">失真电吉他</string>
     <string name="sound_bass">电贝斯</string>
     <string name="both_hands">双手</string>
-    <string name="staves_separate">各谱表分别设置</string>
+    <string name="voices_separate">各声部分别设置</string>
     <string name="hands_separate">左右手分别设置</string>
     <string name="sound_g_keys">键盘乐器</string>
     <string name="sound_g_strings">弦乐器</string>

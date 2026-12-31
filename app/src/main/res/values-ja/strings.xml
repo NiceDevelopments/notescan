@@ -248,7 +248,7 @@
     <string name="sound_leadguitar">エレキギター（歪み）</string>
     <string name="sound_bass">エレキベース</string>
     <string name="both_hands">両手</string>
-    <string name="staves_separate">五線ごとに別々に</string>
+    <string name="voices_separate">パートごとに別々に</string>
     <string name="hands_separate">左右の手を別々に</string>
     <string name="sound_g_keys">鍵盤楽器</string>
     <string name="sound_g_strings">弦楽器</string>

@@ -256,7 +256,7 @@
     <string name="sound_leadguitar">Elgitar med vreng</string>
     <string name="sound_bass">Elbass</string>
     <string name="both_hands">Begge hender</string>
-    <string name="staves_separate">Notelinjene hver for seg</string>
+    <string name="voices_separate">Stemmene hver for seg</string>
     <string name="hands_separate">Hendene hver for seg</string>
     <string name="sound_g_keys">Tangenter</string>
     <string name="sound_g_strings">Strenger</string>

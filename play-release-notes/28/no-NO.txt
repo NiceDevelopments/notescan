@@ -1,0 +1,2 @@
+• Kornoter: hver stemme kan ha sitt eget instrument, også når to deler notelinje.
+• Sopran, alt, tenor og bass har store, like brede knapper. Håndknappene vises nå bare for pianonoter.

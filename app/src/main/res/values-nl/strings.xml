@@ -256,7 +256,7 @@
     <string name="sound_leadguitar">Vervormde gitaar</string>
     <string name="sound_bass">Basgitaar</string>
     <string name="both_hands">Beide handen</string>
-    <string name="staves_separate">Notenbalken apart</string>
+    <string name="voices_separate">Stemmen apart</string>
     <string name="hands_separate">Handen apart</string>
     <string name="sound_g_keys">Toetsen</string>
     <string name="sound_g_strings">Snaren</string>

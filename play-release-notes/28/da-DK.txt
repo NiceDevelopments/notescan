@@ -1,0 +1,2 @@
+• Kornoder: hver stemme kan have sit eget instrument, også når to deler nodelinje.
+• Sopran, alt, tenor og bas har store, lige brede knapper. Håndknapperne vises nu kun ved klavernoder.

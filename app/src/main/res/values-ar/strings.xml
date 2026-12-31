@@ -288,7 +288,7 @@
     <string name="sound_leadguitar">غيتار كهربائي مشوّه</string>
     <string name="sound_bass">غيتار باس كهربائي</string>
     <string name="both_hands">كلتا اليدين</string>
-    <string name="staves_separate">كل مدرّج على حدة</string>
+    <string name="voices_separate">كل صوت على حدة</string>
     <string name="hands_separate">كل يد على حدة</string>
     <string name="sound_g_keys">لوحات المفاتيح</string>
     <string name="sound_g_strings">الآلات الوترية</string>

@@ -67,7 +67,7 @@ data class Sounds(
     val band: Instrument? = null,
     /** Begleitung in ganzen Akkorden statt zerlegt. */
     val bandFull: Boolean = false,
-    /** Mehrstimmiger Satz: eigenes Instrument je Stimme (System). */
+    /** Mehrstimmiger Satz: eigenes Instrument je Stimme – unter der Nummer des Systems, bei zwei Stimmen auf einer Zeile unter [Divisi.key]. */
     val parts: Map<Int, Instrument> = emptyMap(),
 ) {
     fun of(staff: Int): Instrument = parts[staff] ?: when (staff) {
@@ -78,7 +78,26 @@ data class Sounds(
         else -> voice
     }
 
-    fun of(n: PlayNote): Instrument = if (n.drum) Instrument.DRUMS else of(n.staff)
+    /** Klang der oberen oder unteren Stimme ([part], siehe [PlayNote.part]) einer Notenzeile; singen beide, der der oberen. */
+    fun of(staff: Int, part: Int): Instrument =
+        if (part == 0) of(staff) else parts[Divisi.key(staff, if (part and Divisi.UPPER != 0) Divisi.UPPER else Divisi.LOWER)] ?: of(staff)
+
+    fun of(g: Divisi.Singer): Instrument = of(g.staff, g.bit)
+
+    fun of(n: PlayNote): Instrument = if (n.drum) Instrument.DRUMS else of(n.staff, n.part)
+
+    /** Hat auf dieser Notenzeile eine der beiden Stimmen ihr eigenes Instrument? */
+    private fun split(staff: Int) = Divisi.key(staff, Divisi.UPPER) in parts || Divisi.key(staff, Divisi.LOWER) in parts
+
+    /** Spielt [inst] auf dieser Notenzeile mit? */
+    fun plays(staff: Int, inst: Instrument): Boolean = if (split(staff)) inst == of(staff, Divisi.UPPER) || inst == of(staff, Divisi.LOWER) else inst == of(staff)
+
+    /** Die zu spielenden Töne: Einen gemeinsamen Ton zweier Stimmen mit verschiedenen Instrumenten spielt jedes für sich. */
+    fun spread(notes: List<PlayNote>): List<PlayNote> {
+        fun both(n: PlayNote) = n.part == (Divisi.UPPER or Divisi.LOWER) && !n.drum && of(n.staff, Divisi.UPPER) != of(n.staff, Divisi.LOWER)
+        if (parts.isEmpty() || notes.none(::both)) return notes
+        return notes.flatMap { if (both(it)) listOf(it.copy(part = Divisi.UPPER), it.copy(part = Divisi.LOWER)) else listOf(it) }
+    }
 
     /**
      * Lautstärke der Begleitung [notes] (Akkorde, Bass), abgestimmt auf die Melodie dieses Stücks: Aus Anschlag, Dauer und Dichte der Töne
@@ -105,11 +124,17 @@ data class Sounds(
      * Klingende Tonhöhe je Ton ([SILENT] = spielt nicht). Liegt eine Stimme zu hoch oder zu tief für das Instrument, wandert sie als
      * Ganzes um Oktaven; einzelne Ausreißer wandern allein.
      * Ein Bass spielt eine einzelne Linie: von zusammen klingenden Tönen nur den tiefsten, im Ganzen in seine Lage gesetzt.
+     * Haben zwei Stimmen auf einer Zeile eigene Instrumente, gilt das alles je Stimme.
      */
     fun voicing(notes: List<PlayNote>): IntArray {
         val out = IntArray(notes.size) { if (notes[it].drum) notes[it].midi.coerceIn(Drums.KEYS) else SILENT }
-        for ((staff, idx) in notes.indices.filter { !notes[it].drum }.groupBy { notes[it].staff }) {
-            val inst = of(staff)
+        val lines = notes.indices.filter { !notes[it].drum }.groupBy { notes[it].staff }.flatMap { (staff, idx) ->
+            if (!split(staff)) listOf(Triple(staff, 0, idx))
+            else listOf(Divisi.UPPER, Divisi.LOWER).map { bit -> Triple(staff, bit, idx.filter { notes[it].part.let { p -> p == 0 && bit == Divisi.UPPER || p and bit != 0 } }) }
+        }
+        for ((staff, bit, idx) in lines) {
+            if (idx.isEmpty()) continue
+            val inst = of(staff, bit)
             if (!inst.line || staff == BAND_BASS) {
                 // für ein paar Randtöne nicht das ganze Stück verlegen: je Oktave müssen über 5 % der Töne gewinnen
                 val shift = listOf(0, 12, -12, 24, -24).minBy { s -> idx.count { notes[it].midi + s !in inst.low..inst.high } + kotlin.math.abs(s) / 12 * (idx.size * 0.05 + 0.5) }

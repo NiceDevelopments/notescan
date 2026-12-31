@@ -125,30 +125,29 @@ private enum class Part { VOICE, ALL, RIGHT, LEFT, BAND, LINE }
 fun SoundDialog(score: Score, sounds: Sounds, onChange: (Sounds) -> Unit, onClose: () -> Unit) {
     val ink = LocalInk.current
     val hands = 1 in score.staves
-    var split by remember { mutableStateOf(hands && sounds.left != sounds.right) }
     var open by remember { mutableStateOf<Part?>(null) }
     // mehrstimmiger Satz: jede Stimme für sich
     val ens = score.ensemble
-    var line by remember { mutableStateOf(0) }
-    // Stehen zwei Stimmen auf einer Zeile, teilen sie sich das Instrument: „Sopran + Alt“
+    // … auch wenn zwei auf einer Notenzeile stehen (Gideon 31.12.2026: „4 verschiedene Spuren“, also vier Instrumente)
     val singers = remember(score) { Divisi.singers(score) }
-    @Composable fun row(staff: Int): String = ens?.line(staff)?.name?.ifEmpty { null } ?: singers.withIndex().filter { it.value.staff == staff }.map { (i, g) -> singerName(g, i) }.joinToString(" + ")
+    var singer by remember { mutableStateOf(0) }
     val choir = ens == null && hands && singers.isNotEmpty()
+    var split by remember { mutableStateOf(hands && (sounds.left != sounds.right || choir && singers.any { it.key in sounds.parts })) }
     @Composable fun name(part: Part): String? = when (part) {
         Part.VOICE -> stringResource((score.third ?: Third.MELODY).label)
         // nur ein Notensystem: keine Hände zu unterscheiden, der Fenstertitel sagt schon alles
         Part.ALL -> if (hands && !choir) stringResource(R.string.both_hands) else null
-        Part.RIGHT -> if (choir) row(0) else stringResource(R.string.right_hand)
-        Part.LEFT -> if (choir) row(1) else stringResource(R.string.left_hand)
+        Part.RIGHT -> stringResource(R.string.right_hand)
+        Part.LEFT -> stringResource(R.string.left_hand)
         Part.BAND -> stringResource(R.string.accompaniment)
-        Part.LINE -> row(line).ifEmpty { null }
+        Part.LINE -> singers.getOrNull(singer)?.let { singerName(it, singer) }
     }
-    fun now(part: Part) = when (part) { Part.VOICE -> sounds.voice; Part.LEFT -> sounds.left; Part.BAND -> sounds.band; Part.LINE -> sounds.of(line); else -> sounds.right }
+    fun now(part: Part) = when (part) { Part.VOICE -> sounds.voice; Part.LEFT -> sounds.left; Part.BAND -> sounds.band; Part.LINE -> sounds.of(singers[singer]); else -> sounds.right }
     fun pick(part: Part, i: Instrument?) = onChange(if (i == null) sounds.copy(band = null) else when (part) {
         Part.VOICE -> sounds.copy(voice = i)
         // Das Orgelpedal geht mit, solange es nicht eigens gewählt ist
         Part.ALL -> sounds.copy(right = i, left = i, voice = if (score.third == Third.PEDAL && sounds.voice == sounds.right) i else sounds.voice)
-        Part.LINE -> sounds.copy(parts = sounds.parts + (line to i))
+        Part.LINE -> sounds.copy(parts = sounds.parts + (singers[singer].key to i))
         Part.RIGHT -> sounds.copy(right = i)
         Part.LEFT -> sounds.copy(left = i)
         // gehaltene Klänge begleiten zuerst mit liegenden Akkorden, alles andere zerlegt
@@ -192,14 +191,18 @@ fun SoundDialog(score: Score, sounds: Sounds, onChange: (Sounds) -> Unit, onClos
                     if (score.third != null && !under) add(Part.VOICE)
                     if (ens != null && !hands) return@buildList
                     if (!hands && score.drumStaff(0)) return@buildList   // nur Schlagzeug: Der Klang steht fest
+                    if (split && choir) return@buildList   // je Stimme eine Zeile, siehe unten
                     if (split) { add(Part.RIGHT); add(Part.LEFT) } else add(Part.ALL)
                     if (under) add(Part.VOICE)
                 }
-                for (v in ens?.voices.orEmpty().filter { !score.drumStaff(it.staff) }) Choice(row(v.staff).ifEmpty { null }, stringResource(sounds.of(v.staff).label)) { line = v.staff; open = Part.LINE }
+                if (ens != null || choir && split) singers.forEachIndexed { i, g ->
+                    if (!score.drumStaff(g.staff)) Choice(singerName(g, i), stringResource(sounds.of(g).label)) { singer = i; open = Part.LINE }
+                }
                 for (p in parts) Choice(name(p), stringResource(now(p)!!.label)) { open = p }
-                if (hands) SettingsSwitch(stringResource(if (choir) R.string.staves_separate else R.string.hands_separate), split) { on ->
+                if (hands) SettingsSwitch(stringResource(if (choir) R.string.voices_separate else R.string.hands_separate), split) { on ->
                     split = on
-                    if (!on && sounds.left != sounds.right) onChange(sounds.copy(left = sounds.right))
+                    if (!on && choir) sounds.of(singers[0]).let { i -> onChange(sounds.copy(right = i, left = i, parts = sounds.parts - singers.map { it.key }.toSet())) }
+                    else if (!on && sounds.left != sounds.right) onChange(sounds.copy(left = sounds.right))
                 }
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.accompaniment), style = Type.item, color = ink.ink, modifier = Modifier.semantics { heading() })

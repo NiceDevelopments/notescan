@@ -262,7 +262,7 @@
     <string name="sound_leadguitar">Guitare saturée</string>
     <string name="sound_bass">Basse électrique</string>
     <string name="both_hands">Les deux mains</string>
-    <string name="staves_separate">Portées séparées</string>
+    <string name="voices_separate">Voix séparées</string>
     <string name="hands_separate">Mains séparées</string>
     <string name="sound_g_keys">Claviers</string>
     <string name="sound_g_strings">Cordes</string>

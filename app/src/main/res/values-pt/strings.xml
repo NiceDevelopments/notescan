@@ -262,7 +262,7 @@
     <string name="sound_leadguitar">Guitarra com distorção</string>
     <string name="sound_bass">Baixo elétrico</string>
     <string name="both_hands">Ambas as mãos</string>
-    <string name="staves_separate">Pautas separadas</string>
+    <string name="voices_separate">Vozes separadas</string>
     <string name="hands_separate">Mãos separadas</string>
     <string name="sound_g_keys">Teclados</string>
     <string name="sound_g_strings">Cordas</string>

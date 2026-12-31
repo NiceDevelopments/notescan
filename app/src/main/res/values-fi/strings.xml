@@ -256,7 +256,7 @@
     <string name="sound_leadguitar">Säröinen sähkökitara</string>
     <string name="sound_bass">Sähköbasso</string>
     <string name="both_hands">Molemmat kädet</string>
-    <string name="staves_separate">Viivastot erikseen</string>
+    <string name="voices_separate">Äänet erikseen</string>
     <string name="hands_separate">Kädet erikseen</string>
     <string name="sound_g_keys">Koskettimet</string>
     <string name="sound_g_strings">Kielisoittimet</string>

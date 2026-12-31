@@ -256,7 +256,7 @@
     <string name="sound_leadguitar">डिस्टॉर्शन गिटार</string>
     <string name="sound_bass">इलेक्ट्रिक बेस</string>
     <string name="both_hands">दोनों हाथ</string>
-    <string name="staves_separate">स्वर-पंक्तियाँ अलग-अलग</string>
+    <string name="voices_separate">स्वर-भाग अलग-अलग</string>
     <string name="hands_separate">हाथ अलग-अलग</string>
     <string name="sound_g_keys">कीबोर्ड वाद्य</string>
     <string name="sound_g_strings">तार वाद्य</string>

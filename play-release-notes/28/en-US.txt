@@ -1,0 +1,2 @@
+• Choir scores: each voice can have its own instrument, even when two share a staff.
+• Soprano, alto, tenor and bass have large buttons of equal width. “Left” and “Right” now appear only for piano music.

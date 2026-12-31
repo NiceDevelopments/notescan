@@ -248,7 +248,7 @@
     <string name="sound_leadguitar">กีตาร์ไฟฟ้าเสียงแตก</string>
     <string name="sound_bass">เบสไฟฟ้า</string>
     <string name="both_hands">สองมือ</string>
-    <string name="staves_separate">แยกบรรทัดห้าเส้น</string>
+    <string name="voices_separate">แยกแนวเสียง</string>
     <string name="hands_separate">แยกมือ</string>
     <string name="sound_g_keys">คีย์บอร์ด</string>
     <string name="sound_g_strings">เครื่องสาย</string>

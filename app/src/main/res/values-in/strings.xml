@@ -248,7 +248,7 @@
     <string name="sound_leadguitar">Gitar listrik distorsi</string>
     <string name="sound_bass">Bas elektrik</string>
     <string name="both_hands">Kedua tangan</string>
-    <string name="staves_separate">Paranada terpisah</string>
+    <string name="voices_separate">Suara terpisah</string>
     <string name="hands_separate">Tangan terpisah</string>
     <string name="sound_g_keys">Papan tuts</string>
     <string name="sound_g_strings">Dawai</string>

@@ -180,14 +180,15 @@ fun PieceScreen(
     /** Töne laden und an die Wiedergabe geben: erst die der ersten Takte, dann ist das Stück spielbereit; der Rest lädt weiter. */
     suspend fun applySounds(perf: Performance, snd: com.nicedevelopments.vomblatt.model.Sounds) = withContext(Dispatchers.IO) {
         val band = snd.band?.let { com.nicedevelopments.vomblatt.model.Accompaniment.build(s, perf, it, snd.bandFull) }.orEmpty()
-        val voicing = snd.voicing(perf.notes)
+        val notes = snd.spread(perf.notes)
+        val voicing = snd.voicing(notes)
         val soon = perf.tickOfMeasure(minOf(4, s.measures.size - 1)) + 1
-        val tones = perf.notes.indices.filter { voicing[it] >= 0 }.map { perf.notes[it].tick to (snd.of(perf.notes[it]) to voicing[it]) } +
+        val tones = notes.indices.filter { voicing[it] >= 0 }.map { notes[it].tick to (snd.of(notes[it]) to voicing[it]) } +
             band.map { it.tick to (snd.of(it.staff) to it.midi) }
         engine.bank.preload(tones.filter { it.first < soon }.map { it.second }.toSet())
         // inzwischen schon ein anderer Klang gewählt: dieser gilt nicht mehr
         kotlin.coroutines.coroutineContext.ensureActive()
-        engine.setSounds(snd, perf, band, snd.bandMix(perf.notes.filterIndexed { i, _ -> voicing[i] >= 0 }, band, s.tempo))
+        engine.setSounds(snd, perf, band, snd.bandMix(notes.filterIndexed { i, _ -> voicing[i] >= 0 }, band, s.tempo))
         ready = true
         engine.bank.preload(tones.map { it.second }.toSet())
         kotlin.coroutines.coroutineContext.ensureActive()
@@ -244,13 +245,11 @@ fun PieceScreen(
     val singers = remember(s) { Divisi.singers(s) }
     val chips = singers.size > 1 || ens != null && hasLeft
     var muted by remember { mutableStateOf(if (isPro) play.muted else emptySet()) }
-    // Vierstimmiger Satz auf zwei Systemen: Die Hand steht für ihre beiden Stimmen
+    // Vierstimmiger Satz auf zwei Systemen: Es singen Stimmen, keine Hände – dann gibt es nur deren Knöpfe (Gideon 31.12.2026)
     val choir = ens == null && hasLeft && singers.isNotEmpty()
-    fun handOn(staff: Int) = if (choir) singers.any { it.staff == staff && it.key !in muted } else if (staff == 1) left else right
+    val hands = hasLeft && !choir
     fun switchHand(staff: Int) {
-        val mine = singers.filter { it.staff == staff }.map { it.key }.toSet()
-        if (choir) { if (!handOn(staff)) muted = muted - mine else if (handOn(1 - staff)) muted = muted + mine }
-        else if (staff == 1) { if (right || !left) left = !left } else if (left || !right) right = !right
+        if (staff == 1) { if (right || !left) left = !left } else if (left || !right) right = !right
     }
     var tuning by remember { mutableIntStateOf(if (isPro) play.tuning else 0) }
     LaunchedEffect(tuning) { engine.tuning = tuning }
@@ -264,7 +263,7 @@ fun PieceScreen(
     }
     var metro by remember { mutableStateOf(false) }
     LaunchedEffect(muted) { engine.muted = muted }
-    LaunchedEffect(right, left, voice, metro) { engine.playRight = right; engine.playLeft = left; engine.playVoice = voice; engine.metronome = metro }
+    LaunchedEffect(right, left, voice, metro, choir) { engine.playRight = right || choir; engine.playLeft = left || choir; engine.playVoice = voice; engine.metronome = metro }
     var loop by remember { mutableStateOf<IntRange?>(null) }
     var loopPick by remember { mutableStateOf<Int?>(null) } // -1: Anfang wählen, sonst gewählter Anfang
     LaunchedEffect(loop, perf) {
@@ -386,7 +385,12 @@ fun PieceScreen(
         save(ns)
     }
     fun preview(chordId: Long, noteIndex: Int, sc: Score = s) {
-        sc.chordById(chordId)?.second?.notes?.getOrNull(noteIndex)?.let { engine.preview(it, sc.chordById(chordId)!!.second.staff) }
+        sc.chordById(chordId)?.second?.let { c ->
+            c.notes.getOrNull(noteIndex)?.let { n ->
+                val same = perf.notes.filter { it.chordId == chordId }   // im Klang der Stimme, der die Note gehört
+                engine.preview(n, c.staff, (same.firstOrNull { it.midi == n.key } ?: same.firstOrNull())?.part ?: 0)
+            }
+        }
     }
     /** Änderung, nach der die Auswahl dem Ton folgen soll (Tonhöhe, Oktave, andere Hand …). */
     fun editFollow(f: (Score) -> Pair<Score, Pair<Long, Int>?>) {
@@ -644,7 +648,7 @@ fun PieceScreen(
                         )
                         if (chips) VoiceChips(singers, muted, !isPro, hands = ens != null && hasLeft && (right || left)) { pro.require { muted = it } }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (hasLeft) HandToggle(left = true, locked = !isPro, on = handOn(1), color = ink.leftHand) { pro.require { switchHand(1) } }
+                            if (hands) HandToggle(left = true, locked = !isPro, on = left, color = ink.leftHand) { pro.require { switchHand(1) } }
                             IconAction(Icons.Outlined.SkipPrevious, stringResource(R.string.to_start), { toStart() }, size = 40.dp)
                             Timeline(pos, perf.totalTicks, Modifier.weight(1f)) { t -> jumpTo(t) }
                             s.third?.let { VoiceToggle(it, voice, locked = !isPro) { pro.require { voice = !voice } } }
@@ -652,7 +656,7 @@ fun PieceScreen(
                             ToggleTile(Icons.Outlined.Repeat, stringResource(R.string.loop), loop != null || loopPick != null, { toggleLoop() }, locked = !isPro)
                             PlayButton(playing, ready) { if (playing) engine.pause() else engine.play() }
                             ToggleTile(Icons.Outlined.Timer, stringResource(R.string.metronome), metro, { pro.require { metro = !metro } }, locked = !isPro)
-                            if (hasLeft) HandToggle(left = false, locked = !isPro, on = handOn(0), color = ink.accent) { pro.require { switchHand(0) } }
+                            if (hands) HandToggle(left = false, locked = !isPro, on = right, color = ink.accent) { pro.require { switchHand(0) } }
                         }
                     }
                 } else {
@@ -670,20 +674,20 @@ fun PieceScreen(
                             TempoStepper(tempo, sheetTempo = s.tempo, allowed = { pro.require(it) }) { t -> if (t != tempo) pro.require { tempo = t } }
                         }
                         if (chips) VoiceChips(singers, muted, !isPro, hands = ens != null && hasLeft && (right || left)) { pro.require { muted = it } }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(if (chips) 10.dp else 6.dp))
                         if (loopPick != null) {
                             Text(
                                 if (loopPick == -1) stringResource(R.string.loop_pick_first) else stringResource(R.string.loop_pick_last),
                                 style = Type.label, color = ink.accent, modifier = Modifier.padding(bottom = 6.dp),
                             )
                         }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (hands) Arrangement.SpaceBetween else Arrangement.SpaceEvenly) {
                             // Wie am Klavier: linke Hand links, rechte Hand rechts – Farben wie auf der Klaviatur.
-                            if (hasLeft) HandToggle(left = true, locked = !isPro, on = handOn(1), color = ink.leftHand) { pro.require { switchHand(1) } }
+                            if (hands) HandToggle(left = true, locked = !isPro, on = left, color = ink.leftHand) { pro.require { switchHand(1) } }
                             ToggleTile(Icons.Outlined.Repeat, stringResource(R.string.loop), loop != null || loopPick != null, { toggleLoop() }, locked = !isPro)
                             PlayButton(playing, ready) { if (playing) engine.pause() else engine.play() }
                             ToggleTile(Icons.Outlined.Timer, stringResource(R.string.metronome), metro, { pro.require { metro = !metro } }, locked = !isPro)
-                            if (hasLeft) HandToggle(left = false, locked = !isPro, on = handOn(0), color = ink.accent) { pro.require { switchHand(0) } }
+                            if (hands) HandToggle(left = false, locked = !isPro, on = right, color = ink.accent) { pro.require { switchHand(0) } }
                         }
                     }
                 }
@@ -809,26 +813,40 @@ private fun VoiceToggle(third: com.nicedevelopments.vomblatt.model.Third, on: Bo
 @Composable
 private fun VoiceChips(singers: List<Divisi.Singer>, muted: Set<Int>, locked: Boolean, hands: Boolean, onChange: (Set<Int>) -> Unit) {
     val ink = LocalInk.current
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        singers.forEachIndexed { i, g ->
-            val on = g.key !in muted
-            // Eine Stimme bleibt immer an
-            val last = on && !hands && singers.count { it.key !in muted } <= 1
-            Row(
-                Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) ink.accentSoft else ink.bg.copy(alpha = 0f))
-                    .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { if (!last) onChange(if (on) muted + g.key else muted - g.key) }
-                    .heightIn(min = 44.dp).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(if (on) Icons.Outlined.MusicNote else Icons.Outlined.MusicOff, null, tint = if (on) ink.accent else ink.ink2, modifier = Modifier.size(18.dp))
-                    if (locked) LockMark()
+    val names = singers.mapIndexed { i, g -> singerName(g, i) }
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        // Alle gleich breit über die ganze Zeile; bei langen Namen nach Bedarf; passt auch das nicht, lässt sich die Reihe schieben
+        val need = with(androidx.compose.ui.platform.LocalDensity.current) { names.map { measurer.measure(it, Type.label, maxLines = 1).size.width.toDp() + CHIP_REST } }
+        val room = maxWidth - CHIP_GAP * (singers.size - 1)
+        val even = need.max() * singers.size <= room
+        val fits = even || need.fold(0.dp) { a, b -> a + b } <= room
+        Row(if (fits) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
+            singers.forEachIndexed { i, g ->
+                val on = g.key !in muted
+                // Eine Stimme bleibt immer an
+                val last = on && !hands && singers.count { it.key !in muted } <= 1
+                Row(
+                    (if (fits) Modifier.weight(if (even) 1f else need[i].value) else Modifier)
+                        .clip(RoundedCornerShape(14.dp)).background(if (on) ink.accentSoft else ink.bg.copy(alpha = 0f))
+                        .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { if (!last) onChange(if (on) muted + g.key else muted - g.key) }
+                        .heightIn(min = 44.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(if (on) Icons.Outlined.MusicNote else Icons.Outlined.MusicOff, null, tint = if (on) ink.accent else ink.ink2, modifier = Modifier.size(18.dp))
+                        if (locked) LockMark()
+                    }
+                    Text(names[i], style = Type.label, color = if (on) ink.accent else ink.ink2, maxLines = 1)
                 }
-                Text(singerName(g, i), style = Type.label, color = if (on) ink.accent else ink.ink2, maxLines = 1)
             }
         }
     }
 }
+
+private val CHIP_GAP = 6.dp
+/** Rand, Symbol und Abstand neben dem Namen, ein Hauch Luft gegen Rundung. */
+private val CHIP_REST = 41.dp
 
 /** Zahl der Takte, wie sie im Notenbild gezählt werden (ein Auftakt zählt nicht). */
 private fun barCount(s: Score): Int = s.numbers.lastOrNull()?.takeIf { it > 0 } ?: s.measures.size

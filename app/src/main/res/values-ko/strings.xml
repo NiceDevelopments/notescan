@@ -248,7 +248,7 @@
     <string name="sound_leadguitar">디스토션 기타</string>
     <string name="sound_bass">베이스 기타</string>
     <string name="both_hands">양손</string>
-    <string name="staves_separate">오선별로 따로</string>
+    <string name="voices_separate">성부별로 따로</string>
     <string name="hands_separate">양손 따로</string>
     <string name="sound_g_keys">건반 악기</string>
     <string name="sound_g_strings">현악기</string>

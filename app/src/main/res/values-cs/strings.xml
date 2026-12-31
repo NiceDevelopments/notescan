@@ -272,7 +272,7 @@
     <string name="sound_leadguitar">Zkreslená kytara</string>
     <string name="sound_bass">Baskytara</string>
     <string name="both_hands">Obě ruce</string>
-    <string name="staves_separate">Osnovy zvlášť</string>
+    <string name="voices_separate">Hlasy zvlášť</string>
     <string name="hands_separate">Ruce zvlášť</string>
     <string name="sound_g_keys">Klávesové</string>
     <string name="sound_g_strings">Strunné</string>

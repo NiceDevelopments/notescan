@@ -263,7 +263,7 @@
     <string name="sound_leadguitar">E-Gitarre verzerrt</string>
     <string name="sound_bass">E-Bass</string>
     <string name="both_hands">Beide Hände</string>
-    <string name="staves_separate">Notenzeilen getrennt</string>
+    <string name="voices_separate">Stimmen getrennt</string>
     <string name="hands_separate">Hände getrennt</string>
     <string name="sound_g_keys">Tasten</string>
     <string name="sound_g_strings">Saiten</string>

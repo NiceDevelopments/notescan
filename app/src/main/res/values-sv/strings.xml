@@ -256,7 +256,7 @@
     <string name="sound_leadguitar">Distad elgitarr</string>
     <string name="sound_bass">Elbas</string>
     <string name="both_hands">Båda händerna</string>
-    <string name="staves_separate">Notsystemen var för sig</string>
+    <string name="voices_separate">Stämmorna var för sig</string>
     <string name="hands_separate">Händerna var för sig</string>
     <string name="sound_g_keys">Klaviatur</string>
     <string name="sound_g_strings">Strängar</string>

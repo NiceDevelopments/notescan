@@ -1,0 +1,2 @@
+• Körnoter: varje stämma kan ha sitt eget instrument, även när två delar notsystem.
+• Sopran, alt, tenor och bas har stora, lika breda knappar. Handknapparna visas nu bara för pianonoter.

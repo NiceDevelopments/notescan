@@ -272,7 +272,7 @@
     <string name="sound_leadguitar">Электрогитара с перегрузом</string>
     <string name="sound_bass">Бас-гитара</string>
     <string name="both_hands">Обе руки</string>
-    <string name="staves_separate">Нотоносцы раздельно</string>
+    <string name="voices_separate">Голоса раздельно</string>
     <string name="hands_separate">Руки раздельно</string>
     <string name="sound_g_keys">Клавишные</string>
     <string name="sound_g_strings">Струнные</string>

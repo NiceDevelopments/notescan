@@ -1,0 +1,2 @@
+• Partiture per coro: ogni voce può avere il proprio strumento, anche se due condividono un rigo.
+• Soprano, contralto, tenore e basso hanno pulsanti grandi della stessa larghezza. I pulsanti delle mani compaiono solo per il pianoforte.

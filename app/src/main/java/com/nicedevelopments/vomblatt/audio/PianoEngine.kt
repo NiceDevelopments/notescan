@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import com.nicedevelopments.vomblatt.model.Divisi
 import com.nicedevelopments.vomblatt.model.Drums
 import com.nicedevelopments.vomblatt.model.Instrument
 import com.nicedevelopments.vomblatt.model.Performance
@@ -43,7 +44,8 @@ class PianoEngine(context: Context) {
     private var tick = 0.0
     private var nextIdx = 0
     @Volatile private var sounds = Sounds()
-    /** Klingende Tonhöhe je Ton von [perf] mit den Klängen [sounds]. */
+    /** Die Töne von [perf], wie die Klänge [sounds] sie spielen ([Sounds.spread]); [voicing]: klingende Tonhöhe dazu. */
+    private var played: List<PlayNote> = emptyList()
     private var voicing = IntArray(0)
     private var band: List<PlayNote> = emptyList()
     /** Lautstärke der Begleitung: Akkorde, Bass ([Sounds.bandMix]). */
@@ -134,7 +136,7 @@ class PianoEngine(context: Context) {
     /** Neues Stück: von vorn. [keep]: dasselbe Stück nach einer Korrektur – Stelle und Wiedergabe laufen weiter. */
     fun setPerformance(p: Performance, keep: Boolean = false, at: Int? = null) = post {
         countIn = 0
-        voicing = sounds.voicing(p.notes); band = emptyList()
+        played = sounds.spread(p.notes); voicing = sounds.voicing(played); band = emptyList()
         if (keep && perf != null) {
             val was = playingFlag
             // Vorhörtöne (staff −1) der Korrektur klingen aus, nur die alte Fassung verstummt
@@ -153,11 +155,12 @@ class PianoEngine(context: Context) {
 
     /** Klänge und Begleitung für das Stück [p]; gilt ab dem nächsten Ton, die Wiedergabe läuft weiter. */
     fun setSounds(s: Sounds, p: Performance, accompaniment: List<PlayNote>, mix: Pair<Float, Float>) {
-        val v = s.voicing(p.notes)
+        val notes = s.spread(p.notes); val v = s.voicing(notes)
         post {
             if (perf !== p) return@post
-            for (o in voices) if (o.active && (o.staff >= Sounds.BAND_CHORDS || o.staff >= 0 && s.of(o.staff) != sounds.of(o.staff))) o.release(0.08)
-            sounds = s; voicing = v; band = accompaniment; bandMix = mix
+            for (o in voices) if (o.active && (o.staff >= Sounds.BAND_CHORDS || o.staff >= 0 && o.inst != Instrument.DRUMS && !s.plays(o.staff, o.inst))) o.release(0.08)
+            if (notes.size != played.size) nextIdx = firstFrom(notes, tick)
+            played = notes; sounds = s; voicing = v; band = accompaniment; bandMix = mix
             nextBand = firstFrom(band, tick)
         }
     }
@@ -185,17 +188,17 @@ class PianoEngine(context: Context) {
     fun seek(t: Int) = post { countIn = 0; stopAll(fast = true); seekInternal(t.toDouble()) }
 
     /** Einzelnen Ton sofort anspielen, z. B. beim Antippen einer Note. */
-    fun preview(note: com.nicedevelopments.vomblatt.model.Note, staff: Int = 0, velocity: Int = 80, seconds: Double = 0.9) = post {
-        val inst = if (note.drum > 0) Instrument.DRUMS else sounds.of(staff)
+    fun preview(note: com.nicedevelopments.vomblatt.model.Note, staff: Int = 0, part: Int = 0, velocity: Int = 80, seconds: Double = 0.9) = post {
+        val inst = if (note.drum > 0) Instrument.DRUMS else sounds.of(staff, part)
         startNote(inst, if (note.drum > 0) note.drum else Sounds.fit(note.key, inst), velocity, endTick = Double.NaN, staff = -1, releaseAfterFrames = (seconds * sr).toInt(), cents = note.micro * 50)
     }
 
     /** Lädt die Aufnahme für [referenceTone] – sonst bliebe der erste Vergleichston stumm. Nicht im Audio-Thread aufrufen. */
-    fun prepareReference() { val inst = sounds.of(0); bank.preload(setOf(inst to Sounds.fit(69, inst))) }
+    fun prepareReference() { val inst = sounds.of(0, Divisi.UPPER); bank.preload(setOf(inst to Sounds.fit(69, inst))) }
 
     /** Vergleichston a′ im Klang des Stücks, zum Feinstimmen ohne laufende Wiedergabe. */
     fun referenceTone() = post {
-        val inst = sounds.of(0)
+        val inst = sounds.of(0, Divisi.UPPER)
         startNote(inst, Sounds.fit(69, inst), 80, endTick = Double.NaN, staff = -1, releaseAfterFrames = (1.4 * sr).toInt())
     }
 
@@ -317,7 +320,7 @@ class PianoEngine(context: Context) {
             val lp = loop
             // Was genau am Schleifenende beginnt, gehört schon zum nächsten Takt: Es klänge sonst bei jedem Rücksprung kurz an
             val edge = if (lp != null) minOf(end, lp.last.toDouble()) else end
-            val notes = p.notes
+            val notes = played
             while (nextPedal < p.pedals.size && p.pedals[nextPedal].tick < edge) {
                 when (p.pedals[nextPedal++].type) {
                     com.nicedevelopments.vomblatt.model.PedalType.DOWN -> pedalDown = true
@@ -369,7 +372,7 @@ class PianoEngine(context: Context) {
     private fun seekInternal(t: Double) {
         val p = perf ?: return
         tick = t.coerceIn(0.0, p.totalTicks.toDouble())
-        nextIdx = firstFrom(p.notes, tick)
+        nextIdx = firstFrom(played, tick)
         nextBand = firstFrom(band, tick)
         var pl = 0
         while (pl < p.pedals.size && p.pedals[pl].tick < tick) pl++

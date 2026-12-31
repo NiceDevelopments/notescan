@@ -274,7 +274,7 @@
     <string name="sound_leadguitar">Distorted guitar</string>
     <string name="sound_bass">Electric bass</string>
     <string name="both_hands">Both hands</string>
-    <string name="staves_separate">Staves separately</string>
+    <string name="voices_separate">Voices separately</string>
     <string name="hands_separate">Hands separately</string>
     <string name="sound_g_keys">Keyboards</string>
     <string name="sound_g_strings">Strings</string>

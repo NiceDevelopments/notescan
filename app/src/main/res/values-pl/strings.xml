@@ -272,7 +272,7 @@
     <string name="sound_leadguitar">Gitara przesterowana</string>
     <string name="sound_bass">Gitara basowa</string>
     <string name="both_hands">Obie ręce</string>
-    <string name="staves_separate">Pięciolinie osobno</string>
+    <string name="voices_separate">Głosy osobno</string>
     <string name="hands_separate">Ręce osobno</string>
     <string name="sound_g_keys">Klawiszowe</string>
     <string name="sound_g_strings">Strunowe</string>
