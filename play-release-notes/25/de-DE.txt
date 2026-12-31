@@ -1,0 +1,5 @@
+• Noten für B-, Es- oder F-Instrumente: Die App kennt jetzt weit mehr Instrumentnamen in über 20 Sprachen und spielt die richtige Tonhöhe.
+• Über den Noten steht, was erkannt wurde („Notiert für B“). Antippen, um es zu ändern oder abzuschalten.
+• Tempoangaben wie „♩ = ca. 94“ werden zuverlässiger übernommen.
+• Formteile wie A, B, C gelten seltener als Akkorde.
+• Besseres Lesen gilt für neu fotografierte Noten.

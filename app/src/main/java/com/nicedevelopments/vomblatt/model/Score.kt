@@ -408,7 +408,7 @@ data class Score(
                 val s = shifts[c.staff] ?: return@map c
                 c.copy(notes = c.notes.map { if (it.drum > 0) it else it.copy(pitch = s.written(it.pitch, m.fifths)) }, graces = c.graces.map { g -> g.map { s.written(it, m.fifths) } })
             })
-        })
+        }, chordSymbols = if (ensemble!!.lines.size == 1) Transpose.chords(chordSymbols, measures, ensemble.lines[0].shift, sounding = false) else chordSymbols)
     }
 
     /** Fortlaufende notierte Position (Ticks ab Stückbeginn, ohne Wiederholungen). */

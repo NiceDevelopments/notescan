@@ -6,7 +6,7 @@ import org.json.JSONObject
 /** Speicherformat für bearbeitete Stücke. Bewusst schlicht und verlustfrei für das App-Modell. */
 object ScoreJson {
     /** 2 = mit Dynamik, Bögen, Verzierungen, Triolen, Vorschlägen, Volta, 8va; 3 = Schlüsselwechsel im Takt; 4 = Auftakte; 5 = Liedtext; 6 = System unter dem Klavier; 7 = mehrstimmige Sätze; 8 = feineres Zeitraster („tpq“), weitere Notationszeichen. */
-    const val VERSION = 8
+    const val VERSION = 9
 
     fun version(text: String): Int = runCatching { JSONObject(text).optInt("v", 1) }.getOrDefault(1)
 
@@ -211,7 +211,7 @@ object ScoreJson {
         val lyrics = if (ls == null) emptyList() else (0 until ls.length()).map { i ->
             ls.getJSONArray(i).let { Lyric(it.getInt(0), it.getInt(1) * tk, it.getInt(2), it.getString(3), it.getBoolean(4)) }
         }
-        return Score(o.getString("title"), o.getInt("tempo"), measures, pedals, dynamics, slurs, words, harm, pins, lyrics,
+        val score = Score(o.getString("title"), o.getInt("tempo"), measures, pedals, dynamics, slurs, words, harm, pins, lyrics,
             o.optJSONObject("below")?.let { Below(it.getInt("st"), it.getBoolean("ped")) },
             o.optJSONObject("ens")?.let { e ->
                 val lines = e.getJSONArray("lines"); val groups = e.getJSONArray("groups")
@@ -222,6 +222,9 @@ object ScoreJson {
                     (0 until groups.length()).map { i -> groups.getJSONArray(i).let { PartGroup(it.getInt(0), it.getInt(1), it.getBoolean(2), it.getBoolean(3), it.getBoolean(4)) } },
                 )
             }, spans, figures = figures, oneLine = oneLine)
+        // Bis Version 8 standen die Akkordsymbole einer transponierenden Einzelstimme notiert statt klingend in der Datei
+        val alone = score.ensemble?.lines?.singleOrNull()?.shift
+        return if (o.optInt("v", 1) < 9 && alone != null) score.copy(chordSymbols = Transpose.chords(harm, measures, alone, sounding = true)) else score
     }
 
     /** Vor den Nachschlägen und Vorschlag-Akkorden stand hier nur [Stufe, Oktave, Vorzeichen]. */

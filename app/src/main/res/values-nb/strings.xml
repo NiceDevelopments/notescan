@@ -209,6 +209,16 @@
     <string name="export_pdf_desc">Notene som PDF i A4, til å skrive ut eller sende.</string>
     <string name="export_musicxml_desc">MusicXML-fil for noteprogrammer som MuseScore.</string>
     <string name="transpose">Transponer</string>
+    <string name="written_for">Notert for …</string>
+    <string name="written_for_key">Notert for %1$s</string>
+    <string name="as_written">Klinger som notert</string>
+    <string name="written_for_desc">Notene står som de er, bare klangen endres: En notert C klinger som den valgte tonen.</string>
+    <string name="all_voices">Alle stemmer</string>
+    <string name="ex_tenorsax">Tenorsaksofon</string>
+    <string name="ex_bassclarinet">Bassklarinett</string>
+    <string name="ex_baritonesax">Barytonsaksofon</string>
+    <string name="ex_smallclarinet">Liten klarinett</string>
+    <string name="ex_altoflute">Altfløyte</string>
     <string name="semitones">Halvtoner</string>
     <string name="fine_tuning">Finstemming</string>
     <string name="cents">Cent</string>

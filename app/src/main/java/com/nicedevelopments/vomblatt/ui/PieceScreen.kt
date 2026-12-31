@@ -316,6 +316,7 @@ fun PieceScreen(
     var export by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var transposing by remember { mutableStateOf(false) }
+    var tunedFor by remember { mutableStateOf(false) }
     var choosingSound by remember { mutableStateOf(false) }
     var explained by remember { mutableStateOf(false) }
     // Zurück schließt zuerst die Korrektur bzw. die Schleifenwahl
@@ -519,6 +520,8 @@ fun PieceScreen(
                     DropdownMenuItem(text = { Text(stringResource(R.string.rename), style = Type.body) }, onClick = { menu = false; renaming = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.sound), style = Type.body) }, onClick = { menu = false; pro.require { choosingSound = true } })
                     DropdownMenuItem(text = { Text(stringResource(R.string.transpose), style = Type.body) }, onClick = { menu = false; pro.require { transposing = true } })
+                    // Trompete, Horn, Saxophon …: Die Noten klingen anders, als sie dastehen. Eine Korrektur, deshalb frei; beim Klavier gibt es sie nicht
+                    if (remember(s) { com.nicedevelopments.vomblatt.model.PartNames.tunable(s) }) DropdownMenuItem(text = { Text(stringResource(R.string.written_for), style = Type.body) }, onClick = { menu = false; tunedFor = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.export), style = Type.body) }, onClick = { menu = false; pro.require { export = true } })
                     if (remember(info.id, added) { info.clean.exists() }) DropdownMenuItem(
                         text = { Text(if (showClean) stringResource(R.string.show_original_photo) else stringResource(R.string.brighten_photo), style = Type.body) },
@@ -535,6 +538,9 @@ fun PieceScreen(
                 }
             }
         }
+
+        // Quer ist die Höhe knapp: Dort steht dasselbe im Menü
+        if (!landscape) WrittenForChip(s, Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) { tunedFor = true }
 
         // Inhalt
         Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -712,6 +718,10 @@ fun PieceScreen(
         onChanged = { engine.withCountIn = app.getBoolean("countIn", false); dynamicLines = app.getInt("lineMode", 0) == 1 },
     ) { settings = false }
     if (choosingSound) SoundDialog(s, sounds, { sounds = it }) { choosingSound = false }
+    if (tunedFor) WrittenForDialog(s, { tunedFor = false }) { staff, shift ->
+        tunedFor = false
+        edit { com.nicedevelopments.vomblatt.model.PartNames.retune(it, staff, shift) }
+    }
     LaunchedEffect(transposing) { if (transposing) withContext(Dispatchers.IO) { engine.prepareReference() } }
     if (transposing) TransposeDialog(
         s, tuning,

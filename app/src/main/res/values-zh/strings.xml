@@ -202,6 +202,16 @@
     <string name="export_pdf_desc">将乐谱导出为 A4 的 PDF，可打印或发送。</string>
     <string name="export_musicxml_desc">适用于 MuseScore 等制谱软件的 MusicXML 文件。</string>
     <string name="transpose">移调</string>
+    <string name="written_for">记谱调性…</string>
+    <string name="written_for_key">记谱调性：%1$s</string>
+    <string name="as_written">按记谱发声</string>
+    <string name="written_for_desc">音符保持不变，只改变声音：写作 C 的音听起来就是所选的音。</string>
+    <string name="all_voices">所有声部</string>
+    <string name="ex_tenorsax">次中音萨克斯</string>
+    <string name="ex_bassclarinet">低音单簧管</string>
+    <string name="ex_baritonesax">上低音萨克斯</string>
+    <string name="ex_smallclarinet">小单簧管</string>
+    <string name="ex_altoflute">中音长笛</string>
     <string name="semitones">半音</string>
     <string name="fine_tuning">微调音高</string>
     <string name="cents">音分</string>

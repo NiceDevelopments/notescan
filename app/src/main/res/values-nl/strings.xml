@@ -209,6 +209,16 @@
     <string name="export_pdf_desc">De bladmuziek als pdf op A4, om af te drukken of te versturen.</string>
     <string name="export_musicxml_desc">MusicXML-bestand voor notatieprogramma’s zoals MuseScore.</string>
     <string name="transpose">Transponeren</string>
+    <string name="written_for">Genoteerd voor …</string>
+    <string name="written_for_key">Genoteerd voor %1$s</string>
+    <string name="as_written">Klinkt zoals genoteerd</string>
+    <string name="written_for_desc">De noten blijven zoals ze zijn, alleen de klank verandert: een genoteerde C klinkt als de gekozen toon.</string>
+    <string name="all_voices">Alle stemmen</string>
+    <string name="ex_tenorsax">Tenorsaxofoon</string>
+    <string name="ex_bassclarinet">Basklarinet</string>
+    <string name="ex_baritonesax">Baritonsaxofoon</string>
+    <string name="ex_smallclarinet">Kleine klarinet</string>
+    <string name="ex_altoflute">Altfluit</string>
     <string name="semitones">Halve tonen</string>
     <string name="fine_tuning">Fijnstemming</string>
     <string name="cents">Cent</string>

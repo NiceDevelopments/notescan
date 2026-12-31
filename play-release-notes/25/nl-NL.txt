@@ -1,0 +1,5 @@
+• Bladmuziek voor Bes-, Es- of F-instrumenten: de app kent nu veel meer instrumentnamen in ruim 20 talen en speelt de juiste toonhoogte.
+• Een regel boven de noten toont wat is herkend. Tik erop om het te wijzigen of uit te zetten.
+• Tempo’s als ‘♩ = ca. 94’ worden betrouwbaarder gelezen.
+• Sectieletters A, B, C worden minder vaak voor akkoorden aangezien.
+• Beter lezen geldt voor nieuw gefotografeerde bladmuziek.

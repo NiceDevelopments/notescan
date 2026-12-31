@@ -1,0 +1,5 @@
+• Music for B♭, E♭ or F instruments: the app now knows many more instrument names in over 20 languages and plays the correct pitch.
+• A line above the music shows what was detected (“Written for B♭”). Tap it to change it or turn it off.
+• Tempo markings such as “♩ = ca. 94” are read more reliably.
+• Section letters such as A, B, C are less often mistaken for chords.
+• Better reading applies to newly photographed sheet music.

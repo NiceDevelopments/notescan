@@ -216,6 +216,16 @@
     <string name="export_pdf_desc">Das Notenbild als PDF im Format A4, zum Drucken oder Verschicken.</string>
     <string name="export_musicxml_desc">MusicXML-Datei für Notenprogramme wie MuseScore.</string>
     <string name="transpose">Transponieren</string>
+    <string name="written_for">Notiert für …</string>
+    <string name="written_for_key">Notiert für %1$s</string>
+    <string name="as_written">Klingt wie notiert</string>
+    <string name="written_for_desc">Die Noten bleiben, wie sie sind, nur der Klang ändert sich: Ein notiertes C klingt wie der gewählte Ton.</string>
+    <string name="all_voices">Alle Stimmen</string>
+    <string name="ex_tenorsax">Tenorsaxophon</string>
+    <string name="ex_bassclarinet">Bassklarinette</string>
+    <string name="ex_baritonesax">Baritonsaxophon</string>
+    <string name="ex_smallclarinet">Kleine Klarinette</string>
+    <string name="ex_altoflute">Altflöte</string>
     <string name="semitones">Halbtöne</string>
     <string name="fine_tuning">Feinstimmung</string>
     <string name="cents">Cent</string>

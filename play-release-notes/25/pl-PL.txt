@@ -1,0 +1,5 @@
+• Nuty na instrumenty B, Es lub F: aplikacja zna teraz znacznie więcej nazw instrumentów w ponad 20 językach i gra na właściwej wysokości.
+• Wiersz nad nutami pokazuje, co rozpoznano. Dotknij, aby to zmienić lub wyłączyć.
+• Tempo typu „♩ = ca. 94” jest czytane pewniej.
+• Litery części A, B, C rzadziej są mylone z akordami.
+• Lepszy odczyt dotyczy nowych zdjęć.

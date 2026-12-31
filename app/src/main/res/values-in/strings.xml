@@ -202,6 +202,16 @@
     <string name="export_pdf_desc">Partitur sebagai PDF ukuran A4, untuk dicetak atau dikirim.</string>
     <string name="export_musicxml_desc">File MusicXML untuk program notasi seperti MuseScore.</string>
     <string name="transpose">Transposisi</string>
+    <string name="written_for">Ditulis untuk …</string>
+    <string name="written_for_key">Ditulis untuk %1$s</string>
+    <string name="as_written">Berbunyi sesuai tulisan</string>
+    <string name="written_for_desc">Not tetap seperti adanya, hanya bunyinya yang berubah: C yang tertulis berbunyi seperti nada yang dipilih.</string>
+    <string name="all_voices">Semua suara</string>
+    <string name="ex_tenorsax">Saksofon tenor</string>
+    <string name="ex_bassclarinet">Klarinet bas</string>
+    <string name="ex_baritonesax">Saksofon bariton</string>
+    <string name="ex_smallclarinet">Klarinet kecil</string>
+    <string name="ex_altoflute">Flute alto</string>
     <string name="semitones">Semiton</string>
     <string name="fine_tuning">Penyetelan halus</string>
     <string name="cents">Sen</string>

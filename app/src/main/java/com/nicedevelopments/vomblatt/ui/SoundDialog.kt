@@ -143,7 +143,7 @@ fun SoundDialog(score: Score, sounds: Sounds, onChange: (Sounds) -> Unit, onClos
         Part.RIGHT -> if (choir) row(0) else stringResource(R.string.right_hand)
         Part.LEFT -> if (choir) row(1) else stringResource(R.string.left_hand)
         Part.BAND -> stringResource(R.string.accompaniment)
-        Part.LINE -> row(line)
+        Part.LINE -> row(line).ifEmpty { null }
     }
     fun now(part: Part) = when (part) { Part.VOICE -> sounds.voice; Part.LEFT -> sounds.left; Part.BAND -> sounds.band; Part.LINE -> sounds.of(line); else -> sounds.right }
     fun pick(part: Part, i: Instrument?) = onChange(if (i == null) sounds.copy(band = null) else when (part) {
@@ -197,7 +197,7 @@ fun SoundDialog(score: Score, sounds: Sounds, onChange: (Sounds) -> Unit, onClos
                     if (split) { add(Part.RIGHT); add(Part.LEFT) } else add(Part.ALL)
                     if (under) add(Part.VOICE)
                 }
-                for (v in ens?.voices.orEmpty().filter { !score.drumStaff(it.staff) }) Choice(row(v.staff), stringResource(sounds.of(v.staff).label)) { line = v.staff; open = Part.LINE }
+                for (v in ens?.voices.orEmpty().filter { !score.drumStaff(it.staff) }) Choice(row(v.staff).ifEmpty { null }, stringResource(sounds.of(v.staff).label)) { line = v.staff; open = Part.LINE }
                 for (p in parts) Choice(name(p), stringResource(now(p)!!.label)) { open = p }
                 if (hands) SettingsSwitch(stringResource(if (choir) R.string.staves_separate else R.string.hands_separate), split) { on ->
                     split = on
@@ -219,7 +219,7 @@ fun SoundDialog(score: Score, sounds: Sounds, onChange: (Sounds) -> Unit, onClos
 
 /** Zeile, die zur Auswahl führt: [title] klein darüber, darunter die jetzige Wahl. */
 @Composable
-private fun Choice(title: String?, value: String, onClick: () -> Unit) {
+internal fun Choice(title: String?, value: String, onClick: () -> Unit) {
     val ink = LocalInk.current
     Row(
         Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, ink.line, RoundedCornerShape(14.dp))

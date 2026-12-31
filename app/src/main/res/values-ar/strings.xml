@@ -237,6 +237,16 @@
     <string name="export_pdf_desc">النوتة كملف PDF بمقاس A4 للطباعة أو الإرسال.</string>
     <string name="export_musicxml_desc">ملف MusicXML لبرامج التدوين مثل MuseScore.</string>
     <string name="transpose">نقل الطبقة</string>
+    <string name="written_for">مكتوبة لـ …</string>
+    <string name="written_for_key">مكتوبة لـ %1$s</string>
+    <string name="as_written">تُسمع كما كُتبت</string>
+    <string name="written_for_desc">تبقى النوتات كما هي ويتغير الصوت فقط: نغمة دو المكتوبة تُسمع كالنغمة المختارة.</string>
+    <string name="all_voices">كل الأصوات</string>
+    <string name="ex_tenorsax">ساكسفون تينور</string>
+    <string name="ex_bassclarinet">كلارينيت باص</string>
+    <string name="ex_baritonesax">ساكسفون باريتون</string>
+    <string name="ex_smallclarinet">كلارينيت صغير</string>
+    <string name="ex_altoflute">فلوت ألتو</string>
     <string name="semitones">أنصاف النغمات</string>
     <string name="fine_tuning">ضبط دقيق</string>
     <string name="cents">سنت</string>

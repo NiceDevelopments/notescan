@@ -140,7 +140,7 @@ object MusicXmlWriter {
                     }
                 }
                 for (w in score.words.filter { it.untilMeasure == mi }) dir(w.untilTick, """<dashes type="stop" number="1"/>""", if (w.above) "above" else "below", w.staff.coerceAtMost(staves.max()))
-                for (c in score.chordSymbols.filter { it.measure == mi }) harmony(c.text)?.let { marks.add(At(c.tick, it)) }
+                for (c in score.written.chordSymbols.filter { it.measure == mi }) harmony(c.text)?.let { marks.add(At(c.tick, it)) }
                 for (f in score.figures.filter { it.measure == mi }) marks.add(At(f.tick, "<figured-bass>" + f.rows.joinToString("") { FiguredBass.xml(it) } + "</figured-bass>"))
                 for (d in score.dynamics.filter { it.measure == mi }) dir(d.tick,
                     "<dynamics>" + (if (d.text in KNOWN) "<${d.text}/>" else "<other-dynamics>${esc(d.text)}</other-dynamics>") + "</dynamics>", "below", d.staff.coerceAtMost(staves.max()))

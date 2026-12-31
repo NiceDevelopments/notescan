@@ -1,0 +1,5 @@
+• Instrumentos en si♭, mi♭ o fa: la app conoce muchos más nombres de instrumentos en más de 20 idiomas y suena a la altura correcta.
+• Una línea sobre la partitura muestra lo detectado. Tócala para cambiarlo o desactivarlo.
+• Los tempos como «♩ = ca. 94» se leen mejor.
+• Las letras de sección (A, B, C) se confunden menos con acordes.
+• La mejor lectura se aplica a fotos nuevas.

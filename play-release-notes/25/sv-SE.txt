@@ -1,0 +1,5 @@
+• Noter för B-, Ess- eller F-instrument: appen känner nu till många fler instrumentnamn på över 20 språk och spelar rätt tonhöjd.
+• En rad ovanför noterna visar vad som hittats. Tryck för att ändra eller stänga av.
+• Tempon som ”♩ = ca. 94” läses säkrare.
+• Formdelar som A, B, C tolkas mer sällan som ackord.
+• Bättre läsning gäller nyfotograferade noter.

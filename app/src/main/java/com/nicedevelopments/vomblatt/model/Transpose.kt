@@ -36,14 +36,28 @@ object Transpose {
     private val ROOT = Regex("^([A-H])(b|#)?(.*)$")
 
     /** Akkordsymbol („Am“, „F#7/C#“). [german]: H = h, B = b – so geschrieben, wie das Blatt es tut. */
-    fun chord(text: String, fifths: Int, semitones: Int, german: Boolean): String {
+    fun chord(text: String, fifths: Int, semitones: Int, german: Boolean): String = chord(text, german) { pitch(it, fifths, semitones) }
+
+    /** Akkordsymbole einer transponierenden Einzelstimme: notiert ↔ klingend. */
+    fun chords(symbols: List<ChordSymbol>, measures: List<Measure>, shift: Shift?, sounding: Boolean): List<ChordSymbol> {
+        if (shift == null || symbols.isEmpty()) return symbols
+        val german = german(symbols)
+        return symbols.map { c ->
+            val key = measures.getOrNull(c.measure)?.fifths ?: 0
+            c.copy(text = chord(c.text, german) { if (sounding) shift.sounding(it, key) else shift.written(it, key) })
+        }
+    }
+
+    private fun german(symbols: List<ChordSymbol>) = symbols.any { it.text.startsWith("H") || "/H" in it.text }
+
+    private fun chord(text: String, german: Boolean, move: (Pitch) -> Pitch): String {
         fun root(s: String): String {
             val m = ROOT.find(s) ?: return s
             val (l, acc, rest) = m.destructured
             var step = "CDEFGAB".indexOf(if (l == "H") "B" else l)
             var alter = when (acc) { "b" -> -1; "#" -> 1; else -> 0 }
             if (german && l == "B" && acc.isEmpty()) alter = -1
-            val p = pitch(Pitch(step, 4, alter), fifths, semitones)
+            val p = move(Pitch(step, 4, alter))
             step = p.step; alter = p.alter
             val name = if (german && step == 6) (if (alter == -1) "B" else if (alter == 0) "H" else "H#")
             else "CDEFGAB"[step] + when (alter) { -1 -> "b"; 1 -> "#"; else -> "" }
@@ -55,7 +69,7 @@ object Transpose {
 
     fun apply(score: Score, semitones: Int): Score {
         if (semitones == 0) return score
-        val german = score.chordSymbols.any { it.text.startsWith("H") || "/H" in it.text }
+        val german = german(score.chordSymbols)
         return score.copy(
             measures = score.measures.map { m ->
                 m.copy(fifths = key(m.fifths, semitones), chords = m.chords.map { c ->

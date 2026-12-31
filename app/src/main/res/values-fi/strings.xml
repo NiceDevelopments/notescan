@@ -209,6 +209,16 @@
     <string name="export_pdf_desc">Nuotit A4-kokoisena PDF:nä tulostettavaksi tai lähetettäväksi.</string>
     <string name="export_musicxml_desc">MusicXML-tiedosto nuotinnusohjelmiin, kuten MuseScoreen.</string>
     <string name="transpose">Transponoi</string>
+    <string name="written_for">Viritys …</string>
+    <string name="written_for_key">Viritys: %1$s</string>
+    <string name="as_written">Soi kirjoitetusti</string>
+    <string name="written_for_desc">Nuotit pysyvät ennallaan, vain sointi muuttuu: kirjoitettu C soi valittuna sävelenä.</string>
+    <string name="all_voices">Kaikki äänet</string>
+    <string name="ex_tenorsax">Tenorisaksofoni</string>
+    <string name="ex_bassclarinet">Bassoklarinetti</string>
+    <string name="ex_baritonesax">Baritonisaksofoni</string>
+    <string name="ex_smallclarinet">Pieni klarinetti</string>
+    <string name="ex_altoflute">Alttohuilu</string>
     <string name="semitones">Puolisävelaskelta</string>
     <string name="fine_tuning">Hienoviritys</string>
     <string name="cents">Senttiä</string>

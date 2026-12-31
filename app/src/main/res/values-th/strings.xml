@@ -202,6 +202,16 @@
     <string name="export_pdf_desc">โน้ตเพลงเป็น PDF ขนาด A4 สำหรับพิมพ์หรือส่งต่อ</string>
     <string name="export_musicxml_desc">ไฟล์ MusicXML สำหรับโปรแกรมเขียนโน้ต เช่น MuseScore</string>
     <string name="transpose">เปลี่ยนคีย์</string>
+    <string name="written_for">เขียนไว้สำหรับ …</string>
+    <string name="written_for_key">เขียนไว้สำหรับ %1$s</string>
+    <string name="as_written">เสียงตรงตามที่เขียน</string>
+    <string name="written_for_desc">ตัวโน้ตคงเดิม เปลี่ยนเฉพาะเสียง: โน้ต C ที่เขียนไว้จะดังเป็นเสียงที่เลือก</string>
+    <string name="all_voices">ทุกแนวเสียง</string>
+    <string name="ex_tenorsax">เทเนอร์แซกโซโฟน</string>
+    <string name="ex_bassclarinet">เบสคลาริเน็ต</string>
+    <string name="ex_baritonesax">บาริโทนแซกโซโฟน</string>
+    <string name="ex_smallclarinet">คลาริเน็ตเล็ก</string>
+    <string name="ex_altoflute">อัลโตฟลูต</string>
     <string name="semitones">ครึ่งเสียง</string>
     <string name="fine_tuning">ปรับเสียงละเอียด</string>
     <string name="cents">เซนต์</string>

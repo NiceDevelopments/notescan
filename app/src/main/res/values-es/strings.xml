@@ -214,6 +214,16 @@
     <string name="export_pdf_desc">La partitura en PDF tamaño A4, para imprimir o enviar.</string>
     <string name="export_musicxml_desc">Archivo MusicXML para programas de notación como MuseScore.</string>
     <string name="transpose">Transportar</string>
+    <string name="written_for">Escrito para …</string>
+    <string name="written_for_key">Escrito para %1$s</string>
+    <string name="as_written">Suena como está escrito</string>
+    <string name="written_for_desc">Las notas no cambian, solo el sonido: un do escrito suena como la nota elegida.</string>
+    <string name="all_voices">Todas las voces</string>
+    <string name="ex_tenorsax">Saxofón tenor</string>
+    <string name="ex_bassclarinet">Clarinete bajo</string>
+    <string name="ex_baritonesax">Saxofón barítono</string>
+    <string name="ex_smallclarinet">Clarinete requinto</string>
+    <string name="ex_altoflute">Flauta alto</string>
     <string name="semitones">Semitonos</string>
     <string name="fine_tuning">Afinación fina</string>
     <string name="cents">Cents</string>

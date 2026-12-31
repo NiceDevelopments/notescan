@@ -1,0 +1,5 @@
+• Nuotit B-, Es- ja F-vireisille soittimille: sovellus tuntee paljon enemmän soitinten nimiä yli 20 kielellä ja soittaa oikealta korkeudelta.
+• Nuottien yläpuolella näkyy, mitä tunnistettiin. Muuta tai poista käytöstä napauttamalla.
+• Tempot, kuten ”♩ = ca. 94”, luetaan varmemmin.
+• Osien kirjaimia A, B, C luullaan harvemmin soinnuiksi.
+• Parempi luku koskee uusia kuvia.

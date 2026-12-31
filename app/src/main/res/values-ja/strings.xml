@@ -202,6 +202,16 @@
     <string name="export_pdf_desc">楽譜をA4サイズのPDFにします。印刷や送信に使えます。</string>
     <string name="export_musicxml_desc">MuseScoreなどの楽譜作成ソフト用のMusicXMLファイル。</string>
     <string name="transpose">移調</string>
+    <string name="written_for">記譜の調…</string>
+    <string name="written_for_key">記譜の調：%1$s</string>
+    <string name="as_written">記譜どおりに鳴る</string>
+    <string name="written_for_desc">音符はそのままで、響きだけが変わります。記譜上のハ（C）が選んだ音で鳴ります。</string>
+    <string name="all_voices">すべての声部</string>
+    <string name="ex_tenorsax">テナーサックス</string>
+    <string name="ex_bassclarinet">バスクラリネット</string>
+    <string name="ex_baritonesax">バリトンサックス</string>
+    <string name="ex_smallclarinet">小クラリネット</string>
+    <string name="ex_altoflute">アルトフルート</string>
     <string name="semitones">半音</string>
     <string name="fine_tuning">音程の微調整</string>
     <string name="cents">セント</string>

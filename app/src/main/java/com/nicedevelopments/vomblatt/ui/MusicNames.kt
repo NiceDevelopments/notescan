@@ -54,11 +54,15 @@ object MusicNames {
         return base + acc
     }
 
-    fun pitch(p: Pitch, lang: String): String = when {
-        lang in GERMANIC -> germanic(p.step, p.alter, lang) + p.octave
-        lang == "nl" -> dutch(p.step, p.alter) + p.octave
-        lang in SOLFEGE -> SOLFEGE.getValue(lang)[p.step] + accSymbol(p.alter) + (if (lang == "fr" || lang == "it") p.octave - 1 else p.octave)
-        else -> LETTERS[p.step] + accSymbol(p.alter) + p.octave
+    fun pitch(p: Pitch, lang: String): String = note(p, lang) + (if (lang == "fr" || lang == "it") p.octave - 1 else p.octave)
+
+    /** Ton ohne Oktave: „Es“, „E♭“, „mi♭“. */
+    fun note(p: Pitch, lang: String): String = when {
+        lang in GERMANIC -> germanic(p.step, p.alter, lang)
+        lang == "nl" -> dutch(p.step, p.alter)
+        // hinter dem ♭ ein unsichtbares Richtungszeichen, sonst rutscht es in arabischen Sätzen ans andere Ende
+        lang in SOLFEGE -> SOLFEGE.getValue(lang)[p.step] + accSymbol(p.alter) + (if (lang == "ar" && p.alter != 0) "\u200F" else "")
+        else -> LETTERS[p.step] + accSymbol(p.alter)
     }
 
     fun key(fifths: Int, lang: String, minor: Boolean = false): String {
@@ -119,6 +123,9 @@ private fun lang(): String = LocalConfiguration.current.locales[0].language
 
 @Composable
 fun keyLabel(fifths: Int?, minor: Boolean = false): String = if (fifths == null) "?" else MusicNames.key(fifths, lang(), minor)
+
+@Composable
+fun noteLabel(p: Pitch): String = MusicNames.note(p, lang())
 
 @Composable
 fun pitchLabel(p: Pitch): String = MusicNames.pitch(p, lang())

@@ -653,7 +653,7 @@ object TitleReader {
         return title.takeIf { it.count(Char::isLetter) >= 3 }?.let { Found(it, biggest.boundingBox!!) }
     }
 
-    private val TEMPO = Regex("""=\s*(\d{1,3})(?:\s*[-–—]\s*(\d{2,3}))?""")
+    private val TEMPO = Regex("=\\s*(?:${com.nicedevelopments.vomblatt.model.PhotoMarks.ABOUT})?(\\d{1,3})(?:\\s*[-–—]\\s*(\\d{2,3}))?", RegexOption.IGNORE_CASE)
 
     /** Metronomzahl aus einer Tempoangabe; bei einer Spanne die untere (Übetempo). */
     fun tempoOf(text: String): Int? {

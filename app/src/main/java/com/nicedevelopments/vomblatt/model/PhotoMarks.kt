@@ -195,14 +195,31 @@ object PhotoMarks {
         // Der Rahmen steht über dem Taktstrich: Zur letzten Note des Takts davor gehört er nicht
         val at = read.map { (m, t, x) -> (if (t * 2 >= (score.measures.getOrNull(m)?.length ?: return null) && m + 1 < score.measures.size) m + 1 else m) to x.take(1) }.distinct()
             .let { l -> l.filter { (m, x) -> l.none { it.second == x && it.first == m - 1 } } }
-        val all = (at + known.filter { it.text.length == 1 }.map { it.measure to it.text }).distinct().sortedBy { it.first }
+        val sure = known.filter { it.text.length == 1 }.map { it.measure to it.text }
+        val rows = score.ensemble?.lines?.size ?: 0
+        if (inOrder((at + sure).distinct(), rows)) return at
+        // Schon als Formteil gelesen, aber falsch („P“ zwischen A und B): Die übrigen vier und mehr stehen in der Reihe
+        if (stray((at + sure).distinct(), rows) in sure) return at
+        // Ein einzelner Buchstabe daneben ist verlesen (ein Bogen über Noten als „H“): Die Folge der übrigen verrät es
+        return at.singleOrNull { one -> at.size + sure.size >= 6 && (at - one + sure).none { it.second == one.second } && inOrder((at - one + sure).distinct(), rows) }?.let { at - it }
+    }
+
+    /** Der eine Buchstabe, ohne den mindestens vier übrige in der Reihe stehen. */
+    private fun stray(marks: List<Pair<Int, String>>, rows: Int): Pair<Int, String>? =
+        if (marks.size < 5 || inOrder(marks, rows)) null else marks.singleOrNull { one -> (marks - one).none { it.second == one.second } && inOrder(marks - one, rows) }
+
+    /** Buchstaben nach dem Alphabet, ab A oder B, jeder einmal und weit auseinander. */
+    private fun inOrder(marks: List<Pair<Int, String>>, rows: Int): Boolean {
+        val all = marks.sortedWith(compareBy({ it.first }, { it.second }))
         val letters = all.map { it.second[0] }
         // Über einer Partitur mit vielen Stimmen stehen kaum Akkordsymbole: dort genügt schon ein „A“
-        val few = letters.size < 3
-        if (few && ((score.ensemble?.lines?.size ?: 0) < 4 || letters.firstOrNull() != 'A')) return null
-        if (letters.first() > 'B' || letters.zipWithNext().any { (a, b) -> b - a !in 1..2 }) return null
-        if (all.zipWithNext().any { (a, b) -> b.first - a.first < 4 } || letters.last() - letters.first() + 1 > letters.size + 1) return null
-        return at
+        if (letters.size < 3 && (rows < 4 || letters.firstOrNull() != 'A')) return false
+        // „A“, „B“, „E“ mit je acht und mehr Takten dazwischen: C und D hat die Texterkennung übersehen, Akkorde wechseln nicht so selten
+        if (letters.size >= 3 && letters.first() == 'A' && letters.zipWithNext().all { (a, b) -> b > a } && all.zipWithNext().all { (a, b) -> b.first - a.first >= 8 }) return true
+        if (letters.first() > 'B' || letters.zipWithNext().any { (a, b) -> b - a !in 1..2 }) return false
+        // Eine Mehrtaktpause zählt als ein Takt: Einmal dürfen zwei Buchstaben dicht stehen, wenn vier und mehr übers Stück verteilt sind (Lyra: „C“ = 8 Takte Pause)
+        val narrow = all.zipWithNext().count { (a, b) -> b.first - a.first < 4 }
+        return narrow <= (if (letters.size >= 4 && all.last().first - all.first().first >= 16) 1 else 0) && letters.last() - letters.first() + 1 <= letters.size + 1
     }
 
     private val REHEARSAL = Regex("""^\d{0,3}\W?([A-Z])\W?$""")
@@ -364,7 +381,9 @@ object PhotoMarks {
 
     internal val FIXED = setOf(WordKind.FINE, WordKind.DC, WordKind.DC_AL_CODA, WordKind.DS, WordKind.DS_AL_CODA, WordKind.TO_CODA, WordKind.CODA, WordKind.SEGNO, WordKind.REHEARSAL)
 
-    private val METRONOME = Regex("=\\s*(?:c(?:a|irca)?\\.?\\s*)?(\\d{2,3})(?!\\d)")
+    /** „ca. 94“ vor der Metronomzahl, auch als „ca, 94“ gelesen */
+    internal const val ABOUT = "(?:c(?:a|irca|irka)?|env(?:iron)?|approx|about|etwa|um)[.,:]*\\s*"
+    private val METRONOME = Regex("=\\s*(?:$ABOUT)?(\\d{2,3})(?!\\d)", RegexOption.IGNORE_CASE)
     internal fun metronome(text: String): Int? = METRONOME.find(text)?.groupValues?.get(1)?.toInt()?.takeIf { it in 30..300 }
 
     /** Tempowort und Metronomzahl desselben Takts gehören zusammen; doppelt Gelesenes zählt einmal. */
@@ -636,6 +655,8 @@ object PhotoMarks {
         val single = read.distinctBy { it.first.measure to it.first.tick }
         val parts = sectionLetters(single.map { Triple(it.first.measure, it.first.tick, it.second) }, words.filter { it.kind == WordKind.REHEARSAL }, score)
         parts?.forEach { (m, letter) -> words.add(WordMark(m, 0, 0, letter, WordKind.REHEARSAL)) }
+        if (parts != null) stray(words.filter { it.kind == WordKind.REHEARSAL && it.text.length == 1 }.map { it.measure to it.text }.distinct(), score.ensemble?.lines?.size ?: 0)
+            ?.let { (m, x) -> words.removeAll { it.kind == WordKind.REHEARSAL && it.measure == m && it.text == x } }
         val seen = if (parts == null) single else emptyList()
         val chords = seen.map { (a, chord, look) ->
             val m = score.measures[a.measure]

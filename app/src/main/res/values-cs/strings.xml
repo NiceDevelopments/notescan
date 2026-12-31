@@ -223,6 +223,16 @@
     <string name="export_pdf_desc">Noty jako PDF ve formátu A4, k tisku nebo odeslání.</string>
     <string name="export_musicxml_desc">Soubor MusicXML pro notační programy, například MuseScore.</string>
     <string name="transpose">Transponovat</string>
+    <string name="written_for">Ladění …</string>
+    <string name="written_for_key">Ladění: %1$s</string>
+    <string name="as_written">Zní, jak je zapsáno</string>
+    <string name="written_for_desc">Noty zůstávají beze změny, mění se jen zvuk: zapsané C zní jako zvolený tón.</string>
+    <string name="all_voices">Všechny hlasy</string>
+    <string name="ex_tenorsax">Tenorsaxofon</string>
+    <string name="ex_bassclarinet">Basklarinet</string>
+    <string name="ex_baritonesax">Barytonsaxofon</string>
+    <string name="ex_smallclarinet">Malý klarinet</string>
+    <string name="ex_altoflute">Altová flétna</string>
     <string name="semitones">Půltóny</string>
     <string name="fine_tuning">Jemné ladění</string>
     <string name="cents">Centy</string>

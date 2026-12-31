@@ -263,6 +263,18 @@ class PhotoMarksTest {
         assertEquals(listOf(2 to "A", 11 to "B", 30 to "D", 36 to "E"), PhotoMarks.sectionLetters(read, emptyList(), long))
         val c = WordMark(20, 0, 0, "C", WordKind.REHEARSAL)
         assertEquals(4, PhotoMarks.sectionLetters(read, listOf(c), long)?.size)
+        // ein verlesenes Zeichen daneben ändert nichts (B-Flöte 1: ein Bogen als „H“)
+        assertEquals(4, PhotoMarks.sectionLetters(read + Triple(16, 0, "H"), listOf(c), long)?.size)
+        // Lyra: Formteil C ist eine einzige Mehrtaktpause
+        assertEquals(4, PhotoMarks.sectionLetters(listOf(Triple(2, 0, "Ab"), Triple(11, 0, "B"), Triple(20, 0, "C"), Triple(22, 0, "Db")), emptyList(), long)?.size)
+        assertEquals(2, PhotoMarks.sectionLetters(listOf(Triple(2, 0, "Ab"), Triple(11, 0, "Bb")), listOf(WordMark(22, 0, 0, "D", WordKind.REHEARSAL), WordMark(22, 0, 0, "C", WordKind.REHEARSAL), WordMark(28, 0, 0, "E", WordKind.REHEARSAL)), long)?.size)
+        assertNull(PhotoMarks.sectionLetters(listOf(Triple(0, 0, "A"), Triple(2, 0, "B"), Triple(4, 0, "C"), Triple(20, 0, "D")), emptyList(), long))
+        // Ces-Flöte 1: „P“ schon als Formteil gelesen, C übersehen
+        val known = listOf(WordMark(8, 0, 0, "P", WordKind.REHEARSAL), WordMark(30, 0, 0, "D", WordKind.REHEARSAL))
+        val abe = listOf(Triple(2, 0, "Ab"), Triple(11, 0, "Bb"), Triple(36, 0, "Eb"))
+        assertEquals(3, PhotoMarks.sectionLetters(abe, known, long)?.size)
+        assertNull(PhotoMarks.sectionLetters(listOf(Triple(2, 0, "A"), Triple(11, 0, "E")), known, long))
+        assertEquals(3, PhotoMarks.sectionLetters(listOf(Triple(2, 0, "A"), Triple(11, 0, "Bb"), Triple(36, 0, "Eb")), emptyList(), long)?.size)
         // echte Akkorde: Wiederholung, Zusätze, dicht beieinander, andere Reihenfolge
         assertNull(PhotoMarks.sectionLetters(read + Triple(40, 0, "A"), emptyList(), long))
         assertNull(PhotoMarks.sectionLetters(read + Triple(41, 0, "F7"), emptyList(), long))

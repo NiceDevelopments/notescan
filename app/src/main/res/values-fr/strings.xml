@@ -214,6 +214,16 @@
     <string name="export_pdf_desc">La partition en PDF au format A4, à imprimer ou à envoyer.</string>
     <string name="export_musicxml_desc">Fichier MusicXML pour les logiciels de notation comme MuseScore.</string>
     <string name="transpose">Transposer</string>
+    <string name="written_for">Écrit pour …</string>
+    <string name="written_for_key">Écrit pour %1$s</string>
+    <string name="as_written">Sonne comme écrit</string>
+    <string name="written_for_desc">Les notes restent telles quelles, seul le son change : un do écrit sonne comme la note choisie.</string>
+    <string name="all_voices">Toutes les voix</string>
+    <string name="ex_tenorsax">Saxophone ténor</string>
+    <string name="ex_bassclarinet">Clarinette basse</string>
+    <string name="ex_baritonesax">Saxophone baryton</string>
+    <string name="ex_smallclarinet">Petite clarinette</string>
+    <string name="ex_altoflute">Flûte alto</string>
     <string name="semitones">Demi-tons</string>
     <string name="fine_tuning">Accord fin</string>
     <string name="cents">Cents</string>

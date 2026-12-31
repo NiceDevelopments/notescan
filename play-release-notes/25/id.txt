@@ -1,0 +1,5 @@
+• Partitur untuk instrumen B♭, E♭, atau F: aplikasi kini mengenal jauh lebih banyak nama instrumen dalam lebih dari 20 bahasa dan memainkan nada yang benar.
+• Baris di atas partitur menunjukkan hasil deteksi. Ketuk untuk mengubah atau mematikannya.
+• Tempo seperti “♩ = ca. 94” terbaca lebih andal.
+• Huruf bagian A, B, C lebih jarang dikira akor.
+• Pembacaan yang lebih baik berlaku untuk foto baru.

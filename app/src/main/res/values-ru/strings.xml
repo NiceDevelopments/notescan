@@ -223,6 +223,16 @@
     <string name="export_pdf_desc">Ноты в PDF формата A4 — распечатать или отправить.</string>
     <string name="export_musicxml_desc">Файл MusicXML для нотных редакторов, например MuseScore.</string>
     <string name="transpose">Транспонировать</string>
+    <string name="written_for">Строй …</string>
+    <string name="written_for_key">Строй: %1$s</string>
+    <string name="as_written">Звучит как написано</string>
+    <string name="written_for_desc">Ноты остаются как есть, меняется только звучание: записанное до звучит как выбранная нота.</string>
+    <string name="all_voices">Все голоса</string>
+    <string name="ex_tenorsax">Тенор-саксофон</string>
+    <string name="ex_bassclarinet">Бас-кларнет</string>
+    <string name="ex_baritonesax">Баритон-саксофон</string>
+    <string name="ex_smallclarinet">Малый кларнет</string>
+    <string name="ex_altoflute">Альтовая флейта</string>
     <string name="semitones">Полутоны</string>
     <string name="fine_tuning">Точная настройка</string>
     <string name="cents">Центы</string>

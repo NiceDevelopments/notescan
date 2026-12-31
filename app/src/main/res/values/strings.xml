@@ -227,6 +227,16 @@
     <string name="export_pdf_desc">Sheet music as a PDF on A4 pages, for printing or sending.</string>
     <string name="export_musicxml_desc">MusicXML file for notation programs such as MuseScore.</string>
     <string name="transpose">Transpose</string>
+    <string name="written_for">Written for …</string>
+    <string name="written_for_key">Written for %1$s</string>
+    <string name="as_written">Sounds as written</string>
+    <string name="written_for_desc">The notes stay as they are, only the sound changes: a written C sounds like the note you choose.</string>
+    <string name="all_voices">All parts</string>
+    <string name="ex_tenorsax">Tenor saxophone</string>
+    <string name="ex_bassclarinet">Bass clarinet</string>
+    <string name="ex_baritonesax">Baritone saxophone</string>
+    <string name="ex_smallclarinet">Small clarinet</string>
+    <string name="ex_altoflute">Alto flute</string>
     <string name="semitones">Semitones</string>
     <string name="fine_tuning">Fine tuning</string>
     <string name="cents">Cents</string>

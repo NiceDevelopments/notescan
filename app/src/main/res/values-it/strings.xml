@@ -214,6 +214,16 @@
     <string name="export_pdf_desc">Lo spartito in PDF formato A4, da stampare o inviare.</string>
     <string name="export_musicxml_desc">File MusicXML per programmi di notazione come MuseScore.</string>
     <string name="transpose">Trasporta</string>
+    <string name="written_for">Scritto per …</string>
+    <string name="written_for_key">Scritto per %1$s</string>
+    <string name="as_written">Suona come scritto</string>
+    <string name="written_for_desc">Le note restano come sono, cambia solo il suono: un do scritto suona come la nota scelta.</string>
+    <string name="all_voices">Tutte le voci</string>
+    <string name="ex_tenorsax">Sassofono tenore</string>
+    <string name="ex_bassclarinet">Clarinetto basso</string>
+    <string name="ex_baritonesax">Sassofono baritono</string>
+    <string name="ex_smallclarinet">Clarinetto piccolo</string>
+    <string name="ex_altoflute">Flauto contralto</string>
     <string name="semitones">Semitoni</string>
     <string name="fine_tuning">Intonazione fine</string>
     <string name="cents">Cent</string>

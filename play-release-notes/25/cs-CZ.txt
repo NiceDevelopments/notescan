@@ -1,0 +1,5 @@
+• Noty pro nástroje v B, Es nebo F: aplikace zná mnohem víc názvů nástrojů ve více než 20 jazycích a hraje ve správné výšce.
+• Řádek nad notami ukazuje, co bylo rozpoznáno. Klepnutím to změníte nebo vypnete.
+• Tempa jako „♩ = ca. 94“ se čtou spolehlivěji.
+• Písmena částí A, B, C se méně pletou s akordy.
+• Lepší čtení platí pro nově vyfocené noty.

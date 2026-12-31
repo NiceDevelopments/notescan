@@ -72,7 +72,10 @@ object MusicXml {
             val name = names.getOrElse(part) { "" }
             Below(st, name.isBlank() || name == "Voice" || names.any { ORGAN.containsMatchIn(it) })
         }
-        val score = if (perPart.size == 1) perPart[0] else join(perPart, main, staffCount)
+        val score = if (perPart.size == 1) perPart[0].let { p ->
+            // Akkordsymbole einer Einzelstimme stehen wie ihre Noten notiert da
+            if (ensemble?.lines?.size == 1) p.copy(chordSymbols = Transpose.chords(p.chordSymbols, p.measures, ensemble.lines[0].shift, sounding = true)) else p
+        } else join(perPart, main, staffCount)
         return Upbeat.mark(SameBars.fill(score.copy(below = below.takeIf { ensemble == null }, ensemble = ensemble)), implicitMeasures(parts[0]))
     }
 

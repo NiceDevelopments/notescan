@@ -1,0 +1,5 @@
+• Instruments en si♭, mi♭ ou fa : l’appli connaît bien plus de noms d’instruments, en plus de 20 langues, et joue la bonne hauteur.
+• Une ligne au-dessus des notes indique ce qui a été reconnu. Touchez-la pour le modifier ou le désactiver.
+• Les tempos comme « ♩ = ca. 94 » sont mieux lus.
+• Les lettres de section (A, B, C) sont moins souvent prises pour des accords.
+• La lecture améliorée vaut pour les nouvelles photos.

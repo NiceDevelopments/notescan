@@ -223,6 +223,16 @@
     <string name="export_pdf_desc">Nuty jako PDF w formacie A4, do wydruku lub wysłania.</string>
     <string name="export_musicxml_desc">Plik MusicXML do programów nutowych, takich jak MuseScore.</string>
     <string name="transpose">Transponuj</string>
+    <string name="written_for">Strój …</string>
+    <string name="written_for_key">Strój: %1$s</string>
+    <string name="as_written">Brzmi jak zapisano</string>
+    <string name="written_for_desc">Nuty pozostają bez zmian, zmienia się tylko brzmienie: zapisane C brzmi jak wybrany dźwięk.</string>
+    <string name="all_voices">Wszystkie głosy</string>
+    <string name="ex_tenorsax">Saksofon tenorowy</string>
+    <string name="ex_bassclarinet">Klarnet basowy</string>
+    <string name="ex_baritonesax">Saksofon barytonowy</string>
+    <string name="ex_smallclarinet">Mały klarnet</string>
+    <string name="ex_altoflute">Flet altowy</string>
     <string name="semitones">Półtony</string>
     <string name="fine_tuning">Dostrojenie</string>
     <string name="cents">Centy</string>

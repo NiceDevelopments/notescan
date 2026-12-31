@@ -202,6 +202,16 @@
     <string name="export_pdf_desc">악보를 A4 크기 PDF로 만듭니다. 인쇄하거나 보낼 수 있습니다.</string>
     <string name="export_musicxml_desc">MuseScore 같은 악보 프로그램용 MusicXML 파일입니다.</string>
     <string name="transpose">조옮김</string>
+    <string name="written_for">기보 조성…</string>
+    <string name="written_for_key">기보 조성: %1$s</string>
+    <string name="as_written">적힌 대로 울림</string>
+    <string name="written_for_desc">음표는 그대로이고 소리만 바뀝니다. 악보의 C가 선택한 음으로 울립니다.</string>
+    <string name="all_voices">모든 성부</string>
+    <string name="ex_tenorsax">테너 색소폰</string>
+    <string name="ex_bassclarinet">베이스 클라리넷</string>
+    <string name="ex_baritonesax">바리톤 색소폰</string>
+    <string name="ex_smallclarinet">소형 클라리넷</string>
+    <string name="ex_altoflute">알토 플루트</string>
     <string name="semitones">반음</string>
     <string name="fine_tuning">미세 조율</string>
     <string name="cents">센트</string>

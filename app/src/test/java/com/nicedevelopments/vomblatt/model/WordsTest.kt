@@ -74,6 +74,7 @@ class WordsTest {
     @Test fun metronomzahl_vom_foto() {
         assertEquals(120, PhotoMarks.metronome("Allegro J = 120"))
         assertEquals(72, PhotoMarks.metronome("(J= ca. 72)"))
+        for (x in listOf("= ca, 94", "J = Ca. 94", "=ca.94", "= circa 94", "= env. 94", "= c. 94")) { assertEquals(x, 94, PhotoMarks.metronome(x)); assertEquals(x, 94, com.nicedevelopments.vomblatt.recognize.TitleReader.tempoOf(x)) }
         assertNull(PhotoMarks.metronome("a = b"))
         val ms = (0..3).map { m -> Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), listOf(Chord(m + 1L, 0, 1, 0, NoteType.WHOLE, 0, listOf(Note(Pitch(0, 5, 0), imgX = 100f + 200 * m, imgY = 120f))))) }
         val g = SystemGeom(100f, 140f, 200f, 240f, 50f, 900f, 10f)

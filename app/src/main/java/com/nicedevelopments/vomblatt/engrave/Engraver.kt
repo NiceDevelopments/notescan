@@ -1836,7 +1836,9 @@ class Engraver(
                     }
                     if (w.kind == com.nicedevelopments.vomblatt.model.WordKind.REHEARSAL) {
                         // Formteil-Buchstabe im Kästchen am Zeilen- bzw. Taktanfang
-                        val x = if (w.measure == range.first) sys.x0 - sp * 0.4f else (ms.first { it.index == w.measure }.rect.left)
+                        // (am Zeilenanfang rechts neben der Taktzahl, nicht darauf)
+                        val number = score.numbers.getOrElse(range.first) { range.first + 1 }
+                        val x = if (w.measure == range.first) sys.x0 + (if (number > 0) measureText("$number", sp * 1.25f, TextStyle.BOLD) + sp * 0.5f else -sp * 0.4f) else (ms.first { it.index == w.measure }.rect.left)
                         val tw = measureText(w.text, wordSize, TextStyle.BOLD)
                         val pad = sp * 0.35f
                         ops.add(Op.Label(w.text, x + pad, base, wordSize, style = TextStyle.BOLD))

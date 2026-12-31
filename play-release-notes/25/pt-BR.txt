@@ -1,0 +1,5 @@
+• Partituras para instrumentos em si♭, mi♭ ou fá: o app conhece muito mais nomes de instrumentos em mais de 20 idiomas e toca na altura correta.
+• Uma linha acima das notas mostra o que foi detectado. Toque para alterar ou desativar.
+• Andamentos como “♩ = ca. 94” são lidos melhor.
+• Letras de seção (A, B, C) são menos confundidas com acordes.
+• A leitura melhorada vale para fotos novas.

@@ -1,0 +1,5 @@
+• Noder til B-, Es- eller F-instrumenter: appen kender nu mange flere instrumentnavne på over 20 sprog og spiller den rigtige tonehøjde.
+• En linje over noderne viser, hvad der blev fundet. Tryk for at ændre eller slå fra.
+• Tempoer som »♩ = ca. 94« læses mere sikkert.
+• Bogstaver for dele (A, B, C) forveksles sjældnere med akkorder.
+• Bedre læsning gælder nyfotograferede noder.

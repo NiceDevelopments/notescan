@@ -209,6 +209,16 @@
     <string name="export_pdf_desc">नोटेशन A4 आकार की PDF में, प्रिंट करने या भेजने के लिए।</string>
     <string name="export_musicxml_desc">MuseScore जैसे नोटेशन प्रोग्राम के लिए MusicXML फ़ाइल।</string>
     <string name="transpose">ट्रांसपोज़ करें</string>
+    <string name="written_for">किसके लिए लिखा है …</string>
+    <string name="written_for_key">%1$s के लिए लिखा है</string>
+    <string name="as_written">जैसा लिखा है वैसा बजता है</string>
+    <string name="written_for_desc">स्वर वैसे ही रहते हैं, केवल ध्वनि बदलती है: लिखा हुआ C चुने गए स्वर जैसा बजता है।</string>
+    <string name="all_voices">सभी स्वर</string>
+    <string name="ex_tenorsax">टेनर सैक्सोफ़ोन</string>
+    <string name="ex_bassclarinet">बास क्लैरिनेट</string>
+    <string name="ex_baritonesax">बैरिटोन सैक्सोफ़ोन</string>
+    <string name="ex_smallclarinet">छोटा क्लैरिनेट</string>
+    <string name="ex_altoflute">ऑल्टो फ़्लूट</string>
     <string name="semitones">सेमीटोन</string>
     <string name="fine_tuning">बारीक ट्यूनिंग</string>
     <string name="cents">सेंट</string>
