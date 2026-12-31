@@ -1,0 +1,3 @@
+• Förklaringarna om instrument är större och lättare att läsa.
+• Tecknen ♭ och ♯ i menyer och texter är nu lika kraftiga som bokstäverna.
+• Långa listor visar en pil när det finns mer nedanför.

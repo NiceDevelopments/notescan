@@ -1,7 +1,6 @@
 package com.nicedevelopments.vomblatt.ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.nicedevelopments.vomblatt.R
 import com.nicedevelopments.vomblatt.model.NoteType
@@ -121,8 +120,9 @@ object MusicNames {
     }
 }
 
+/** Sprache der angezeigten Texte, nicht die des Geräts: Auf Handys mit traditionellem Chinesisch ist die App englisch. */
 @Composable
-private fun lang(): String = LocalConfiguration.current.locales[0].language
+private fun lang(): String = stringResource(R.string.ui_language)
 
 @Composable
 fun keyLabel(fifths: Int?, minor: Boolean = false): String = if (fifths == null) "?" else MusicNames.key(fifths, lang(), minor)

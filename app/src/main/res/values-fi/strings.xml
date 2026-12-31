@@ -9,7 +9,6 @@
     <string name="rate_question">Arvioidaanko sovellus?</string>
     <string name="rate_yes">Arvioi</string>
     <string name="more_apps">Lisää Nice Developmentsilta</string>
-    <string name="app_harmonica_desc">Löydä heti oikeat kanavat joka sävellajissa.</string>
     <string name="app_harmonichords_desc">Avaa kappale ja seuraa sointuja soiton aikana.</string>
     <string name="see_in_store">Katso Google Playssa</string>
     <string name="library_empty_count">Ei vielä kappaleita</string>
@@ -314,4 +313,6 @@
     <string name="tuned_instrument">%1$s-vireinen soitin</string>
     <string name="set_pieces">Kappaleesi</string>
     <string name="set_about">Tietoja NoteScanista</string>
+    <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
+    <string name="ui_language">fi</string>
 </resources>

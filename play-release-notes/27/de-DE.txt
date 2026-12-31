@@ -1,0 +1,3 @@
+• Erklärungen zu „Mein Instrument“ und „Notiert für …“ sind größer und besser lesbar.
+• Die Zeichen ♭ und ♯ sind in Menüs und Texten jetzt so kräftig wie die Buchstaben.
+• Lange Auswahllisten zeigen mit einem Pfeil, dass es unten weitergeht.

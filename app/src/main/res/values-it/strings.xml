@@ -9,7 +9,6 @@
     <string name="rate_question">Valutare l’app?</string>
     <string name="rate_yes">Valuta</string>
     <string name="more_apps">Altro da Nice Developments</string>
-    <string name="app_harmonica_desc">Trova subito i fori giusti in ogni tonalità.</string>
     <string name="app_harmonichords_desc">Apri un brano e segui gli accordi durante l’ascolto.</string>
     <string name="see_in_store">Vedi su Google Play</string>
     <string name="library_empty_count">Ancora nessun brano</string>
@@ -320,4 +319,6 @@
     <string name="tuned_instrument">Strumento in %1$s</string>
     <string name="set_pieces">I tuoi brani</string>
     <string name="set_about">Informazioni su NoteScan</string>
+    <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
+    <string name="ui_language">it</string>
 </resources>

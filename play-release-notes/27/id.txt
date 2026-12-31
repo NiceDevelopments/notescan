@@ -1,0 +1,3 @@
+• Penjelasan tentang instrumen kini lebih besar dan mudah dibaca.
+• Tanda ♭ dan ♯ di menu dan teks kini setebal hurufnya.
+• Daftar panjang menampilkan panah jika masih ada isi di bawah.

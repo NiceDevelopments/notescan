@@ -12,7 +12,6 @@
     <string name="rate_question">Rate the app?</string>
     <string name="rate_yes">Rate</string>
     <string name="more_apps">More from Nice Developments</string>
-    <string name="app_harmonica_desc">Find the right holes in any key, instantly.</string>
     <string name="app_harmonichords_desc">Open a song and watch its chords play along.</string>
     <string name="see_in_store">View on Google Play</string>
 
@@ -332,4 +331,6 @@
     <string name="tuned_instrument">%1$s instrument</string>
     <string name="set_pieces">Your pieces</string>
     <string name="set_about">About NoteScan</string>
+    <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
+    <string name="ui_language">en</string>
 </resources>

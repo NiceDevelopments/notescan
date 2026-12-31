@@ -9,7 +9,6 @@
     <string name="rate_question">Ohodnotit aplikaci?</string>
     <string name="rate_yes">Ohodnotit</string>
     <string name="more_apps">Další od Nice Developments</string>
-    <string name="app_harmonica_desc">Najdi hned správné kanálky v každé tónině.</string>
     <string name="app_harmonichords_desc">Otevři skladbu a sleduj akordy při přehrávání.</string>
     <string name="see_in_store">Zobrazit na Google Play</string>
     <string name="library_empty_count">Zatím žádné skladby</string>
@@ -330,4 +329,6 @@
     <string name="tuned_instrument">Nástroj v ladění %1$s</string>
     <string name="set_pieces">Vaše skladby</string>
     <string name="set_about">O aplikaci NoteScan</string>
+    <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
+    <string name="ui_language">cs</string>
 </resources>

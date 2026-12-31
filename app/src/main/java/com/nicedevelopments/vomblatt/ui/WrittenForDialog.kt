@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
@@ -129,11 +127,11 @@ internal fun WrittenForDialog(score: Score, onClose: () -> Unit, onPick: (Int?, 
         text = {
             val st = staff
             // je Ansicht ein eigener Rollstand: die Liste beginnt oben
-            if (st == null) Column(Modifier.verticalScroll(rememberScrollState())) {
+            if (st == null) ScrollList {
                 Choice(null, stringResource(R.string.all_voices)) { staff = -1 }
                 for (v in voices) Choice(voiceName(ens!!, v.staff), tone(v.shift) + (v.shift?.let { worldLabel(it.tone) } ?: "")) { staff = v.staff }
-            } else Column(Modifier.verticalScroll(remember(st) { androidx.compose.foundation.ScrollState(0) }).selectableGroup()) {
-                Text(stringResource(R.string.written_for_desc), style = Type.small, color = ink.ink2)
+            } else ScrollList(Modifier.selectableGroup(), remember(st) { androidx.compose.foundation.ScrollState(0) }) {
+                Text(stringResource(R.string.written_for_desc), style = Type.body, color = ink.ink2)
                 Spacer(Modifier.height(14.dp))
                 val now = if (st >= 0) listOf(ens?.line(st)?.shift) else if (voices.isEmpty()) listOf(null) else voices.map { it.shift }.distinct()
                 for ((shift, who) in TUNINGS) {
@@ -160,7 +158,7 @@ private fun TuningRow(title: String, examples: String, on: Boolean, onClick: () 
         verticalArrangement = Arrangement.Center,
     ) {
         Text(title, style = Type.item, color = if (on) ink.bg else ink.ink)
-        Text(examples, style = Type.small, color = if (on) ink.bg else ink.ink2)
+        Text(examples, style = Type.label, color = if (on) ink.bg else ink.ink2)
     }
 }
 
@@ -172,8 +170,8 @@ internal fun MyInstrumentDialog(mine: Shift?, onClose: () -> Unit, onPick: (Shif
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.set_my_instrument), style = Type.item) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
-                Text(stringResource(R.string.set_my_instrument_why, tone(null), tone(Shift(-2, -1))), style = Type.small, color = ink.ink2)
+            ScrollList(Modifier.selectableGroup()) {
+                Text(stringResource(R.string.set_my_instrument_why, tone(null), tone(Shift(-2, -1))), style = Type.body, color = ink.ink2)
                 Spacer(Modifier.height(14.dp))
                 for (s in MY_TUNINGS) TuningRow(
                     s?.let { tunedInstrument(it) } ?: stringResource(R.string.off), if (s == null) stringResource(R.string.as_written) else tunedExamples(s), s == mine,

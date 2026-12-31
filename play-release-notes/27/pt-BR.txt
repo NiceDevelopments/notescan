@@ -1,0 +1,3 @@
+• As explicações sobre os instrumentos estão maiores e mais fáceis de ler.
+• Os sinais ♭ e ♯ em menus e textos agora têm a mesma espessura das letras.
+• Listas longas mostram uma seta quando há mais itens abaixo.

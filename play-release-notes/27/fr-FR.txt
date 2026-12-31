@@ -1,0 +1,3 @@
+• Les explications sur les instruments sont plus grandes et plus lisibles.
+• Les signes ♭ et ♯ sont aussi épais que les lettres dans les menus et les textes.
+• Dans les longues listes, une flèche indique qu’il y a une suite.

@@ -1,0 +1,3 @@
+• Vysvětlení k nástrojům jsou větší a lépe čitelná.
+• Znaky ♭ a ♯ v nabídkách a textech jsou nyní stejně silné jako písmena.
+• U dlouhých seznamů šipka ukazuje, že níže je další obsah.

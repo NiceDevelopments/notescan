@@ -9,7 +9,6 @@
     <string name="rate_question">Оценить приложение?</string>
     <string name="rate_yes">Оценить</string>
     <string name="more_apps">Ещё от Nice Developments</string>
-    <string name="app_harmonica_desc">Сразу находите нужные отверстия в любой тональности.</string>
     <string name="app_harmonichords_desc">Откройте песню и следите за аккордами во время воспроизведения.</string>
     <string name="see_in_store">Посмотреть в Google Play</string>
     <string name="library_empty_count">Пока нет пьес</string>
@@ -330,4 +329,6 @@
     <string name="tuned_instrument">Инструмент в строе %1$s</string>
     <string name="set_pieces">Ваши пьесы</string>
     <string name="set_about">О NoteScan</string>
+    <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
+    <string name="ui_language">ru</string>
 </resources>

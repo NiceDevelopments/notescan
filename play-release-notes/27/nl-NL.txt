@@ -1,0 +1,3 @@
+• De uitleg over instrumenten is groter en beter leesbaar.
+• De tekens ♭ en ♯ in menu’s en teksten zijn nu even dik als de letters.
+• Lange lijsten tonen een pijl als er onderaan nog meer staat.

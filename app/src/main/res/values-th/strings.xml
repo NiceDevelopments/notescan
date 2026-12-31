@@ -9,7 +9,6 @@
     <string name="rate_question">ให้คะแนนแอปไหม</string>
     <string name="rate_yes">ให้คะแนน</string>
     <string name="more_apps">แอปอื่นจาก Nice Developments</string>
-    <string name="app_harmonica_desc">หาช่องที่ถูกต้องได้ทันทีในทุกคีย์</string>
     <string name="app_harmonichords_desc">เปิดเพลงแล้วดูคอร์ดไปพร้อมกับการเล่น</string>
     <string name="see_in_store">ดูใน Google Play</string>
     <string name="library_empty_count">ยังไม่มีเพลง</string>
@@ -306,4 +305,6 @@
     <string name="tuned_instrument">เครื่องดนตรีคีย์ %1$s</string>
     <string name="set_pieces">เพลงของคุณ</string>
     <string name="set_about">เกี่ยวกับ NoteScan</string>
+    <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
+    <string name="ui_language">th</string>
 </resources>

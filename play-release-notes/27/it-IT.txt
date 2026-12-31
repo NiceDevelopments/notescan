@@ -1,0 +1,3 @@
+• Le spiegazioni sugli strumenti sono più grandi e leggibili.
+• I segni ♭ e ♯ in menu e testi sono ora spessi come le lettere.
+• Negli elenchi lunghi una freccia indica che c’è altro sotto.

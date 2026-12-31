@@ -1,0 +1,3 @@
+• Las explicaciones sobre los instrumentos son más grandes y fáciles de leer.
+• Los signos ♭ y ♯ de menús y textos son ahora tan gruesos como las letras.
+• Las listas largas muestran una flecha cuando hay más abajo.

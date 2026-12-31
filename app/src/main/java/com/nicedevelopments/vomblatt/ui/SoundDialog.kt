@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -168,7 +166,7 @@ fun SoundDialog(score: Score, sounds: Sounds, onChange: (Sounds) -> Unit, onClos
         },
         text = {
             // je Ansicht ein eigener Rollstand: die Liste beginnt oben
-            if (part != null) Column(Modifier.verticalScroll(remember(part) { androidx.compose.foundation.ScrollState(0) })) {
+            if (part != null) ScrollList(scroll = remember(part) { androidx.compose.foundation.ScrollState(0) }) {
                 // Ein Bass spielt nur die tiefste Linie – für die rechte Hand oder beide zusammen bliebe von der Musik nichts übrig
                 val bass = part == Part.LEFT || part == Part.LINE || part == Part.VOICE && (score.third == Third.PEDAL || score.third == Third.BASS) || !hands && part == Part.ALL
                 if (part == Part.BAND) {
@@ -187,7 +185,7 @@ fun SoundDialog(score: Score, sounds: Sounds, onChange: (Sounds) -> Unit, onClos
                     Spacer(Modifier.height(24.dp))
                 }
                 if (now(part)?.line == true) Text(stringResource(R.string.sound_bass_desc), style = Type.small, color = ink.ink2)
-            } else Column(Modifier.verticalScroll(rememberScrollState())) {
+            } else ScrollList {
                 val parts = buildList {
                     // wie auf dem Blatt: Stimmen über den Händen, Pedal und Bass darunter
                     val under = score.third == Third.PEDAL || score.third == Third.BASS

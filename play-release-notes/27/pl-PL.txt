@@ -1,0 +1,3 @@
+• Objaśnienia dotyczące instrumentów są większe i czytelniejsze.
+• Znaki ♭ i ♯ w menu i tekstach są teraz tak grube jak litery.
+• Na długich listach strzałka pokazuje, że niżej jest więcej.

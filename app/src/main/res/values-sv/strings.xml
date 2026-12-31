@@ -9,7 +9,6 @@
     <string name="rate_question">Betygsätta appen?</string>
     <string name="rate_yes">Betygsätt</string>
     <string name="more_apps">Mer från Nice Developments</string>
-    <string name="app_harmonica_desc">Hitta direkt rätt kanaler i alla tonarter.</string>
     <string name="app_harmonichords_desc">Öppna en låt och följ ackorden medan den spelas.</string>
     <string name="see_in_store">Visa på Google Play</string>
     <string name="library_empty_count">Inga stycken än</string>
@@ -314,4 +313,6 @@
     <string name="tuned_instrument">%1$s-instrument</string>
     <string name="set_pieces">Dina stycken</string>
     <string name="set_about">Om NoteScan</string>
+    <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
+    <string name="ui_language">sv</string>
 </resources>

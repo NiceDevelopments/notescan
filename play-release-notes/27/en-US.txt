@@ -1,0 +1,3 @@
+• The explanations for “My instrument” and “Written for …” are larger and easier to read.
+• The ♭ and ♯ signs in menus and text are now as bold as the letters.
+• Long lists show an arrow when there is more below.

@@ -9,7 +9,6 @@
     <string name="rate_question">为应用评分？</string>
     <string name="rate_yes">评分</string>
     <string name="more_apps">Nice Developments 的更多应用</string>
-    <string name="app_harmonica_desc">任何调都能立即找到正确的孔位。</string>
     <string name="app_harmonichords_desc">打开歌曲，边播放边看和弦。</string>
     <string name="see_in_store">在 Google Play 上查看</string>
     <string name="library_empty_count">还没有乐曲</string>
@@ -306,4 +305,6 @@
     <string name="tuned_instrument">%1$s调乐器</string>
     <string name="set_pieces">你的乐曲</string>
     <string name="set_about">关于 NoteScan</string>
+    <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
+    <string name="ui_language">zh</string>
 </resources>

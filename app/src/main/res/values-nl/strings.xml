@@ -9,7 +9,6 @@
     <string name="rate_question">App beoordelen?</string>
     <string name="rate_yes">Beoordelen</string>
     <string name="more_apps">Meer van Nice Developments</string>
-    <string name="app_harmonica_desc">Vind meteen de juiste kanalen in elke toonsoort.</string>
     <string name="app_harmonichords_desc">Open een nummer en volg de akkoorden tijdens het afspelen.</string>
     <string name="see_in_store">Bekijken op Google Play</string>
     <string name="library_empty_count">Nog geen stukken</string>
@@ -314,4 +313,6 @@
     <string name="tuned_instrument">%1$s-instrument</string>
     <string name="set_pieces">Jouw stukken</string>
     <string name="set_about">Over NoteScan</string>
+    <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
+    <string name="ui_language">nl</string>
 </resources>

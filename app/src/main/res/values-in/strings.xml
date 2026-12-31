@@ -9,7 +9,6 @@
     <string name="rate_question">Beri nilai aplikasi?</string>
     <string name="rate_yes">Beri nilai</string>
     <string name="more_apps">Lainnya dari Nice Developments</string>
-    <string name="app_harmonica_desc">Temukan lubang yang tepat di setiap nada dasar seketika.</string>
     <string name="app_harmonichords_desc">Buka lagu dan ikuti akornya saat diputar.</string>
     <string name="see_in_store">Lihat di Google Play</string>
     <string name="library_empty_count">Belum ada lagu</string>
@@ -306,4 +305,6 @@
     <string name="tuned_instrument">Instrumen %1$s</string>
     <string name="set_pieces">Lagu Anda</string>
     <string name="set_about">Tentang NoteScan</string>
+    <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
+    <string name="ui_language">id</string>
 </resources>

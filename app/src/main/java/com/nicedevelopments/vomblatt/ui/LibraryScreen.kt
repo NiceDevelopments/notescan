@@ -337,7 +337,6 @@ internal fun MoreAppsDialog(onClose: () -> Unit) {
     class App(val name: String, val desc: Int, val icon: Int, val pkg: String)
     val apps = listOf(
         App("HarmoniChords", R.string.app_harmonichords_desc, R.drawable.app_harmonichords, "com.nicedevelopments.harmonichords"),
-        App("Harmonica Cheatsheet", R.string.app_harmonica_desc, R.drawable.app_cheatsheet, "com.nicedevelopments.cheatsheet"),
     )
     AlertDialog(
         onDismissRequest = onClose,

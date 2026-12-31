@@ -9,7 +9,6 @@
     <string name="rate_question">ऐप को रेट करें?</string>
     <string name="rate_yes">रेट करें</string>
     <string name="more_apps">Nice Developments के और ऐप</string>
-    <string name="app_harmonica_desc">हर स्केल में सही छेद तुरंत खोजें।</string>
     <string name="app_harmonichords_desc">गाना खोलें और बजते समय उसके कॉर्ड देखें।</string>
     <string name="see_in_store">Google Play पर देखें</string>
     <string name="library_empty_count">अभी कोई पीस नहीं</string>
@@ -314,4 +313,6 @@
     <string name="tuned_instrument">%1$s वाद्य</string>
     <string name="set_pieces">आपकी रचनाएँ</string>
     <string name="set_about">NoteScan के बारे में</string>
+    <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
+    <string name="ui_language">hi</string>
 </resources>
