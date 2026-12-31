@@ -231,7 +231,9 @@ class PhotoMarksTest {
             s.words.map { it.measure to it.kind }.sortedBy { it.first },
         )
         assertEquals(1, s.words.first { it.kind == WordKind.UNA_CORDA }.staff)
-        assertEquals(80, s.tempo) // Andante, weil keine Metronomzahl vom Blatt
+        assertEquals(120, s.tempo) // die gedruckte Zahl gilt vor dem Wort
+        assertEquals(80, PhotoMarks.place(score(), texts.filter { '=' !in it.text }, pins, sys).tempo) // Andante ohne Zahl
+        assertEquals(94, PhotoMarks.place(score(), listOf(t("♩ = ca. 94", 60f, 60f)), emptyList(), sys).tempo)
         assertEquals(listOf(Hairpin(0, 0, 0, 96.t, true)), s.hairpins)
         assertEquals(100, PhotoMarks.place(score(), texts, pins, sys, hasSheetTempo = true).tempo)
         // F-Dur: „B“ ohne ♭ gelesen ist der B♭-Akkord; „Bb“ bleibt, in C-Dur bleibt „B“

@@ -5,7 +5,7 @@ package com.nicedevelopments.vomblatt.model
  * oberen, welche der unteren? Im Modell bleiben sie zusammen, wie sie gedruckt sind; hier werden sie zum Anhören und Ausgeben getrennt.
  *
  * Es gelten die Regeln des Notensatzes: Hals nach oben = obere Stimme (auch wenn sie tiefer liegt), ein Akkord ohne Gegenstimme = oberer Ton
- * oben, unterer unten, eine einzelne Note ohne Gegenstimme = beide zusammen.
+ * oben, unterer unten, eine einzelne Note ohne Gegenstimme = beide zusammen. Steht über dem Akkord von „Trompete 1+2“ noch ein Solo, teilen sich beide den Akkord, und das Solo spielt die erste mit.
  */
 object Divisi {
     const val UPPER = 1
@@ -17,7 +17,7 @@ object Divisi {
     private const val MIN_TWO = 0.6f
 
     /** Heißt die Zeile „Trompete 1+2“, genügt weniger: Dort teilen sich die beiden oft einen Hals oder spielen dasselbe. */
-    private const val NAMED_AT_MOST_TWO = 0.8f
+    private const val NAMED_AT_MOST_TWO = 0.6f
     private const val NAMED_MIN_TWO = 0.25f
 
     /** Schalter für „stumm“: über 200, damit er nie wie die Nummer eines Systems oder der Begleitung aussieht. */
@@ -52,11 +52,13 @@ object Divisi {
     /** Zu jedem Akkord der geteilten Systeme: wem die einzelnen Töne gehören ([UPPER], [LOWER] oder beiden). Pausen haben einen Eintrag. */
     fun owners(s: Score, staves: Set<Int> = staves(s)): Map<Long, IntArray> {
         val out = HashMap<Long, IntArray>()
+        val named = staves.filter { pair(s.ensemble?.line(it)?.name.orEmpty()) != null }
         for (m in s.measures) for (st in staves) {
             val cs = m.chords.filter { it.staff == st }
             for (c in cs) {
                 val mine = if (c.voice % 2 == 1) UPPER else LOWER
-                val alone = cs.none { it.voice % 2 != c.voice % 2 && it.start < c.end && it.end > c.start }
+                val over = cs.filter { it.voice % 2 != c.voice % 2 && it.start < c.end && it.end > c.start }
+                val alone = over.isEmpty() || st in named && mine == LOWER && c.notes.size == 2 && over.all { it.notes.size < 2 }
                 val top = c.notes.indices.maxByOrNull { c.notes[it].pitch.midi }
                 out[c.id] = IntArray(maxOf(1, c.notes.size)) { i -> if (!alone) mine else if (c.notes.size < 2) UPPER or LOWER else if (i == top) UPPER else LOWER }
             }
@@ -117,6 +119,8 @@ object Divisi {
         var next = with(ScoreEdit) { s.nextId() }
         val low = HashMap<Long, Long>()        // Kennung der Fassung für die untere Stimme, wenn beide denselben Akkord singen
         val sides = HashMap<Long, Int>()
+        // Akkorde der unteren Stimme unter einem Solo: oben eine zweite Stimme
+        val under = s.measures.flatMap { m -> m.chords.filter { c -> c.voice % 2 == 0 && m.chords.any { it.staff == c.staff && it.voice % 2 == 1 && it.start < c.end && it.end > c.start } } }.map { it.id }.toSet()
         fun split(c: Chord): List<Chord> {
             val w = who[c.id] ?: return listOf(c.copy(staff = to(c.staff, UPPER)))
             val all = w.fold(0) { a, b -> a or b }
@@ -124,7 +128,7 @@ object Divisi {
             return listOf(UPPER, LOWER).filter { all and it != 0 }.map { bit ->
                 val id = if (bit == LOWER && all and UPPER != 0) low.getOrPut(c.id) { next++ } else c.id
                 val notes = c.notes.filterIndexed { i, _ -> w[i] and bit != 0 }
-                c.copy(id = id, staff = to(c.staff, bit), voice = (c.voice + 1) / 2, notes = notes,
+                c.copy(id = id, staff = to(c.staff, bit), voice = (c.voice + 1) / 2 + (if (bit == UPPER && c.id in under) 1 else 0), notes = notes,
                     // ein Vorschlag vor einem geteilten Akkord gehört der Oberstimme
                     graces = if (bit == LOWER && c.notes.size > 1 && all == UPPER or LOWER) emptyList() else c.graces)
             }

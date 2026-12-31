@@ -683,7 +683,7 @@ object PhotoMarks {
             // die von homr gelesene Fassung desselben Zeichens weicht
             dynamics = if (levels.isEmpty()) score.dynamics else (score.dynamics.filter { d -> levels.none { it.measure == d.measure && abs(it.tick - d.tick) <= TPQ && d.text.isNotEmpty() && d.text[0] in it.text } } + levels).sortedWith(compareBy({ it.measure }, { it.tick })),
             lyrics = PhotoLyrics.place(score, texts, systems),
-        ).let { repeats(it, texts, systems, bySystem.mapValues { (_, l) -> l.map { a -> a.measure to a.x } }) }.let { PartNames.place(it, texts, systems) }.let { sc -> if (tempoWord != null && !hasSheetTempo) WordKind.tempoOf(tempoWord.text)?.let { sc.copy(tempo = it) } ?: sc else sc }
+        ).let { repeats(it, texts, systems, bySystem.mapValues { (_, l) -> l.map { a -> a.measure to a.x } }) }.let { PartNames.place(it, texts, systems) }.let { sc -> if (tempoWord != null && !hasSheetTempo) (tempoWord.bpm?.takeIf { tempoWord.tick == 0 }?.let(Math::round) ?: WordKind.tempoOf(tempoWord.text))?.let { sc.copy(tempo = it) } ?: sc else sc }
     }
 
     /**

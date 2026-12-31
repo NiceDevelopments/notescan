@@ -128,6 +128,18 @@ class DivisiTest {
         assertEquals(listOf(listOf(48)), t.line(t.rows[2], 0))
     }
 
+    /** Wald-Polka: Solofanfare über dem Akkord der beiden Trompeten */
+    @Test fun soloUeberZweiTrompeten() {
+        val bars = List(8) { k -> if (k % 2 == 0) List(4) { i -> c(0, 1, i * q, NoteType.QUARTER, 72, 60) }
+            else List(4) { i -> c(0, 1, i * q, NoteType.QUARTER, 72) } + List(4) { i -> if (i % 2 == 0) c(0, 2, i * q, NoteType.QUARTER) else c(0, 2, i * q, NoteType.QUARTER, 69, 65) } }
+        val s = Score("T", 100, bars.map { Measure(4, 4, 0, listOf(Clef.TREBLE), it) }, ensemble = Ensemble(listOf(PartLine(0, "Trompete 1+2"))))
+        assertEquals(setOf(0), Divisi.staves(s))
+        val t = Divisi.separated(s) { g, _ -> g.name }
+        assertEquals(List(4) { if (it % 2 == 0) emptyList() else listOf(65) }, t.line(t.rows[1], 1))
+        assertEquals(listOf(72, 72, 69, 72, 72, 69), t.line(t.rows[0], 1).flatten())
+        assertEquals(setOf(1, 2), t.measures[1].chords.filter { it.staff == t.rows[0] }.map { it.voice }.toSet())
+    }
+
     @Test fun zweiTrompetenMitGemeinsamemHals() {
         val bars = List(6) { k -> List(4) { i -> if (k % 2 == 0) c(0, 1, i * q, NoteType.QUARTER, 72, 67) else c(0, 1, i * q, NoteType.QUARTER, 72) } }
         val s = Score("T", 100, bars.map { Measure(4, 4, 0, listOf(Clef.TREBLE), it) })
