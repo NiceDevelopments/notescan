@@ -300,6 +300,10 @@
     <string name="on">开</string>
     <string name="off">关</string>
     <string name="set_playback">播放</string>
+    <string name="set_my_instrument">我的乐器</string>
+    <string name="set_my_instrument_note">适用于实际音高与记谱不同的乐器。</string>
+    <string name="set_my_instrument_why">在小号上，记谱的 %1$s 实际发出 %2$s，因此称为 %2$s调乐器。选择你的乐器后，即使乐谱上没有写乐器名称，新照片也会按这个音高播放。如果写了，则以乐谱为准。</string>
+    <string name="tuned_instrument">%1$s调乐器</string>
     <string name="set_pieces">你的乐曲</string>
     <string name="set_about">关于 NoteScan</string>
 </resources>

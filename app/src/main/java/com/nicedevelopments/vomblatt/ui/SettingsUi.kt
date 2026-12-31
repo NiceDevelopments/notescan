@@ -101,6 +101,38 @@ internal fun SettingSection(title: String?, first: Boolean = false) {
 
 private fun String.capital() = replaceFirstChar { it.titlecase() }
 
+/** Das Feld rechts mit dem gewählten Wert; [sub] steht klein darunter. */
+@Composable
+private fun ValueField(value: String, sub: String? = null) {
+    val ink = LocalInk.current
+    Row(
+        Modifier.widthIn(max = 210.dp).clip(RoundedCornerShape(10.dp)).background(ink.surface).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(value, style = Type.body.copy(fontWeight = FontWeight(600)).capped(1.2f), color = ink.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (sub != null) Text(sub, style = Type.label.capped(1.2f), color = ink.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.Outlined.ExpandMore, null, tint = ink.ink2, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+    }
+}
+
+/** Wie [SettingRow], der Wert wird aber in einem eigenen Dialog gewählt, weil es dort etwas zu erklären gibt. */
+@Composable
+internal fun SettingDialogRow(title: String, sub: String, value: String, valueSub: String?, onClick: () -> Unit) {
+    val ink = LocalInk.current
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, style = Type.body.capped(1.2f), color = ink.ink)
+            Text(sub, style = Type.label.capped(1.2f), color = ink.ink2, modifier = Modifier.padding(top = 2.dp))
+        }
+        ValueField(value, valueSub)
+    }
+}
+
 /** Eine Einstellung: links der Name, rechts der gewählte Wert. Tippen klappt die Auswahl auf. */
 @Composable
 internal fun SettingRow(title: String, options: List<String>, selected: Int, sub: String? = null, short: List<String> = options, onPick: (Int) -> Unit) {
@@ -115,13 +147,7 @@ internal fun SettingRow(title: String, options: List<String>, selected: Int, sub
             if (sub != null) Text(sub, style = Type.label.capped(1.2f), color = ink.ink2, modifier = Modifier.padding(top = 2.dp))
         }
         Box {
-            Row(
-                Modifier.widthIn(max = 210.dp).clip(RoundedCornerShape(10.dp)).background(ink.surface).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(short[selected].capital(), style = Type.body.copy(fontWeight = FontWeight(600)).capped(1.2f), color = ink.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                Icon(Icons.Outlined.ExpandMore, null, tint = ink.ink2, modifier = Modifier.padding(start = 4.dp).size(20.dp))
-            }
+            ValueField(short[selected].capital())
             DropdownMenu(open, { open = false }) {
                 options.forEachIndexed { i, t ->
                     DropdownMenuItem(
@@ -175,6 +201,8 @@ internal fun SettingsDialog(
     val app = remember { context.getSharedPreferences("app", Context.MODE_PRIVATE) }
     var bars by remember { mutableStateOf(app.getInt("lineMode", 0).coerceIn(0, 1)) }
     var countIn by remember { mutableStateOf(app.getBoolean("countIn", false)) }
+    var mine by remember { mutableStateOf(com.nicedevelopments.vomblatt.model.Shift.parse(app.getString("myShift", null))) }
+    var pickMine by remember { mutableStateOf(false) }
     var moreApps by remember { mutableStateOf(false) }
     // Das geöffnete Stück ist immer links → rechts festgehalten; diese Seite folgt der Sprache
     val rtl = LocalConfiguration.current.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
@@ -189,6 +217,11 @@ internal fun SettingsDialog(
 
             SettingSection(stringResource(R.string.set_playback))
             OnOffRow(stringResource(R.string.count_in), countIn) { countIn = it; app.edit().putBoolean("countIn", it).apply(); onChanged() }
+            // Wer immer dasselbe transponierende Instrument spielt (Trompetenschule ohne Namen auf dem Blatt)
+            SettingDialogRow(
+                stringResource(R.string.set_my_instrument), stringResource(R.string.set_my_instrument_note),
+                mine?.let { tunedInstrument(it) } ?: stringResource(R.string.off), mine?.let { tunedExamples(it) },
+            ) { pickMine = true }
 
             if (onBackup != null || onRestore != null) SettingSection(stringResource(R.string.set_pieces))
             onBackup?.let { SettingLink(stringResource(R.string.backup), onClick = it) }
@@ -200,6 +233,9 @@ internal fun SettingsDialog(
             SettingLink(stringResource(R.string.more_apps)) { moreApps = true }
             SettingLink(stringResource(R.string.privacy_policy)) { runCatching { uri.openUri("https://nicedevelopments.github.io/notescan/") } }
             onLicenses?.let { SettingLink(stringResource(R.string.licenses), onClick = it) }
+        }
+        if (pickMine) MyInstrumentDialog(mine, { pickMine = false }) {
+            pickMine = false; mine = it; app.edit().putString("myShift", it?.store()).apply(); onChanged()
         }
         if (moreApps) MoreAppsDialog { moreApps = false }
     }

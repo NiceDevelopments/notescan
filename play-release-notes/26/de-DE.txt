@@ -1,0 +1,3 @@
+• Neu in den Einstellungen: „Mein Instrument“. Wer Trompete, Klarinette, Saxophon oder Horn spielt, wählt es einmal aus. Neue Fotos klingen dann in der richtigen Tonhöhe, auch wenn kein Instrument auf dem Blatt steht.
+• Steht ein Instrument auf dem Blatt, gilt weiterhin dieses.
+• Die Auswahl „Notiert für …“ ist übersichtlicher, zum Beispiel „B-Instrument: Trompete, Klarinette“.

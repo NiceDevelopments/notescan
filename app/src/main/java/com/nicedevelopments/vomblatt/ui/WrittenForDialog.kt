@@ -3,6 +3,7 @@ package com.nicedevelopments.vomblatt.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -54,6 +54,7 @@ private val TUNINGS: List<Pair<Shift?, List<Int>>> = listOf(
     Shift(3, 2) to listOf(R.string.ex_smallclarinet),
     Shift(-21, -12) to listOf(R.string.ex_baritonesax, R.string.sound_tuba),
     Shift(-7, -4) to listOf(R.string.sound_horn),
+    Shift(-1, -1) to listOf(R.string.sound_horn),
     Shift(-3, -2) to listOf(R.string.sound_clarinet),
     Shift(-5, -3) to listOf(R.string.ex_altoflute),
     Shift(2, 1) to listOf(R.string.sound_trumpet),
@@ -62,6 +63,17 @@ private val TUNINGS: List<Pair<Shift?, List<Int>>> = listOf(
     Shift(-12, -7) to listOf(R.string.sound_doublebass),
 )
 
+/** Auswahl für „Mein Instrument“ in den Einstellungen; reine Oktaven (Kontrabass, Gitarre) stehen nicht dabei, dort ist nichts zu verwechseln. */
+internal val MY_TUNINGS: List<Shift?> = TUNINGS.map { it.first }.filter { it == null || it.chromatic % 12 != 0 }
+
+/** „B-Instrument (int. B♭)“, „B♭ instrument“ */
+@Composable
+internal fun tunedInstrument(s: Shift): String = stringResource(R.string.tuned_instrument, tone(s)).replaceFirstChar { it.titlecase() } + worldLabel(s.tone)
+
+/** „Trompete, Klarinette“ */
+@Composable
+internal fun tunedExamples(s: Shift?): String = TUNINGS.firstOrNull { it.first == s }?.second.orEmpty().map { stringResource(it) }.joinToString(", ")
+
 /** So heißt die Stimmung: der Ton, der bei einem notierten C klingt (deutsch „B“, englisch „B♭“, französisch „si♭“). */
 @Composable
 private fun tone(s: Shift?) = noteLabel(s?.tone ?: Pitch(0, 5, 0))
@@ -69,15 +81,17 @@ private fun tone(s: Shift?) = noteLabel(s?.tone ?: Pitch(0, 5, 0))
 /**
  * Was die App über die Stimmung erkannt hat, sichtbar über den Noten (Gideon 31.12.2026): „B♭ Trompete · Notiert für B“. Antippen führt zur
  * Auswahl, dort lässt es sich ändern oder abschalten. Danach bleibt die Zeile stehen, solange der gelesene Name etwas anderes sagt.
- * Reine Oktaven (Gitarre, Kontrabass) sind keine Nachricht wert.
+ * [mine]: In den Einstellungen ist ein Instrument gewählt. Reine Oktaven (Gitarre, Kontrabass) sind keine Nachricht wert.
  */
 @Composable
-internal fun WrittenForChip(score: Score, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun WrittenForChip(score: Score, modifier: Modifier = Modifier, mine: Boolean = false, onClick: () -> Unit) {
     val ink = LocalInk.current
     val lines = score.ensemble?.lines.orEmpty().filter { !score.drumStaff(it.staff) }
     val tuned = lines.mapNotNull { it.shift }.filter { it.chromatic % 12 != 0 }
     val name = lines.singleOrNull()?.name.orEmpty()
-    val off = tuned.isEmpty() && remember(name) { com.nicedevelopments.vomblatt.model.PartNames.known(name)?.shift?.let { it.chromatic % 12 != 0 } == true }
+    val off = tuned.isEmpty() && remember(name) { com.nicedevelopments.vomblatt.model.PartNames.known(name)?.shift?.let { it.chromatic % 12 != 0 } == true } ||
+        // Wer ein Instrument eingestellt hat, sieht auch, dass es hier nicht gilt, und kann es mit einem Tipp ändern
+        tuned.isEmpty() && mine && name.isEmpty() && lines.size <= 1
     if (!com.nicedevelopments.vomblatt.model.PartNames.tunable(score) || tuned.isEmpty() && !off) return
     val what = if (off) stringResource(R.string.as_written) else stringResource(R.string.written_for_key, tuned.map { tone(it) }.distinct().joinToString(", "))
     Row(
@@ -117,27 +131,53 @@ internal fun WrittenForDialog(score: Score, onClose: () -> Unit, onPick: (Int?, 
             // je Ansicht ein eigener Rollstand: die Liste beginnt oben
             if (st == null) Column(Modifier.verticalScroll(rememberScrollState())) {
                 Choice(null, stringResource(R.string.all_voices)) { staff = -1 }
-                for (v in voices) Choice(voiceName(ens!!, v.staff), tone(v.shift)) { staff = v.staff }
+                for (v in voices) Choice(voiceName(ens!!, v.staff), tone(v.shift) + (v.shift?.let { worldLabel(it.tone) } ?: "")) { staff = v.staff }
             } else Column(Modifier.verticalScroll(remember(st) { androidx.compose.foundation.ScrollState(0) }).selectableGroup()) {
                 Text(stringResource(R.string.written_for_desc), style = Type.small, color = ink.ink2)
                 Spacer(Modifier.height(14.dp))
                 val now = if (st >= 0) listOf(ens?.line(st)?.shift) else if (voices.isEmpty()) listOf(null) else voices.map { it.shift }.distinct()
                 for ((shift, who) in TUNINGS) {
                     val on = now.size == 1 && now[0] == shift
-                    Row(
-                        Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).background(if (on) ink.ink else Color.Transparent)
-                            .border(1.dp, if (on) ink.ink else ink.line, RoundedCornerShape(14.dp))
-                            .selectable(on, role = Role.RadioButton) { if (on) onClose() else onPick(st.takeIf { it >= 0 }, shift) }
-                            .heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(tone(shift), style = Type.item, color = if (on) ink.bg else ink.ink, modifier = Modifier.width(58.dp))
-                        Column(Modifier.weight(1f)) {
-                            if (shift == null) Text(stringResource(R.string.as_written), style = Type.body, color = if (on) ink.bg else ink.ink)
-                            Text(who.map { stringResource(it) }.joinToString(", "), style = Type.small, color = if (on) ink.bg else ink.ink2)
-                        }
+                    TuningRow(shift?.let { tunedInstrument(it) } ?: stringResource(R.string.as_written), who.map { stringResource(it) }.joinToString(", "), on) {
+                        if (on) onClose() else onPick(st.takeIf { it >= 0 }, shift)
                     }
                 }
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Eine Stimmung zur Auswahl: groß, wie man solche Instrumente nennt, klein darunter Beispiele. */
+@Composable
+private fun TuningRow(title: String, examples: String, on: Boolean, onClick: () -> Unit) {
+    val ink = LocalInk.current
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).background(if (on) ink.ink else Color.Transparent)
+            .border(1.dp, if (on) ink.ink else ink.line, RoundedCornerShape(14.dp))
+            .selectable(on, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(title, style = Type.item, color = if (on) ink.bg else ink.ink)
+        Text(examples, style = Type.small, color = if (on) ink.bg else ink.ink2)
+    }
+}
+
+/** „Mein Instrument“ in den Einstellungen: oben steht, wozu das gut ist (Gideon 31.12.2026), darunter die Stimmungen. */
+@Composable
+internal fun MyInstrumentDialog(mine: Shift?, onClose: () -> Unit, onPick: (Shift?) -> Unit) {
+    val ink = LocalInk.current
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.set_my_instrument), style = Type.item) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                Text(stringResource(R.string.set_my_instrument_why, tone(null), tone(Shift(-2, -1))), style = Type.small, color = ink.ink2)
+                Spacer(Modifier.height(14.dp))
+                for (s in MY_TUNINGS) TuningRow(
+                    s?.let { tunedInstrument(it) } ?: stringResource(R.string.off), if (s == null) stringResource(R.string.as_written) else tunedExamples(s), s == mine,
+                ) { if (s == mine) onClose() else onPick(s) }
             }
         },
         confirmButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },

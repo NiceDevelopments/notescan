@@ -324,6 +324,10 @@
     <string name="on">Wł.</string>
     <string name="off">Wył.</string>
     <string name="set_playback">Odtwarzanie</string>
+    <string name="set_my_instrument">Mój instrument</string>
+    <string name="set_my_instrument_note">Dla instrumentów, które brzmią inaczej, niż zapisano.</string>
+    <string name="set_my_instrument_why">Na trąbce zapisane %1$s brzmi jak %2$s, dlatego jest to instrument w stroju %2$s. Wybierz swój, a nowe zdjęcia zabrzmią na tej wysokości, nawet gdy na nutach nie ma nazwy instrumentu. Jeśli jest, liczy się ona.</string>
+    <string name="tuned_instrument">Instrument w stroju %1$s</string>
     <string name="set_pieces">Twoje utwory</string>
     <string name="set_about">O NoteScan</string>
 </resources>

@@ -1,0 +1,3 @@
+• Nowość w ustawieniach: „Mój instrument”. Jeśli grasz na trąbce, klarnecie, saksofonie lub waltorni, wybierz go raz. Nowe zdjęcia zabrzmią na właściwej wysokości, nawet gdy na nutach nie ma nazwy instrumentu.
+• Jeśli nazwa jest na nutach, liczy się ona.
+• Lista instrumentów transponujących jest czytelniejsza.

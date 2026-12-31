@@ -308,6 +308,10 @@
     <string name="on">På</string>
     <string name="off">Av</string>
     <string name="set_playback">Avspilling</string>
+    <string name="set_my_instrument">Mitt instrument</string>
+    <string name="set_my_instrument_note">For instrumenter som klinger annerledes enn notert.</string>
+    <string name="set_my_instrument_why">På trompeten klinger en notert %1$s som %2$s, derfor kalles den et %2$s-instrument. Velg ditt, så spilles nye bilder i den tonehøyden, også når det ikke står noe instrument på arket. Står det et der, gjelder det.</string>
+    <string name="tuned_instrument">%1$s-instrument</string>
     <string name="set_pieces">Dine stykker</string>
     <string name="set_about">Om NoteScan</string>
 </resources>

@@ -489,6 +489,26 @@ object PartNames {
         return shift?.let { reshift(named, mapOf(0 to it)).let { s -> s.copy(chordSymbols = Transpose.chords(s.chordSymbols, s.measures, it, sounding = true)) } } ?: named
     }
 
+    /**
+     * „Mein Instrument“ aus den Einstellungen (Gideon 31.12.2026: „wenn jemand nur Trompetenstücke spielt“): gilt für eine Einzelstimme im
+     * Violinschlüssel, auf der kein Instrument steht. Was schon transponiert, einen Namen hat oder im Kopf ein klingend notiertes Instrument nennt
+     * („Sonate für Violine“), bleibt – so kann nichts doppelt verschoben werden. Klavier, Partituren und Schlagzeug sind nie gemeint.
+     */
+    fun assume(score: Score, texts: List<OcrText>, systems: List<SystemGeom>, mine: Shift?): Score {
+        if (mine == null || score.staves != listOf(0) || score.drumStaff(0) || score.grand || score.below != null) return score
+        val m = score.measures.firstOrNull() ?: return score
+        if (m.clefs.firstOrNull() != Clef.TREBLE) return score
+        if (score.ensemble != null) return score
+        val g = systems.minByOrNull { it.top0 } ?: return score
+        val head = texts.filter { !it.checked && (it.cy < g.top0 - g.ls || it.r <= g.left + 1.5f * g.ls && it.cy < g.bot1 + g.ls) }.flatMap { t -> listOf(t) + pieces(t) }
+        // Bei vielen Akkordsymbolen wird ein gedruckter Name sonst nicht ausgewertet. Wer hier ein Instrument eingestellt hat, spielt danach
+        head.firstOrNull { isPart(it.text) }?.let { t ->
+            return shiftFor(repaired(t.text.trim()), m.clefs.firstOrNull(), m.fifths)?.let { retune(score, null, it) } ?: score
+        }
+        if (head.any { t -> known(t.text)?.let { it.shift == null } == true }) return score
+        return retune(score, null, mine)
+    }
+
     /** Liest die Texterkennung Stimme, Titel und Komponist als eine Zeile, trennt sie der weite Abstand. */
     private fun pieces(t: OcrText): List<OcrText> {
         if (t.words.size < 2) return emptyList()

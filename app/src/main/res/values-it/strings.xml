@@ -314,6 +314,10 @@
     <string name="on">Sì</string>
     <string name="off">No</string>
     <string name="set_playback">Riproduzione</string>
+    <string name="set_my_instrument">Il mio strumento</string>
+    <string name="set_my_instrument_note">Per strumenti che suonano diversamente da come è scritto.</string>
+    <string name="set_my_instrument_why">Sulla tromba un %1$s scritto suona %2$s: per questo è uno strumento in %2$s. Scegli il tuo e le nuove foto suoneranno a quell’altezza, anche se lo spartito non indica lo strumento. Se lo indica, vale quello.</string>
+    <string name="tuned_instrument">Strumento in %1$s</string>
     <string name="set_pieces">I tuoi brani</string>
     <string name="set_about">Informazioni su NoteScan</string>
 </resources>

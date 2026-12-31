@@ -300,6 +300,10 @@
     <string name="on">เปิด</string>
     <string name="off">ปิด</string>
     <string name="set_playback">การเล่น</string>
+    <string name="set_my_instrument">เครื่องดนตรีของฉัน</string>
+    <string name="set_my_instrument_note">สำหรับเครื่องดนตรีที่เสียงจริงต่างจากโน้ตที่เขียน</string>
+    <string name="set_my_instrument_why">บนทรัมเป็ต โน้ต %1$s ที่เขียนไว้จะดังเป็น %2$s จึงเรียกว่าเครื่องดนตรีคีย์ %2$s เลือกเครื่องดนตรีของคุณ แล้วภาพถ่ายใหม่จะเล่นในระดับเสียงนั้น แม้ในแผ่นโน้ตไม่ได้ระบุเครื่องดนตรี หากระบุไว้จะใช้ตามแผ่นโน้ต</string>
+    <string name="tuned_instrument">เครื่องดนตรีคีย์ %1$s</string>
     <string name="set_pieces">เพลงของคุณ</string>
     <string name="set_about">เกี่ยวกับ NoteScan</string>
 </resources>

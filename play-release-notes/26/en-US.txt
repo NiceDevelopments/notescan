@@ -1,0 +1,3 @@
+• New in Settings: “My instrument”. If you play trumpet, clarinet, saxophone or horn, choose it once. New photos then play at the correct pitch, even if the sheet names no instrument.
+• If the sheet names an instrument, that one still counts.
+• The “Written for …” list is clearer, for example “B♭ instrument: Trumpet, Clarinet”.

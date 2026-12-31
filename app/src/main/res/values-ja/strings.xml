@@ -300,6 +300,10 @@
     <string name="on">オン</string>
     <string name="off">オフ</string>
     <string name="set_playback">再生</string>
+    <string name="set_my_instrument">自分の楽器</string>
+    <string name="set_my_instrument_note">記譜と実音が異なる楽器のための設定です。</string>
+    <string name="set_my_instrument_why">トランペットでは、記譜上の%1$sが実際には%2$sで鳴ります。そのため%2$s管と呼ばれます。自分の楽器を選ぶと、楽譜に楽器名がなくても、新しい写真がその高さで再生されます。楽器名がある場合は楽譜の指定が優先されます。</string>
+    <string name="tuned_instrument">%1$s管</string>
     <string name="set_pieces">あなたの曲</string>
     <string name="set_about">NoteScan について</string>
 </resources>

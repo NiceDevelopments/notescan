@@ -1,0 +1,3 @@
+• Novo nas configurações: “Meu instrumento”. Se você toca trompete, clarinete, saxofone ou trompa, escolha uma vez. As novas fotos soam na altura correta, mesmo que a partitura não indique o instrumento.
+• Se a partitura indicar um instrumento, vale o dela.
+• A lista de instrumentos transpositores está mais clara.

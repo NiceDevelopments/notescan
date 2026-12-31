@@ -326,6 +326,10 @@
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="set_playback">Playback</string>
+    <string name="set_my_instrument">My instrument</string>
+    <string name="set_my_instrument_note">For instruments that sound different from what is written.</string>
+    <string name="set_my_instrument_why">On a trumpet, a written %1$s sounds as %2$s. That is why it is called a %2$s instrument. Choose yours, and new photos will play at that pitch even if the sheet names no instrument. If it does, the sheet decides.</string>
+    <string name="tuned_instrument">%1$s instrument</string>
     <string name="set_pieces">Your pieces</string>
     <string name="set_about">About NoteScan</string>
 </resources>

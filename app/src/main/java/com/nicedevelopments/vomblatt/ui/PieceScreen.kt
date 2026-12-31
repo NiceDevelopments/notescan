@@ -289,6 +289,7 @@ fun PieceScreen(
     val app = remember { ctx.getSharedPreferences("app", android.content.Context.MODE_PRIVATE) }
     var settings by remember { mutableStateOf(false) }
     var dynamicLines by remember { mutableStateOf(app.getInt("lineMode", 0) == 1) }
+    var mine by remember { mutableStateOf(app.getString("myShift", null) != null) }
     LaunchedEffect(Unit) { engine.withCountIn = app.getBoolean("countIn", false) }
     var showNotes by remember { mutableStateOf(prefs.getBoolean("notes", true)) }
     var showClean by remember { mutableStateOf(prefs.getBoolean("cleanPhoto", true)) }
@@ -540,7 +541,7 @@ fun PieceScreen(
         }
 
         // Quer ist die Höhe knapp: Dort steht dasselbe im Menü
-        if (!landscape) WrittenForChip(s, Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) { tunedFor = true }
+        if (!landscape) WrittenForChip(s, Modifier.padding(horizontal = 16.dp, vertical = 2.dp), mine) { tunedFor = true }
 
         // Inhalt
         Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -715,7 +716,7 @@ fun PieceScreen(
     if (export) ExportDialog(s, perf, tempo) { export = false }
     if (settings) SettingsDialog(
         dark, onDark, onPro = if (pro.isPro.value) ({ settings = false; pro.sheet.value = true }) else null,
-        onChanged = { engine.withCountIn = app.getBoolean("countIn", false); dynamicLines = app.getInt("lineMode", 0) == 1 },
+        onChanged = { engine.withCountIn = app.getBoolean("countIn", false); dynamicLines = app.getInt("lineMode", 0) == 1; mine = app.getString("myShift", null) != null },
     ) { settings = false }
     if (choosingSound) SoundDialog(s, sounds, { sounds = it }) { choosingSound = false }
     if (tunedFor) WrittenForDialog(s, { tunedFor = false }) { staff, shift ->

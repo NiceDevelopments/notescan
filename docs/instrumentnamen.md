@@ -64,3 +64,13 @@ bloß „Trompete“ gilt als B, bloß „Saxophon“ als Es, „Bariton“ alle
 - MuseScore 3.x, instruments.xml (nur zum Abgleich der Transpositionen)
 - https://guidelines.rism.info/de/other.html
 - Besetzungslisten der Blasmusik und Spielmannszüge: mv-boll.de, music-service-geiger.de, edition-rinner.at, classen-music.de
+
+## Einstellung „Mein Instrument“
+
+- Für Blätter ohne Instrumentennamen (Trompetenschule, zweite Seite). Gilt nur für neue Fotos einer Einzelstimme im Violinschlüssel, nie für Klavier, Partituren und Dateien.
+- Ein Name auf dem Blatt geht immer vor, auch ein klingend notierter („C-Flöte“, „Sonate für Violine“). Es wird nie doppelt verschoben: Entweder gilt die Stimmung vom Blatt oder die eingestellte.
+- Grenze: Ein Geigenblatt ohne Namen würde mit verschoben; die Zeile „Notiert für …“ zeigt das und schaltet es mit einem Tipp ab.
+
+## B und H
+
+Deutsch, nordisch, polnisch und tschechisch heißt das englische B♭ „B“ und das englische B „H“. Die App zeigt und liest es so: „B-Instrument“ = „B♭ instrument“, „Horn in H“ = einen Halbton tiefer.

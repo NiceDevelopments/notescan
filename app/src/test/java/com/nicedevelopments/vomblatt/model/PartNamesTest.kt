@@ -1,6 +1,7 @@
 package com.nicedevelopments.vomblatt.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Schreibweisen von Instrumenten und Stimmungen in vielen Sprachen (Auftrag 31.12.2026, Quellen in docs/instrumentnamen.md). */
@@ -85,6 +86,31 @@ class PartNamesTest {
         assertEquals(70, low(at(OcrText("B-Trompete 1 Wald-Polka", 100f, 200f, 560f, 220f, words))))
     }
 
+    /** „Mein Instrument: B“ gilt nur, wo nichts anderes steht – und nie doppelt */
+    @Test fun meinInstrument() {
+        val b = Shift(-2, -1)
+        fun at(s: Score, vararg names: String): Score {
+            val t = names.mapIndexed { i, n -> OcrText(n, 100f, 150f + 30 * i, 300f, 170f + 30 * i) }
+            return PartNames.assume(PartNames.place(s, t, listOf(g)), t, listOf(g), b)
+        }
+        assertEquals(70, low(at(sheet(0)))); assertEquals(70, low(at(sheet(0), "Übung 12", "Arban")))
+        // steht schon da: einmal, nicht zweimal
+        assertEquals(70, low(at(sheet(0), "B-Trompete 1"))); assertEquals(63, low(at(sheet(0), "Horn in Es")))
+        val once = at(sheet(0)); assertEquals(once, PartNames.assume(once, emptyList(), listOf(g), b))
+        // klingend notierte Instrumente
+        for (n in listOf("C-Flöte 1", "Violine", "Sonate für Violine", "Trompete in C", "Oboe")) assertEquals(n, 72, low(at(sheet(0), n)))
+        // Klavier, Satz aus mehreren Stimmen, Bassschlüssel, Einstellung aus
+        val two = sheet(0).let { s -> s.copy(measures = s.measures.map { m -> m.copy(clefs = listOf(Clef.TREBLE, Clef.BASS), chords = m.chords + m.chords.map { it.copy(id = it.id + 1000, staff = 1) }) }) }
+        assertEquals(two, PartNames.assume(two, emptyList(), listOf(g), b))
+        val bass = sheet(0).let { s -> s.copy(measures = s.measures.map { it.copy(clefs = listOf(Clef.BASS, Clef.BASS)) }) }
+        assertEquals(bass, PartNames.assume(bass, emptyList(), listOf(g), b))
+        assertEquals(72, low(PartNames.assume(sheet(0), emptyList(), listOf(g), null)))
+        // Akkordsymbole gehen mit, das Notenbild bleibt
+        val c = PartNames.assume(sheet(0).copy(chordSymbols = listOf(ChordSymbol(0, 0, "C"))), emptyList(), listOf(g), b)
+        assertEquals("Bb", c.chordSymbols[0].text); assertEquals("C", c.written.chordSymbols[0].text)
+        assertEquals(b, Shift.parse(b.store())); assertNull(Shift.parse(null)); assertNull(Shift.parse("x"))
+    }
+
     /** Lyra (Ces): Ein paar als Akkorde verlesene Formteile verhindern die Transposition nicht, eine Akkordbegleitung schon */
     @Test fun vereinzelteAkkordeHaltenNichtAuf() {
         val long = sheet(0).let { s -> s.copy(measures = List(20) { s.measures[0] }) }
@@ -98,6 +124,10 @@ class PartNamesTest {
     /** Die Stimmung heißt, wie sie dasteht: Fes, nicht E – und in jeder Sprache landesüblich */
     @Test fun stimmungHeisstWieGedruckt() {
         fun n(s: Shift, lang: String) = com.nicedevelopments.vomblatt.ui.MusicNames.note(s.tone, lang)
+        fun e(s: Shift, lang: String) = com.nicedevelopments.vomblatt.ui.MusicNames.world(s.tone, lang)
+        assertEquals(" (int. B♭)", e(Shift(-2, -1), "de"))
+        assertEquals("H (int. B)", n(Shift(-1, -1), "de") + e(Shift(-1, -1), "de"))
+        for ((s, l) in listOf(Shift(-9, -5) to "de", Shift(-1, 0) to "de", Shift(-2, -1) to "en", Shift(-2, -1) to "pl")) assertEquals("", e(s, l))
         assertEquals("Fes", n(Shift(-8, -4), "de")); assertEquals("F♭", n(Shift(-8, -4), "en")); assertEquals("E", n(Shift(-8, -5), "de"))
         assertEquals("Ces", n(Shift(-1, 0), "de")); assertEquals("B", n(Shift(-2, -1), "de")); assertEquals("B♭", n(Shift(-2, -1), "en")); assertEquals("Bes", n(Shift(-14, -8), "nl"))
         assertEquals("Si♭", n(Shift(-2, -1), "fr")); assertEquals("Fis", n(Shift(-6, -4), "de")); assertEquals("Ges", n(Shift(-6, -3), "de")); assertEquals("Ess", n(Shift(-9, -5), "sv"))

@@ -324,6 +324,10 @@
     <string name="on">Zapnuto</string>
     <string name="off">Vypnuto</string>
     <string name="set_playback">Přehrávání</string>
+    <string name="set_my_instrument">Můj nástroj</string>
+    <string name="set_my_instrument_note">Pro nástroje, které znějí jinak, než je zapsáno.</string>
+    <string name="set_my_instrument_why">Na trubku zní zapsané %1$s jako %2$s, proto je to nástroj v ladění %2$s. Vyberte svůj a nové fotky zazní v této výšce, i když na notách není název nástroje. Pokud tam je, platí ten.</string>
+    <string name="tuned_instrument">Nástroj v ladění %1$s</string>
     <string name="set_pieces">Vaše skladby</string>
     <string name="set_about">O aplikaci NoteScan</string>
 </resources>

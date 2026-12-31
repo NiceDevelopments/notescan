@@ -314,6 +314,10 @@
     <string name="on">Ligado</string>
     <string name="off">Desligado</string>
     <string name="set_playback">Reprodução</string>
+    <string name="set_my_instrument">Meu instrumento</string>
+    <string name="set_my_instrument_note">Para instrumentos que soam diferente do que está escrito.</string>
+    <string name="set_my_instrument_why">No trompete, um %1$s escrito soa como %2$s; por isso é um instrumento em %2$s. Escolha o seu e as novas fotos soarão nessa altura, mesmo que a partitura não indique o instrumento. Se indicar, vale o da partitura.</string>
+    <string name="tuned_instrument">Instrumento em %1$s</string>
     <string name="set_pieces">Suas peças</string>
     <string name="set_about">Sobre o NoteScan</string>
 </resources>

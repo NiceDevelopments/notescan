@@ -340,6 +340,10 @@
     <string name="on">تشغيل</string>
     <string name="off">إيقاف</string>
     <string name="set_playback">التشغيل</string>
+    <string name="set_my_instrument">آلتي</string>
+    <string name="set_my_instrument_note">للآلات التي تُسمع بنغمة غير المكتوبة.</string>
+    <string name="set_my_instrument_why">على الترومبيت تُسمع نغمة %1$s المكتوبة على أنها %2$s، ولذلك تسمى آلة %2$s. اختر آلتك لتُعزف الصور الجديدة بهذه الطبقة حتى إن لم يُذكر اسم آلة على الورقة. وإن ذُكر فهو المعتمد.</string>
+    <string name="tuned_instrument">آلة %1$s</string>
     <string name="set_pieces">مقطوعاتك</string>
     <string name="set_about">حول NoteScan</string>
 </resources>

@@ -308,6 +308,10 @@
     <string name="on">Aan</string>
     <string name="off">Uit</string>
     <string name="set_playback">Afspelen</string>
+    <string name="set_my_instrument">Mijn instrument</string>
+    <string name="set_my_instrument_note">Voor instrumenten die anders klinken dan genoteerd.</string>
+    <string name="set_my_instrument_why">Op de trompet klinkt een genoteerde %1$s als %2$s; daarom heet het een %2$s-instrument. Kies het jouwe, dan klinken nieuwe foto’s op die toonhoogte, ook als er geen instrument op het blad staat. Staat er wel een, dan geldt dat.</string>
+    <string name="tuned_instrument">%1$s-instrument</string>
     <string name="set_pieces">Jouw stukken</string>
     <string name="set_about">Over NoteScan</string>
 </resources>

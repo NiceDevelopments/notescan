@@ -300,6 +300,10 @@
     <string name="on">켬</string>
     <string name="off">끔</string>
     <string name="set_playback">재생</string>
+    <string name="set_my_instrument">내 악기</string>
+    <string name="set_my_instrument_note">적힌 음과 다르게 울리는 악기를 위한 설정입니다.</string>
+    <string name="set_my_instrument_why">트럼펫에서는 악보의 %1$s 음이 %2$s 음으로 울립니다. 그래서 %2$s조 악기라고 합니다. 내 악기를 선택하면 악보에 악기 이름이 없어도 새 사진이 그 높이로 연주됩니다. 이름이 있으면 악보를 따릅니다.</string>
+    <string name="tuned_instrument">%1$s조 악기</string>
     <string name="set_pieces">내 곡</string>
     <string name="set_about">NoteScan 정보</string>
 </resources>

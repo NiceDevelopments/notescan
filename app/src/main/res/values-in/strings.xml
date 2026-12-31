@@ -300,6 +300,10 @@
     <string name="on">Aktif</string>
     <string name="off">Nonaktif</string>
     <string name="set_playback">Pemutaran</string>
+    <string name="set_my_instrument">Instrumen saya</string>
+    <string name="set_my_instrument_note">Untuk instrumen yang bunyinya berbeda dari yang tertulis.</string>
+    <string name="set_my_instrument_why">Pada trompet, nada %1$s yang tertulis berbunyi %2$s, karena itu disebut instrumen %2$s. Pilih instrumen Anda, lalu foto baru akan dimainkan pada nada itu meskipun lembarannya tidak menyebut instrumen. Jika disebut, yang di lembaran berlaku.</string>
+    <string name="tuned_instrument">Instrumen %1$s</string>
     <string name="set_pieces">Lagu Anda</string>
     <string name="set_about">Tentang NoteScan</string>
 </resources>

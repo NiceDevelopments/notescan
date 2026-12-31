@@ -1,0 +1,3 @@
+• Nytt i inställningarna: ”Mitt instrument”. Spelar du trumpet, klarinett, saxofon eller horn väljer du det en gång. Nya foton klingar då i rätt tonhöjd även om bladet inte anger något instrument.
+• Står ett instrument på bladet gäller det.
+• Listan över transponerande instrument är tydligare.

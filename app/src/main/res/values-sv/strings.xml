@@ -308,6 +308,10 @@
     <string name="on">På</string>
     <string name="off">Av</string>
     <string name="set_playback">Uppspelning</string>
+    <string name="set_my_instrument">Mitt instrument</string>
+    <string name="set_my_instrument_note">För instrument som klingar annorlunda än noterat.</string>
+    <string name="set_my_instrument_why">På trumpet klingar ett noterat %1$s som %2$s, därför kallas den %2$s-instrument. Välj ditt, så spelas nya foton i den tonhöjden även om bladet inte anger något instrument. Står det ett där gäller det.</string>
+    <string name="tuned_instrument">%1$s-instrument</string>
     <string name="set_pieces">Dina stycken</string>
     <string name="set_about">Om NoteScan</string>
 </resources>

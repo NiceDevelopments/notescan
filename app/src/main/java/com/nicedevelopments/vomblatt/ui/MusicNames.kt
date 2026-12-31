@@ -65,6 +65,9 @@ object MusicNames {
         else -> LETTERS[p.step] + accSymbol(p.alter)
     }
 
+    /** Deutsch: B und H verwechselt man leicht mit dem internationalen B, deshalb steht es dabei (Gideon, 31.12.2026): „ (int. B♭)“, „ (int. B)“, sonst leer. */
+    fun world(p: Pitch, lang: String): String = if (lang == "de" && p.step == 6 && p.alter in -1..0) " (int. ${note(p, "en")})" else ""
+
     fun key(fifths: Int, lang: String, minor: Boolean = false): String {
         if (minor) return minorKey(fifths, lang)
         val (step, alter) = KEYS.getOrNull(fifths + 7) ?: return "?"
@@ -126,6 +129,10 @@ fun keyLabel(fifths: Int?, minor: Boolean = false): String = if (fifths == null)
 
 @Composable
 fun noteLabel(p: Pitch): String = MusicNames.note(p, lang())
+
+/** Zusatz hinter dem Tonnamen auf Deutsch: „ (int. B♭)“ hinter B, „ (int. B)“ hinter H. */
+@Composable
+fun worldLabel(p: Pitch): String = MusicNames.world(p, lang())
 
 @Composable
 fun pitchLabel(p: Pitch): String = MusicNames.pitch(p, lang())

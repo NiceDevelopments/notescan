@@ -308,6 +308,10 @@
     <string name="on">चालू</string>
     <string name="off">बंद</string>
     <string name="set_playback">प्लेबैक</string>
+    <string name="set_my_instrument">मेरा वाद्य</string>
+    <string name="set_my_instrument_note">उन वाद्यों के लिए जो लिखे स्वर से अलग बजते हैं।</string>
+    <string name="set_my_instrument_why">ट्रम्पेट पर लिखा हुआ %1$s असल में %2$s सुनाई देता है, इसलिए उसे %2$s वाद्य कहते हैं। अपना वाद्य चुनें, तब नई तस्वीरें उसी स्वर-ऊँचाई पर बजेंगी, भले ही पन्ने पर वाद्य का नाम न हो। नाम लिखा हो, तो वही मान्य है।</string>
+    <string name="tuned_instrument">%1$s वाद्य</string>
     <string name="set_pieces">आपकी रचनाएँ</string>
     <string name="set_about">NoteScan के बारे में</string>
 </resources>

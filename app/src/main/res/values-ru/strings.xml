@@ -324,6 +324,10 @@
     <string name="on">Вкл.</string>
     <string name="off">Выкл.</string>
     <string name="set_playback">Воспроизведение</string>
+    <string name="set_my_instrument">Мой инструмент</string>
+    <string name="set_my_instrument_note">Для инструментов, которые звучат не так, как написано.</string>
+    <string name="set_my_instrument_why">На трубе записанная нота %1$s звучит как %2$s, поэтому это инструмент в строе %2$s. Выберите свой, и новые фото будут звучать на этой высоте, даже если в нотах не указан инструмент. Если указан, действует он.</string>
+    <string name="tuned_instrument">Инструмент в строе %1$s</string>
     <string name="set_pieces">Ваши пьесы</string>
     <string name="set_about">О NoteScan</string>
 </resources>

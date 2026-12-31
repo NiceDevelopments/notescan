@@ -1,0 +1,3 @@
+• Nové v nastavení: „Můj nástroj“. Hrajete-li na trubku, klarinet, saxofon nebo lesní roh, vyberte ho jednou. Nové fotky pak zní ve správné výšce, i když na notách není název nástroje.
+• Pokud je nástroj na notách uveden, platí ten.
+• Seznam transponujících nástrojů je přehlednější.

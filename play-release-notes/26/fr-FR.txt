@@ -1,0 +1,3 @@
+• Nouveau dans les réglages : « Mon instrument ». Si vous jouez de la trompette, de la clarinette, du saxophone ou du cor, choisissez-le une fois. Les nouvelles photos sont jouées à la bonne hauteur, même sans nom d’instrument sur la partition.
+• Si la partition indique un instrument, c’est lui qui compte.
+• La liste des instruments transpositeurs est plus claire.

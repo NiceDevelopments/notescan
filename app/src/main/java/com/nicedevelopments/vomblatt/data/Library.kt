@@ -70,6 +70,10 @@ class Library(context: Context) {
     private val saver = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO.limitedParallelism(1))
     private val writing = Any()
 
+    private val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
+    // Mit welcher Einstellung „Mein Instrument“ ein Stück angelegt wurde: Der Nachtrag muss dieselbe nehmen, auch wenn sie inzwischen geändert ist
+    private val mineOf = java.util.concurrent.ConcurrentHashMap<String, com.nicedevelopments.vomblatt.model.Shift>()
+
     fun saveLater(info: PieceInfo, score: Score, done: (PieceInfo) -> Unit = {}) {
         saver.launch {
             runCatching { synchronized(writing) { if (info.dir.exists()) saveScore(info, score) else null } }
@@ -280,7 +284,9 @@ class Library(context: Context) {
             }.also { kotlin.concurrent.thread { it.run() } }
         }
         if (overlayJson != null && w > 0) File(dir, "layout.json").writeText(overlayJson)
-        val score = assemble(parsed, w, tempo, overlayJson, pedalsJson, hairpinsJson, text, notesPng, notesScale, photoBmp)
+        val mine = com.nicedevelopments.vomblatt.model.Shift.parse(prefs.getString("myShift", null))
+        mine?.let { mineOf[dir.name] = it }
+        val score = assemble(parsed, w, tempo, overlayJson, pedalsJson, hairpinsJson, text, notesPng, notesScale, photoBmp, mine)
         val withNotes = w > 0 && keepNotes(dir, notesPng)
         val info = writeMeta(dir, score, System.currentTimeMillis(), w, h, textRead = overlayJson != null && w > 0, notesScale = if (withNotes) notesScale else null)
         // Ausgangsstand für „Korrekturen verwerfen“
@@ -293,6 +299,7 @@ class Library(context: Context) {
     private fun assemble(
         parsed: Score, w: Int, tempo: Int?, overlayJson: String?, pedalsJson: String?, hairpinsJson: String?,
         text: List<com.nicedevelopments.vomblatt.model.OcrText>, notesPng: File?, notesScale: Float, photoBmp: Bitmap? = null,
+        mine: com.nicedevelopments.vomblatt.model.Shift? = null,
     ): Score {
         var score = parsed
         if (tempo != null) score = score.copy(tempo = tempo)
@@ -312,6 +319,7 @@ class Library(context: Context) {
                 .onFailure { android.util.Log.w("VomBlatt", "Text", it) }.getOrNull()
         } ?: text
         score = com.nicedevelopments.vomblatt.model.PhotoMarks.place(score, allText, parseHairpins(hairpinsJson), systems, hasSheetTempo = tempo != null)
+        score = com.nicedevelopments.vomblatt.model.PartNames.assume(score, allText, systems, mine)
         // Bögen, die homr aus Bleistiftkreisen gelesen hat (dort liegt Notiz-Tinte), sind kein Druck
         if (notesPng != null && notesPng.exists()) runCatching {
             score = dropPencilOrnaments(dropPencilSlurs(score, notesPng, notesScale, systems), notesPng, notesScale, systems)
@@ -350,7 +358,7 @@ class Library(context: Context) {
         val recognized = File(info.dir, RECOGNIZED)
         val early = ScoreJson.read(recognized.readText())
         val parsed = r.musicXml.byteInputStream().use { MusicXml.parse(it, early.title) }
-        val full = assemble(parsed, info.sourceW, r.tempo, r.overlayJson, r.pedalsJson, r.hairpinsJson, r.text + l.fingers, l.notesPng, l.notesScale).copy(title = early.title)
+        val full = assemble(parsed, info.sourceW, r.tempo, r.overlayJson, r.pedalsJson, r.hairpinsJson, r.text + l.fingers, l.notesPng, l.notesScale, mine = mineOf.remove(info.id)).copy(title = early.title)
         val withNotes = keepNotes(info.dir, l.notesPng)
         recognized.put(ScoreJson.write(full))
         val now = loadStored(info)

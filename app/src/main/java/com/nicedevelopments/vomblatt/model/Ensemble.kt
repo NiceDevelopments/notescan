@@ -17,6 +17,13 @@ data class Shift(val chromatic: Int, val diatonic: Int) {
 
     fun sounding(p: Pitch, concert: Int): Pitch = move(p, diatonic - enharmonic(concert), p.midi + chromatic)
 
+    /** Für die Einstellungen; Gegenstück [parse]. */
+    fun store(): String = "$chromatic,$diatonic"
+
+    companion object {
+        fun parse(s: String?): Shift? = s?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 2 && it[0] != 0 }?.let { Shift(it[0], it[1]) }
+    }
+
     /** Der Ton, der bei einem notierten C klingt – mit dem Namen der Stimmung (Fes, nicht E). */
     val tone: Pitch get() = Pitch(0, 5, 0).let { move(it, diatonic, it.midi + chromatic) }
 
