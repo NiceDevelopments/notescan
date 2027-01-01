@@ -263,10 +263,12 @@ fun PieceScreen(
     }
     var tuning by remember { mutableIntStateOf(if (isPro) play.tuning else 0) }
     LaunchedEffect(tuning) { engine.tuning = tuning }
+    // Notizen ein/aus gilt für dieses Stück, sonst gilt die Einstellung
+    var ownNotes by remember { mutableStateOf(play.notes) }
     val firstSounds = remember { sounds }
     LaunchedEffect(sounds) { if (sounds != firstSounds || ready) applySounds(perf, sounds) }
-    LaunchedEffect(tempo, right, left, voice, sounds, muted, tuning) {
-        val st = com.nicedevelopments.vomblatt.data.PlayState(tempo.takeIf { it != s.tempo }, right, left, voice, if (isPro) sounds else play.sounds, muted, if (isPro) tuning else play.tuning)
+    LaunchedEffect(tempo, right, left, voice, sounds, muted, tuning, ownNotes) {
+        val st = com.nicedevelopments.vomblatt.data.PlayState(tempo.takeIf { it != s.tempo }, right, left, voice, if (isPro) sounds else play.sounds, muted, if (isPro) tuning else play.tuning, ownNotes)
         if (st == play) return@LaunchedEffect
         kotlinx.coroutines.delay(400)
         play = st; library.savePlayState(info, st)
@@ -300,7 +302,8 @@ fun PieceScreen(
     var dynamicLines by remember { mutableStateOf(app.getInt("lineMode", 0) == 1) }
     var mine by remember { mutableStateOf(app.getString("myShift", null) != null) }
     LaunchedEffect(Unit) { engine.withCountIn = app.getBoolean("countIn", false) }
-    var showNotes by remember { mutableStateOf(prefs.getBoolean("notes", true)) }
+    var notesDefault by remember { mutableStateOf(prefs.getBoolean("notes", true)) }
+    val showNotes = ownNotes ?: notesDefault
     // Notennamen über den Noten, null = aus
     var nameOf by remember { mutableStateOf(NoteNames.of(ctx)) }
     var showClean by remember { mutableStateOf(prefs.getBoolean("cleanPhoto", true)) }
@@ -627,7 +630,7 @@ fun PieceScreen(
                     // PDF-Seiten haben keine Handschrift, nur unverstandenen Druck; der bleibt immer stehen. Notennamen und aufgehelltes
                     // Foto stehen in den Einstellungen, „Korrekturen verwerfen“ im Korrektur-Menü – dieses hier soll kurz bleiben (Gideon 01.01.2027)
                     if (notesLayer != null && remember(info.id, added) { info.clean.exists() })
-                        MenuItem(stringResource(R.string.annotations), on = showNotes) { menu = false; showNotes = !showNotes; prefs.edit().putBoolean("notes", showNotes).apply() }
+                        MenuItem(stringResource(R.string.annotations), on = showNotes) { menu = false; ownNotes = (!showNotes).takeIf { it != notesDefault } }
                     MenuItem(stringResource(R.string.rename)) { menu = false; renaming = true }
                     MenuItem(stringResource(R.string.settings)) { menu = false; settings = true }
                     MenuLine()
@@ -855,7 +858,8 @@ fun PieceScreen(
     }
     if (settings) SettingsDialog(
         dark, onDark, onPro = if (pro.isPro.value) ({ settings = false; pro.sheet.value = true }) else null,
-        onChanged = { engine.withCountIn = app.getBoolean("countIn", false); dynamicLines = app.getInt("lineMode", 0) == 1; mine = app.getString("myShift", null) != null; nameOf = NoteNames.of(ctx); showClean = prefs.getBoolean("cleanPhoto", true) },
+        onChanged = { engine.withCountIn = app.getBoolean("countIn", false); dynamicLines = app.getInt("lineMode", 0) == 1; mine = app.getString("myShift", null) != null; nameOf = NoteNames.of(ctx); showClean = prefs.getBoolean("cleanPhoto", true)
+            prefs.getBoolean("notes", true).let { if (it != notesDefault) { notesDefault = it; ownNotes = null } } },
     ) { settings = false }
     if (choosingSound) SoundDialog(s, sounds, { sounds = it }) { choosingSound = false }
     if (tunedFor) WrittenForDialog(s, { tunedFor = false }) { staff, shift ->
@@ -1323,7 +1327,13 @@ private fun ScoreArea(
             val pieces = remember(layout, marks, showNotes) {
                 notes?.let { (_, _, g) -> runCatching { notesPieces(if (showNotes) marks else marks.filter { it.print }, g, s, layout) }.onFailure { android.util.Log.w("VomBlatt", "Notizen", it) }.getOrDefault(emptyList()) } ?: emptyList()
             }
-            ScoreCanvas(layout, font, active, selected, cursor, loop, suspicious, onHold, onTapMeasure, Modifier.graphicsLayer { translationY = shift.floatValue }, notes = pieces, onHoldMove = onHoldMove, onHoldEnd = onHoldEnd, onPick = onPick, selectedNote = selectedNote)
+            // Notizen kommen Sekunden nach den Noten dazu: Sie erscheinen weich, statt hereinzuplatzen (Gideon: mindestens eine Sekunde)
+            val seen = remember { androidx.compose.animation.core.Animatable(if (added > 0 || pieces.isEmpty()) 0f else 1f) }
+            LaunchedEffect(pieces.isEmpty()) {
+                if (pieces.isEmpty()) seen.snapTo(0f)
+                else if (seen.value < 1f) seen.animateTo(1f, tween(1700, easing = androidx.compose.animation.core.EaseInOutSine))
+            }
+            ScoreCanvas(layout, font, active, selected, cursor, loop, suspicious, onHold, onTapMeasure, Modifier.graphicsLayer { translationY = shift.floatValue }, notes = pieces, notesAlpha = { seen.value }, onHoldMove = onHoldMove, onHoldEnd = onHoldEnd, onPick = onPick, selectedNote = selectedNote)
             Spacer(Modifier.height(24.dp))
         }
     }

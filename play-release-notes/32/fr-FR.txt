@@ -1,0 +1,4 @@
+• Annotations manuscrites : mieux reconnues, sans déformation, avec une apparition en douceur.
+• Nouveau dans les réglages : afficher ou masquer les annotations manuscrites.
+• Les portées se resserrent quand il y a de la place.
+• Les liaisons d'une ligne à l'autre sont conservées.

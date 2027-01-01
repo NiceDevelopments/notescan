@@ -104,7 +104,7 @@ class Recognition(
     /** Wartet auf den Nachtrag und liefert das vollständige Ergebnis. */
     suspend fun whole(): Recognition {
         val l = (later ?: return this).await()
-        return Recognition(musicXml, title, tempo, overlayJson, pedalsJson, hairpinsJson, text + l?.fingers.orEmpty(), l?.notesPng, l?.notesScale ?: 1f, null, titleSize, titleAbove)
+        return Recognition(musicXml, title, tempo, overlayJson, pedalsJson, hairpinsJson, l?.printed(text) ?: text, l?.notesPng, l?.notesScale ?: 1f, null, titleSize, titleAbove)
     }
 
     /** Dasselbe Ergebnis mit dem Titel [head] (er steht auf der anderen Hälfte des Blatts). */
@@ -113,7 +113,13 @@ class Recognition(
         else Recognition(musicXml, head.title, tempo ?: head.tempo, overlayJson, pedalsJson, hairpinsJson, text, notesPng, notesScale, later, head.size, head.above)
 
     /** Nachtrag: Fingersatz-Ziffern als Text und die Notiz-Ebene. */
-    class Later(val fingers: List<com.nicedevelopments.vomblatt.model.OcrText>, val notesPng: java.io.File?, val notesScale: Float)
+    class Later(
+        val fingers: List<com.nicedevelopments.vomblatt.model.OcrText>, val notesPng: java.io.File?, val notesScale: Float,
+        /** Gelesene Wörter, die Handschrift sind (Rahmen im Foto): Sie stehen in der Notiz-Ebene und gelten nicht als Akkord, Anweisung … */
+        val hand: List<FloatArray> = emptyList(),
+    ) {
+        fun printed(text: List<com.nicedevelopments.vomblatt.model.OcrText>) = com.nicedevelopments.vomblatt.model.PhotoMarks.withoutHand(text, hand) + fingers
+    }
 }
 
 /** [blank]: Auf dem Bild waren keine Notenzeilen zu finden. */

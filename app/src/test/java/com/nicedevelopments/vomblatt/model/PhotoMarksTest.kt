@@ -102,6 +102,17 @@ class PhotoMarksTest {
         assertEquals(listOf(1, 1, 2, 2, 3), listOf(1L, 4L, 5L, 7L, 9L).map { r[it] })
     }
 
+    /** Die „2.“ einer Klammer hing unter der Note der Zeile darüber. */
+    @Test fun klammerziffer_haengt_nicht_an_der_zeile_darueber() {
+        fun bar(id: Long, y: Float, volta: Int) = Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), listOf(Chord(id, 0, 1, 0, NoteType.WHOLE, 0, listOf(Note(Pitch(3, 4, 0), imgX = 100f, imgY = y)))), volta = volta)
+        val s = Score("t", 100, listOf(bar(1, 135f, 0), bar(2, 235f, 2)))
+        val rows = listOf(SystemGeom(100f, 140f, 100f, 140f, 20f, 500f, 10f), SystemGeom(200f, 240f, 200f, 240f, 20f, 500f, 10f))
+        fun d(t: String, x: Float, y: Float) = OcrText(t, x - 3, y - 5, x + 3, y + 5)
+        val out = PhotoMarks.fingerings(s, listOf(d("2", 95f, 165f)), rows)
+        assertEquals(listOf(null, null), out.measures.map { it.chords[0].notes[0].finger })
+        assertEquals(2, PhotoMarks.fingerings(s.copy(measures = listOf(s.measures[0], bar(2, 235f, 0))), listOf(d("2", 95f, 155f)), rows).measures[0].chords[0].notes[0].finger)
+    }
+
     @Test fun fingerwechsel() {
         fun d(t: String, x: Float, y: Float) = OcrText(t, x - 3, y - 5, x + 3, y + 5)
         val out = PhotoMarks.fingerings(score(), listOf(d("5", 95f, 85f), d("1", 104f, 85f), d("3", 200f, 85f)), sys)

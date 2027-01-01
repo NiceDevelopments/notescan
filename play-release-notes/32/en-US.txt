@@ -1,0 +1,4 @@
+• Handwritten notes: recognized better, never distorted, and they fade in gently.
+• New in settings: show or hide handwritten notes.
+• Staff lines move closer together where there is room.
+• Slurs across a line break are kept.

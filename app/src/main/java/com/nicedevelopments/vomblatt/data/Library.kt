@@ -60,6 +60,8 @@ data class PlayState(
     val muted: Set<Int> = emptySet(),
     /** Feinstimmung in Cent. */
     val tuning: Int = 0,
+    /** Handschriftliche Notizen in diesem Stück zeigen; null = wie in den Einstellungen. */
+    val notes: Boolean? = null,
 )
 
 /** Ablage im App-Speicher: je Stück ein Ordner mit Foto, Original-MusicXML und bearbeiteter Fassung. */
@@ -116,6 +118,7 @@ class Library(context: Context) {
                 o.optJSONArray("lower")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet()),
             o.optJSONArray("muted")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
             o.optInt("tuning").coerceIn(-com.nicedevelopments.vomblatt.model.Sounds.MAX_TUNING, com.nicedevelopments.vomblatt.model.Sounds.MAX_TUNING),
+            if (o.has("notes")) o.optBoolean("notes", true) else null,
         )
     }.getOrDefault(PlayState(null))
 
@@ -128,6 +131,7 @@ class Library(context: Context) {
                     if (s.parts.isNotEmpty()) put("parts", JSONObject().apply { for ((k, i) in s.parts) put("$k", i.folder) })
                     if (s.lower.isNotEmpty()) put("lower", org.json.JSONArray(s.lower.toList()))
                     if (st.tuning != 0) put("tuning", st.tuning)
+                    st.notes?.let { put("notes", it) }
                     if (st.muted.isNotEmpty()) put("muted", org.json.JSONArray(st.muted.toList()))
                 }.toString())
             }
@@ -402,7 +406,7 @@ class Library(context: Context) {
         val recognized = File(info.dir, RECOGNIZED)
         val early = ScoreJson.read(recognized.readText())
         val parsed = r.musicXml.byteInputStream().use { MusicXml.parse(it, early.title) }
-        val full = assemble(parsed, info.sourceW, r.tempo, r.overlayJson, r.pedalsJson, r.hairpinsJson, r.text + l.fingers, l.notesPng, l.notesScale, mine = mineOf.remove(info.id)).copy(title = early.title)
+        val full = assemble(parsed, info.sourceW, r.tempo, r.overlayJson, r.pedalsJson, r.hairpinsJson, l.printed(r.text), l.notesPng, l.notesScale, mine = mineOf.remove(info.id)).copy(title = early.title)
         val withNotes = keepNotes(info.dir, l.notesPng)
         recognized.put(ScoreJson.write(full))
         val now = loadStored(info)
@@ -443,9 +447,13 @@ class Library(context: Context) {
                 if (ns.isEmpty()) return null
                 return ns.map { it.imgX!! }.average().toFloat() to ns.map { it.imgY!! }.average().toFloat()
             }
+            fun row(y: Float) = systems.indices.minBy { i -> val g = systems[i]; if (y in g.top0..g.bot1) 0f else minOf(kotlin.math.abs(y - g.top0), kotlin.math.abs(y - g.bot1)) }
             val keep = score.slurs.filter { sl ->
                 val a = pos(sl.from) ?: return@filter true
                 val b = pos(sl.to) ?: return@filter true
+                // Bogen in die nächste Zeile (Gideon, Waldpolka T. 6 → 7): Zwischen den beiden Noten liegt das halbe Blatt, Tinte dort sagt
+                // nichts – und die Seite eines Bleistiftkreises liest homr nie als Bogen über zwei Zeilen
+                if (row(a.second) != row(b.second)) return@filter true
                 // (bis 1,5 Linienabstände über die Notenköpfe hinaus: ein Kreis um die Zielnote liegt oft daneben)
                 val x0 = ((minOf(a.first, b.first) - 1.5f * ls) * scale).toInt().coerceIn(0, bmp.width - 1)
                 val x1 = ((maxOf(a.first, b.first) + 1.5f * ls) * scale).toInt().coerceIn(x0 + 1, bmp.width)

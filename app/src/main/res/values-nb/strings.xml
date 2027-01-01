@@ -323,6 +323,7 @@
     <string name="bars_from_to">Takt %1$d–%2$d</string>
     <string name="play_octave_lower">Spill en oktav lavere</string>
     <string name="annotations">Notater</string>
+    <string name="show_annotations">Vis håndskrevne notater</string>
     <string name="edit_notes">Rett noter</string>
     <string name="edit_tip">Er en note feil? Hold på den, så kan du endre den.</string>
     <string name="all_tones">Alle</string>

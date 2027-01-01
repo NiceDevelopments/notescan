@@ -204,6 +204,8 @@ const val CLEF_CHANGE_SP = 1.8f
 
 /** Zeilenkopf in Linienabständen: Klammer → Schlüssel, Schlüssel, Abstand nach der Tonart, Taktart. */
 const val HEAD_LEAD_SP = 1.0f
+/** Zusätze, die vor dem Lautstärkezeichen stehen. */
+private val BEFORE_DYNAMIC = setOf("subito", "sub.", "sempre", "più", "piu", "poco", "meno", "molto")
 /** Zeilenabstand der Strophen im Liedtext. */
 const val LYRIC_LINE_SP = 2.05f
 /** Zeilenabstand der Generalbass-Ziffern. */
@@ -250,7 +252,7 @@ class Engraver(
     /** Notennamen einblenden: Schreibweise der gedruckten Note, null = keine. */
     private val nameOf: ((com.nicedevelopments.vomblatt.model.Pitch) -> String)? = null,
     /** Zeilen nach dem gezeichneten Platz zusammenrücken ([closeUp]); false nur zum Vergleichen in Tests. */
-    private val pack: Boolean = false,
+    private val pack: Boolean = true,
 ) {
 
     private companion object {
@@ -2004,6 +2006,8 @@ class Engraver(
                         val x = if (w.measure == range.first) sys.x0 + (if (number > 0) measureText("$number", sp * 1.25f, TextStyle.BOLD) + sp * 0.5f else -sp * 0.4f) else (ms.first { it.index == w.measure }.rect.left)
                         val tw = measureText(w.text, wordSize, TextStyle.BOLD)
                         val pad = sp * 0.35f
+                        // am Zeilenanfang über dem Notenschlüssel, der 1,4 Linienabstände über das System ragt
+                        val base = if (w.measure == range.first) min(base, st0 - sp * 1.95f) else base
                         ops.add(Op.Label(w.text, x + pad, base, wordSize, style = TextStyle.BOLD))
                         val t = base - wordSize * 0.78f - pad; val b = base + pad; val r = x + tw + 2 * pad
                         val lw = sp * 0.12f
@@ -2055,9 +2059,12 @@ class Engraver(
             // zwischen den Systemen (neben der Dynamik) und unter dem Bass-System
             for (w in score.words.filter { it.measure in range && !it.above && !it.hidden }) {
                 var x = xAt(slotMap, w.measure, w.tick) ?: continue
-                val belowBass = w.belowBass
+                // Einzelstimme: unter dem einzigen System steht die Anweisung in einer Reihe mit der Lautstärke, sonst klebte sie an der nächsten Zeile
+                val belowBass = w.belowBass && staves.size > 1
                 if (!belowBass) score.dynamics.filter { it.measure == w.measure && it.tick == w.tick && it.isLetters }.forEach {
-                    x += measureGlyph(G.dynamic(it.text)) + sp * 0.4f
+                    // „subito p“, „sempre f“ gehören davor
+                    if (w.text.trim().lowercase() in BEFORE_DYNAMIC) x -= measureText(w.text, wordSize, TextStyle.EXPR) + sp * 0.3f
+                    else x += measureGlyph(G.dynamic(it.text)) + sp * 0.4f
                 }
                 val y = if (belowBass) max(sys.staffTops[if (1 in staves) 1 else 0] + sp * 6.4f, sys.bottom - sp * (if (score.pedals.any { it.measure in range }) 3.0f else 1.2f)) else midOf(sys, range, x, x + measureText(w.text, wordSize, TextStyle.EXPR), sp * 0.75f) + sp * 0.5f
                 ops.add(Op.Label(w.text, x - sp * 0.2f, y, wordSize, style = TextStyle.EXPR))

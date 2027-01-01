@@ -57,7 +57,8 @@ def _is_coda(mask, ls, dbg=None):
     # Löcher zusammen deutlich kleiner als das Zeichen: Arme ragen über den Ring hinaus
     if dbg is not None:
         dbg["arme"] = [round(v / ls, 2) for v in (hy0, h - hy1, hx0, w - hx1)]
-    if min(hy0, h - hy1) < 0.35 * ls or min(hx0, w - hx1) < 0.3 * ls:
+    # manche Schriften (Sibelius) ziehen das Kreuz oben und unten nur knapp heraus – dann müssen es genau vier Felder sein
+    if min(hy0, h - hy1) < (0.22 if len(holes) == 4 and len(quads) == 4 else 0.35) * ls or min(hx0, w - hx1) < 0.3 * ls:
         return False
     # oben und unten nur ein dünner Arm (kein voller Bogen wie bei einer 8 oder einem Kreis)
     top = mask[: max(1, int(0.15 * h))].any(axis=0).sum()

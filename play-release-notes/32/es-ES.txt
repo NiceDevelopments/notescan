@@ -1,0 +1,4 @@
+• Anotaciones a mano: se reconocen mejor, sin deformarse, y aparecen suavemente.
+• Nuevo en los ajustes: mostrar u ocultar las anotaciones a mano.
+• Los pentagramas se acercan cuando hay espacio.
+• Se conservan las ligaduras entre una línea y la siguiente.

@@ -1,0 +1,4 @@
+• Handschriftliche Notizen: besser erkannt, unverzerrt und weich eingeblendet.
+• Neu in den Einstellungen: handschriftliche Notizen ein- oder ausschalten.
+• Notenzeilen rücken enger zusammen, wo Platz ist.
+• Bindebögen über den Zeilenwechsel bleiben erhalten.

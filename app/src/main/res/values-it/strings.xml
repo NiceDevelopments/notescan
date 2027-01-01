@@ -327,6 +327,7 @@
     <string name="bars_from_to">Battute %1$d–%2$d</string>
     <string name="play_octave_lower">Suona un’ottava sotto</string>
     <string name="annotations">Annotazioni</string>
+    <string name="show_annotations">Mostra le annotazioni a mano</string>
     <string name="edit_notes">Correggi le note</string>
     <string name="edit_tip">Una nota è sbagliata? Tienila premuta per modificarla.</string>
     <string name="all_tones">Tutte</string>

@@ -1,0 +1,4 @@
+• Anotações à mão: reconhecidas melhor, sem distorção e com surgimento suave.
+• Novo nas configurações: mostrar ou ocultar anotações à mão.
+• As pautas ficam mais próximas onde há espaço.
+• As ligaduras entre uma linha e outra são mantidas.

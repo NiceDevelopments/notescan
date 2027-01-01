@@ -317,6 +317,7 @@
     <string name="bars_from_to">第 %1$d–%2$d 小节</string>
     <string name="play_octave_lower">低八度播放</string>
     <string name="annotations">笔记</string>
+    <string name="show_annotations">显示手写笔记</string>
     <string name="edit_notes">更正音符</string>
     <string name="edit_tip">有音符不对？按住它即可修改。</string>
     <string name="all_tones">全部</string>

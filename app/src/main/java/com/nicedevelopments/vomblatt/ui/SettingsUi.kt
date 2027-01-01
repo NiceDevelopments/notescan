@@ -205,6 +205,7 @@ internal fun SettingsDialog(
     var names by remember { mutableStateOf(if (!NoteNames.on(context)) 0 else if (NoteNames.syllables(context)) 2 else 1) }
     val look = remember { context.getSharedPreferences("vomblatt", Context.MODE_PRIVATE) }
     var brighten by remember { mutableStateOf(look.getBoolean("cleanPhoto", true)) }
+    var notes by remember { mutableStateOf(look.getBoolean("notes", true)) }
     var moreApps by remember { mutableStateOf(false) }
     // Das geöffnete Stück ist immer links → rechts festgehalten; diese Seite folgt der Sprache
     val rtl = LocalConfiguration.current.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
@@ -226,6 +227,8 @@ internal fun SettingsDialog(
                 stringResource(R.string.h_or_b), listOf(stringResource(R.string.h_local), stringResource(R.string.b_world)), if (MusicNames.useH == false) 1 else 0,
                 short = listOf("H", "B"), always = true,
             ) { MusicNames.choose(context, it == 0); onChanged() }
+            // aus: Stücke zeigen anfangs keine Handschrift; im Menü des Stücks lässt sie sich jederzeit einblenden
+            OnOffRow(stringResource(R.string.show_annotations), notes) { notes = it; look.edit().putBoolean("notes", it).apply(); onChanged() }
             OnOffRow(stringResource(R.string.photo_brighten), brighten) { brighten = it; look.edit().putBoolean("cleanPhoto", it).apply(); onChanged() }
 
             SettingSection(stringResource(R.string.set_playback))

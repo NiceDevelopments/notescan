@@ -8,7 +8,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Eine eingepasste Notiz: das unveränderte Bild der Zeichnung und wohin es im Notenbild kommt. */
-class NotesPiece(val bitmap: Bitmap, val matrix: android.graphics.Matrix, val meshW: Int = 0, val meshH: Int = 0, val verts: FloatArray? = null, val clip: android.graphics.RectF? = null, val print: Boolean = false)
+class NotesPiece(val bitmap: Bitmap, val matrix: android.graphics.Matrix, val clip: android.graphics.RectF? = null, val print: Boolean = false)
 
 /**
  * Eine Zeichnung als Ganzes (Kreis, Pfeil, Wort): alle Striche, die nah beieinander liegen. [bitmap] sind genau ihre
@@ -143,7 +143,47 @@ fun noteMarks(notes: Bitmap, scale: Float, systems: List<SystemGeom>, score: Sco
         val span = over.ifEmpty { listOf(inSys.minByOrNull { minOf(abs(it.x0 - (l + r) / 2), abs(it.x1 - (l + r) / 2)) }!!) }
         out.add(NoteMark(Bitmap.createBitmap(part, bw, bh, Bitmap.Config.ARGB_8888), l, t, r, b, si, span.minOf { it.index }, span.maxOf { it.index }, scale, print = black[g] * 2 > count[g]))
     }
+    val heads = score.measures.flatMap { m -> m.chords.flatMap { it.notes } }.mapNotNull { n -> n.imgX?.let { x -> n.imgY?.let { y -> x to y } } }
+    return out.flatMap { if (it.print) listOf(it) else it.perNote(heads, pm.filterNotNull().filter { p -> it.system in p.systems }, systems[it.system].ls) }
+}
+
+/** Nur das Stück zwischen den Bildspalten [a] und [b], auf seine Tinte zugeschnitten; null, wenn dort nichts ist. */
+private fun NoteMark.columns(a: Int, b: Int, pm: List<PhotoMeasure>? = null): NoteMark? {
+    val w = bitmap.width; val h = bitmap.height
+    val px = IntArray(w * h); bitmap.getPixels(px, 0, w, 0, 0, w, h)
+    var x0 = w; var x1 = -1; var y0 = h; var y1 = -1
+    for (y in 0 until h) for (x in maxOf(0, a) until minOf(w, b)) if ((px[y * w + x] ushr 24) > 0) { x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y) }
+    if (x1 < 0) return null
+    val nl = l + x0 / scale; val nr = l + (x1 + 1) / scale
+    val over = pm?.filter { it.x0 < nr && it.x1 > nl }.orEmpty()
+    return NoteMark(Bitmap.createBitmap(bitmap, x0, y0, x1 - x0 + 1, y1 - y0 + 1), nl, t + y0 / scale, nr, t + (y1 + 1) / scale, system,
+        over.minOfOrNull { it.index } ?: first, over.maxOfOrNull { it.index } ?: last, scale, print)
+}
+
+/** Leere Spaltenbereiche im Inneren der Zeichnung (Bildpunkte, Ende ausgeschlossen). */
+private fun NoteMark.gaps(): List<IntRange> {
+    val w = bitmap.width; val h = bitmap.height
+    val px = IntArray(w * h); bitmap.getPixels(px, 0, w, 0, 0, w, h)
+    val out = ArrayList<IntRange>(); var s = -1
+    for (x in 0 until w) {
+        if ((0 until h).none { (px[it * w + x] ushr 24) > 40 }) { if (s < 0) s = x } else { if (s > 0) out += s until x; s = -1 }
+    }
     return out
+}
+
+/** Zwei Kreise dicht nebeneinander, jeder um seine eigene Note: zwei Zeichnungen, denn die Noten können im Notenbild anders weit auseinanderstehen. */
+private fun NoteMark.perNote(heads: List<Pair<Float, Float>>, pm: List<PhotoMeasure>, ls: Float): List<NoteMark> {
+    fun inside(m: NoteMark) = heads.filter { (x, y) -> x > m.l + 0.3f * ls && x < m.r - 0.3f * ls && y > m.t && y < m.b }
+    val xs = inside(this)
+    if (xs.size < 2) return listOf(this)
+    for (g in gaps()) {
+        val cut = l + (g.first + g.last) / 2f / scale
+        if (xs.none { it.first < cut } || xs.none { it.first > cut }) continue
+        val a = columns(0, g.first, pm) ?: continue; val b = columns(g.last + 1, bitmap.width, pm) ?: continue
+        // Zwei Hälften eines offenen Kreises bleiben zusammen: jede Seite muss alle ihre Noten selbst umschließen
+        if (inside(a).size == xs.count { it.first < cut } && inside(b).size == xs.count { it.first > cut }) return a.perNote(heads, pm, ls) + b.perNote(heads, pm, ls)
+    }
+    return listOf(this)
 }
 
 /** Taktgrenzen, an denen der Notensatz nicht umbrechen darf (k: zwischen Takt k und k+1 liegt eine Notiz). */
@@ -214,37 +254,71 @@ fun notesPieces(marks: List<NoteMark>, systems: List<SystemGeom>, score: Score, 
     val pieces = mutableListOf<NotesPiece>()
     val frame = layout.photoFrame
     if (frame != null) {
-        // Original-Layout: jeder Punkt der Zeichnung über dieselbe Umrechnung wie Notenlinien, Takte und Noten –
-        // gerade gezogen, gleichmäßig auf den Linienabstand gebracht, sonst unverändert
-        for (mk in marks) for (map in frame.parts) {
-            if (map.system != mk.system) continue
-            val free = if (pictureNote(mk, systems, score) != null) layout.systems.getOrNull(map.line)?.textTop?.takeIf { !it.isNaN() } else null
-            // Teilstück der Fotozeile: Zeichnungen, die über den Schnitt ragen, erscheinen in beiden Zeilen, jede Kopie
-            // bis zum Rand ihrer Zeile (kleine Überstände bis 1,5 Linienabstände bleiben in einer Zeile ganz)
-            val tol = 1.5f * map.g.ls
+        // Original-Layout: jede Zeichnung ist ein starres Bild – gerade gerückt und im selben Maßstab wie die Notenlinien, nie gedehnt oder
+        // gestaucht (Gideon: „absolutes No-Go“). Stehen die Noten hier weiter auseinander als auf dem Blatt, wandert nur die Stelle mit:
+        // zu den umkreisten Noten, sonst zu den Noten, über denen sie steht.
+        val heads = score.measures.flatMap { m -> m.chords.flatMap { it.notes } }.mapNotNull { n -> n.imgX?.let { x -> n.imgY?.let { y -> x to y } } }
+        fun put(mk: NoteMark, map: com.nicedevelopments.vomblatt.engrave.PhotoMap, clipped: Boolean) {
+            val g = map.g; val k = sp / g.ls
             val cx = (mk.l + mk.r) / 2; val cy = (mk.t + mk.b) / 2
-            // Gedrucktes Zeichen: behält seine Form, nur die Mitte wandert an ihre Stelle – und es steht in genau einer Zeile
-            if (mk.print && !(cx >= map.px0 || map.first) || mk.print && !(cx < map.px1 || map.last)) continue
-            if (!mk.print && !(mk.r > map.px0 + (if (map.first) -1e9f else tol) && mk.l < map.px1 - (if (map.last) -1e9f else tol))) continue
-            val mw = ((mk.r - mk.l) / map.g.ls).toInt().coerceIn(2, 40)
-            val mh = ((mk.b - mk.t) / map.g.ls).toInt().coerceIn(2, 40)
-            val verts = FloatArray((mw + 1) * (mh + 1) * 2)
-            var n = 0
-            for (j in 0..mh) for (i in 0..mw) {
-                val px = mk.l + (mk.r - mk.l) * i / mw
-                val py = mk.t + (mk.b - mk.t) * j / mh
-                if (mk.print) {
-                    val k = sp / map.g.ls
-                    val y0 = map.y(cx, cy).let { if (free != null) minOf(it, free - (mk.b - cy) * k) else it }
-                    verts[n++] = map.x(cx) + (px - cx) * k; verts[n++] = y0 + (py - cy - map.g.shiftAt(px) + map.g.shiftAt(cx)) * k
-                } else { verts[n++] = map.x(px); verts[n++] = map.y(px, py) }
+            val slope = (g.shiftAt(cx + g.ls) - g.shiftAt(cx - g.ls)) / (2 * g.ls)
+            val cos = 1f / kotlin.math.sqrt(1 + slope * slope); val sin = slope * cos
+            // Verschiebung, die die Punkte im Mittel auf ihre Stelle im Notenbild bringt
+            fun mean(ps: List<Pair<Float, Float>>) = ps.map { (x, y) -> map.x(x) - k * ((x - cx) * cos + (y - cy) * sin) to map.y(x, y) - k * ((y - cy) * cos - (x - cx) * sin) }
+                .let { q -> q.map { it.first }.average().toFloat() to q.map { it.second }.average().toFloat() }
+            val from = if (map.first) -1e9f else map.px0; val to = if (map.last) 1e9f else map.px1
+            var x = map.x(cx.coerceIn(minOf(from, to), maxOf(from, to))) + (cx - cx.coerceIn(from, to)) * k; var y = map.y(cx, cy)
+            if (mk.print) {
+                if (pictureNote(mk, systems, score) != null) layout.systems.getOrNull(map.line)?.textTop?.takeIf { !it.isNaN() }?.let { y = minOf(y, it - (mk.b - cy) * k) }
+            } else {
+                val ringed = heads.filter { (hx, hy) -> hx > mk.l && hx < mk.r && hy > mk.t && hy < mk.b && hx > from && hx < to }
+                if (ringed.isNotEmpty()) mean(ringed).let { x = it.first; y = it.second }
+                else {
+                    // Silbe, Zahl, Strich über oder unter Noten: derselbe Abstand zu ihnen wie auf dem Blatt; steht sie über keiner, zählt die nächste
+                    val row = heads.filter { (hx, hy) -> hx > from && hx < to && hy > g.top0 - 4 * g.ls && hy < g.bot1 + 4 * g.ls }.map { it.first }
+                    (row.filter { it > mk.l && it < mk.r }.ifEmpty { listOfNotNull(row.minByOrNull { abs(it - cx) }?.takeIf { abs(it - cx) < 5 * g.ls }) })
+                        .takeIf { it.isNotEmpty() }?.let { ps -> x = ps.map { map.x(it) - k * (it - cx) }.average().toFloat() }
+                }
+                // nicht über den Blattrand hinaus
+                val half = (mk.r - mk.l) / 2 * k
+                if (!clipped && ringed.isEmpty() && 2 * half < layout.width) x = x.coerceIn(half, layout.width - half)
             }
-            val clip = if (mk.print || map.first && map.last) null else android.graphics.RectF(
-                if (map.first) -1e6f else map.x(map.px0 - tol), -1e6f,
-                if (map.last) 1e6f else map.x(map.px1 + tol), 1e6f,
-            )
-            pieces.add(NotesPiece(mk.bitmap, android.graphics.Matrix(), mw, mh, verts, clip, mk.print))
+            val m = android.graphics.Matrix()
+            m.setScale(1f / mk.scale, 1f / mk.scale)
+            m.postTranslate(mk.l - cx, mk.t - cy)
+            m.postRotate(-Math.toDegrees(kotlin.math.atan(slope.toDouble())).toFloat())
+            m.postScale(k, k)
+            m.postTranslate(x, y)
+            val tol = 1.5f * g.ls
+            val clip = if (!clipped) null else android.graphics.RectF(
+                if (map.first) -1e6f else x + (map.px0 - tol - cx) * k, -1e6f, if (map.last) 1e6f else x + (map.px1 + tol - cx) * k, 1e6f)
+            pieces.add(NotesPiece(mk.bitmap, m, clip, mk.print))
         }
+        fun place(mk: NoteMark) {
+            val maps = frame.parts.filter { it.system == mk.system }.sortedBy { it.px0 }
+            if (maps.isEmpty()) return
+            val cx = (mk.l + mk.r) / 2; val ls = maps[0].g.ls
+            val home = maps.lastOrNull { cx >= it.px0 } ?: maps[0]
+            if (mk.print) return put(mk, home, false)
+            val over = maps.indices.filter { i -> (i == 0 || mk.r > maps[i].px0 + 1.5f * ls) && (i == maps.size - 1 || mk.l < maps[i].px1 - 1.5f * ls) && mk.r > maps[i].px0 && mk.l < maps[i].px1 }
+            if (over.size < 2) return put(mk, over.firstOrNull()?.let { maps[it] } ?: home, false)
+            // Über den Zeilenumbruch hinweg Geschriebenes trennt sich an einer Lücke zwischen zwei Silben oder Strichen, nie mitten im Strich
+            val cut = maps[over[0]].px1
+            val gap = mk.gaps().filter { it.count() >= 0.6f * ls * mk.scale }.map { it to (it.count() / mk.scale * 2 - abs(mk.l + (it.first + it.last) / 2f / mk.scale - cut)) / ls }
+                .filter { (q, _) -> abs(mk.l + (q.first + q.last) / 2f / mk.scale - cut) < 6 * ls }.maxByOrNull { it.second }?.first
+            if (gap != null) {
+                val a = mk.columns(0, gap.first); val b = mk.columns(gap.last + 1, mk.bitmap.width)
+                if (a != null && b != null) {
+                    // Das linke Stück gehört in die obere, das rechte in die nächste Zeile, auch wenn es etwas über den Schnitt ragt
+                    put(a, maps[over[0]], false)
+                    if (over.size == 2) put(b, maps[over[1]], false) else place(b)
+                    return
+                }
+            }
+            // ein Strich am Stück (Kreis, Linie) über zwei Zeilen: in beiden, jeweils bis zum Rand der Zeile
+            for (i in over) put(mk, maps[i], true)
+        }
+        marks.forEach(::place)
         return pieces
     }
     for (mk in marks) {

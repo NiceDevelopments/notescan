@@ -323,6 +323,7 @@
     <string name="bars_from_to">माप %1$d–%2$d</string>
     <string name="play_octave_lower">एक सप्तक नीचे बजाएँ</string>
     <string name="annotations">हाथ से लिखे नोट्स</string>
+    <string name="show_annotations">हाथ से लिखे नोट्स दिखाएँ</string>
     <string name="edit_notes">नोट ठीक करें</string>
     <string name="edit_tip">कोई नोट ग़लत है? उसे दबाए रखें, फिर आप उसे बदल सकते हैं।</string>
     <string name="all_tones">सभी</string>

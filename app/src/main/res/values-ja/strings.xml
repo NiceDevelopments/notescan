@@ -317,6 +317,7 @@
     <string name="bars_from_to">%1$d～%2$d小節</string>
     <string name="play_octave_lower">1オクターブ下で再生</string>
     <string name="annotations">書き込み</string>
+    <string name="show_annotations">手書きの書き込みを表示</string>
     <string name="edit_notes">音符を修正</string>
     <string name="edit_tip">音符が違っていますか？長押しすると変更できます。</string>
     <string name="all_tones">すべて</string>

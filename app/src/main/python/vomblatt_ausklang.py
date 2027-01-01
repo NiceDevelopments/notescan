@@ -117,6 +117,22 @@ def klingen(folgen, blatt, striche):
     return n
 
 
+def _kasten(ink, k):
+    """Kasten um einen Formteil-Buchstaben: links und rechts ein durchgehender senkrechter Strich (eine Fermate hat dort nur den Ansatz des Bogens)"""
+    import cv2
+
+    r = int(1.2 * max(k[2] - k[0], k[3] - k[1]))
+    n, lab, st, _ = cv2.connectedComponentsWithStats((ink[max(0, k[1] - r):k[3] + r, max(0, k[0] - r):k[2] + r] > 0).astype(np.uint8), connectivity=8)
+    for i in range(1, n):
+        x, y, w, h, _f = st[i]
+        if w < 0.7 * (k[2] - k[0]) or h < 0.7 * (k[3] - k[1]) or max(w, h) > 2 * min(w, h):
+            continue
+        m = lab[y:y + h, x:x + w] == i; b = max(2, int(0.15 * w)); o = max(2, int(0.15 * h))
+        if min(m[:, :b].any(axis=1).mean(), m[:, -b:].any(axis=1).mean(), m[:o].any(axis=0).mean(), m[-o:].any(axis=0).mean()) > 0.85:
+            return True
+    return False
+
+
 def strichfermaten(folgen, blatt, striche):
     """Fermate genau über (oder unter) einem Taktstrich: gehört zum Taktende, nicht zu einer Note"""
     from vomblatt_eye import lesen
@@ -137,7 +153,7 @@ def strichfermaten(folgen, blatt, striche):
                     continue
                 k = (l + int(xs[0]), t + int(ys[0]), l + int(xs[-1]) + 1, t + int(ys[-1]) + 1)
                 w, h = (k[2] - k[0]) / lsx, (k[3] - k[1]) / ls
-                if not (1.5 <= w <= 3.8 and 0.9 <= h <= 2.6) or abs((k[0] + k[2]) / 2 - x) > 0.6 * lsx:
+                if not (1.5 <= w <= 3.8 and 0.9 <= h <= 2.6) or abs((k[0] + k[2]) / 2 - x) > 0.6 * lsx or _kasten(blatt.ink, k):
                     continue
                 p = blatt.patch(k)
                 if p is not None:
@@ -146,7 +162,7 @@ def strichfermaten(folgen, blatt, striche):
     # klebt die Fermate am Taktstrich, fehlt er oft in homrs Liste: dann zählt der Strich, der im Bild genau darunter durchläuft
     for p, art, k, _ in getattr(blatt, "alle", []):
         x = (k[0] + k[2]) / 2
-        if not art.startswith("fermate") or p < 0.97 or any(ri == k[4] and abs(x - q) < 1.5 * lsx for ri, q in gut):
+        if not art.startswith("fermate") or p < 0.97 or _kasten(blatt.ink, [int(round(v)) for v in k[:4]]) or any(ri == k[4] and abs(x - q) < 1.5 * lsx for ri, q in gut):
             continue
         row = blatt.rows[k[4]]
         if len(row) > 1 and k[3] < row[0].y(x, 1) and any(_durchgehend(blatt, row, x + d * lsx) for d in (-0.4, -0.2, 0, 0.2, 0.4)):

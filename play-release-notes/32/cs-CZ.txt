@@ -1,0 +1,4 @@
+• Ručně psané poznámky: lépe rozpoznané, nezkreslené a plynule se objeví.
+• Nové v nastavení: zobrazit nebo skrýt ručně psané poznámky.
+• Notové řádky jsou blíž u sebe, kde je místo.
+• Obloučky přes konec řádku zůstávají zachovány.

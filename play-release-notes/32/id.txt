@@ -1,0 +1,4 @@
+• Catatan tulisan tangan: dikenali lebih baik, tidak berubah bentuk, dan muncul perlahan.
+• Baru di setelan: tampilkan atau sembunyikan catatan tulisan tangan.
+• Baris paranada lebih rapat bila ada ruang.
+• Legato antarbaris tetap dipertahankan.

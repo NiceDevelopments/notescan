@@ -2253,7 +2253,157 @@ def hole_full(band, hole, oy, ox):
     return m
 
 
-def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), pedals=(), hairpins=(), max_side=1800, return_clean=False, signs=()):
+def _stift_karte(gross, systems, to_input_image, pred, zone, ls, scale):
+    """Handschrift außerhalb der Notenlinien im Maßstab der Notiz-Ebene, gemessen im Arbeitsfoto voller Größe (vomblatt_stift.maske)"""
+    import cv2
+    import numpy as np
+    import vomblatt_stift
+
+    H, W = gross.shape[:2]
+    ph, pw = pred.preprocessed.shape[:2]
+    a0, a1 = to_input_image((0.0, 0.0)), to_input_image((float(pw), float(ph)))
+    M = np.float32([[(a1[0] - a0[0]) / pw, 0, a0[0]], [0, (a1[1] - a0[1]) / ph, a0[1]]])
+    ebenen = [cv2.warpAffine((np.asarray(e) > 0).astype(np.uint8), M, (W, H), flags=cv2.INTER_NEAREST) > 0 for e in (pred.staff, pred.notehead, pred.stems_rest)]
+    band = np.zeros((H, W), np.uint8)
+    for ms in systems:
+        for st in ms.staffs:
+            for g0 in range(0, len(st.grid[0].y), 5):
+                g1 = min(len(st.grid[0].y) - 1, g0 + 4)
+                rand = 0.35 * float(np.median(np.diff(st.grid[0].y[:5])))
+                oben = [to_input_image((float(p.x), float(p.y[g0]) - rand)) for p in st.grid]
+                unten = [to_input_image((float(p.x), float(p.y[g1]) + rand)) for p in st.grid]
+                cv2.fillPoly(band, [np.array(oben + unten[::-1], np.int32)], 1)
+    return vomblatt_stift.maske(gross, ebenen, band > 0, zone, ls / scale, scale)
+
+
+def _stift_gegen_text(stift, boxes, zeichen, zeilen, hairpins, scale, ls, gray, zone, stuecke):
+    """
+    Die Texterkennung liest auch Handschrift. Ein Rahmen, dessen Tinte überwiegend Bleistift ist, gilt nicht als Druck; auf Blättern voller Text
+    (Liederbuch) bleibt Gelesenes Druck. Erkannte Notationszeichen und Gabeln sind nie Handschrift. Ändert [stift], liefert die übrigen Rahmen.
+    """
+    import numpy as np
+
+    h, w = stift.shape
+    aus = lambda b, r=0.0: (slice(int(max(0, b[1] - r)), int(min(h, max(0, b[3] + r))) + 1), slice(int(max(0, b[0] - r)), int(min(w, max(0, b[2] + r))) + 1))
+    for b in zeichen:
+        # mitten in einem handgeschriebenen Wort ist ein „Zeichen“ ein Buchstabe, und eines, das nur einen Teil der Zahl deckt, ist keins
+        q = aus(b)
+        drin = set(np.unique(stift[q][stift[q] > 0]).tolist())
+        rundum = stift[aus((b[0] - 1.2 * ls, b[1] + 0.3 * (b[3] - b[1]), b[2] + 1.2 * ls, b[3]))]
+        if set(np.unique(rundum[rundum > 0]).tolist()) - drin:
+            continue
+        nah = stift[aus(b, 3.5 * ls)]
+        if any(0 < (stift[q] == k).sum() < 0.65 * (nah == k).sum() and (stift == k).sum() < 1.2 * (nah == k).sum() for k in drin):
+            continue
+        stift[aus(b, 0.2 * ls)] = 0
+    for g in hairpins:
+        x0, x1, y = (float(g[k]) * scale for k in ("x0", "x1", "y"))
+        stift[aus((x0, y - ls, x1, y + ls))] = 0
+    def anteil(b):
+        q = aus(b)
+        g = gray[q]
+        if g.size and np.percentile(g, 85) < 238:   # graues Feld: gedruckt
+            return 0.0
+        tinte = g < 205
+        return float((stift[q] > 0)[tinte].mean()) if tinte.any() else 0.0
+
+    innen = [b for b in zeilen if zone[int(min(h - 1, max(0, (b[1] + b[3]) / 2))), int(min(w - 1, max(0, (b[0] + b[2]) / 2)))]]
+    if len(innen) >= 20 and sum(anteil(b) > 0.5 for b in innen) < 0.45 * len(innen):
+        for b in zeilen + boxes:
+            stift[aus(b, 0.3 * ls)] = 0
+        stift[stift < 0] = 0
+        return boxes
+    if _debug(): print("BOXEN", [(tuple(int(v) for v in b), round(anteil(b), 2)) for b in boxes], "ZEICHEN", [tuple(int(v) for v in b) for b in zeichen], file=sys.stderr)
+    # so weit streut gelesener Druck auf diesem Blatt: erst darüber gilt ein Zweifelsfall als Handschrift
+    mitte = [(q[0] + q[2] / 2, q[1] + q[3] / 2, q[4], int(stift[aus((q[0], q[1], q[0] + q[2], q[1] + q[3]))].max(initial=0))) for q in stuecke]
+    druck = [q[2] for q in mitte if q[3] <= 0 and any(b[0] <= q[0] <= b[2] and b[1] <= q[1] <= b[3] for b in boxes)]
+    huerde = max(0.08, float(np.percentile(druck, 90)) + 0.03) if len(druck) >= 6 else 0.12
+    # streut der Druck stark, brauchen auch die klaren Fälle mehr Abstand – oder einen Nachbarn, der ihn hat
+    klar = huerde + 0.03 if len(druck) >= 6 else 0.0
+    sicher = [(q, m[3]) for q, m in zip(stuecke, mitte) if m[3] > 0 and (stift[aus((q[0], q[1], q[0] + q[2], q[1] + q[3]))] == m[3]).any()]
+    fest = [q for q, _ in sicher if q[4] >= klar]
+    for q, k in sicher:
+        if q[4] < klar and not any(a[0] - ls < q[0] + q[2] and q[0] < a[0] + a[2] + ls and a[1] - ls < q[1] + q[3] and q[1] < a[1] + a[3] + ls for a in fest):
+            stift[aus((q[0], q[1], q[0] + q[2], q[1] + q[3]), 2)] *= stift[aus((q[0], q[1], q[0] + q[2], q[1] + q[3]), 2)] != k
+    for b in zeilen + boxes:   # eine gedruckte Zeile zieht Zweifelsfälle mit
+        if (stift[aus(b)] < 0).any() and b[2] - b[0] > 3 * (b[3] - b[1]) and anteil(b) < 0.5:
+            stift[aus(b)] = np.maximum(stift[aus(b)], 0)
+    for k in np.unique(stift[stift < 0]):
+        teil = stift == k
+        ys, xs = np.nonzero(teil)
+        q = min(stuecke, key=lambda q: abs(q[0] - xs.min()) + abs(q[1] - ys.min()) + abs(q[0] + q[2] - xs.max()) + abs(q[1] + q[3] - ys.max()))
+        stift[teil] = -k if q[4] >= huerde else 0
+    out = []
+    grau_ = [anteil(b) for b in boxes]
+    reihe = [b for b, q in zip(boxes, grau_) if q <= 0.3]
+    for b, q in zip(boxes, grau_):
+        # steht in einer Reihe gedruckter Akkorde gleicher Größe
+        t = b[3] - b[1]
+        if q > 0.5 and len({round(a[0]) for a in reihe if abs(a[1] + a[3] - b[1] - b[3]) < 1.2 * ls + 0.06 * abs(a[0] - b[0]) and 0.72 < (a[3] - a[1]) / max(1.0, t) < 1.4}) >= 2:
+            schwach = [p for p in stuecke if b[0] <= p[0] + p[2] / 2 <= b[2] and b[1] <= p[1] + p[3] / 2 <= b[3]]
+            if schwach and np.median([p[4] for p in schwach]) < 0.2:
+                stift[aus(b)] = 0
+                q = 0.0
+        if q <= 0.5:
+            out.append(b)
+            if b[2] - b[0] < 5 * ls and gray[aus(b)].size and np.percentile(gray[aus(b)], 85) < 238:
+                stift[aus(b)] = 0
+    return out
+
+
+def _druck_am_text(boxes, stueck, stuecke, stift, kaesten, gray, ls):
+    """
+    Buchstaben, die zu einem gelesenen gedruckten Text gehören (auch der abgeschnittene erste: „D. C.“), als Karte. Trägt in [kaesten] den Kasten um
+    einen einzelnen Buchstaben ein, auch wenn eine Zeichnung daran hängt.
+    """
+    import cv2
+    import numpy as np
+
+    h, w = gray.shape
+    nummern = set()
+    for b in boxes:
+        b = list(b)
+        for _ in range(3):
+            neu = False
+            for x, y, bb, hh, ab, k in stuecke:
+                if k in nummern or ab >= 0.05 or hh > 1.3 * (b[3] - b[1]) + 2 or bb > 2.5 * ls or not b[1] - 0.3 * ls < y + hh / 2 < b[3] + 0.3 * ls:
+                    continue
+                if x + bb > b[0] - 0.7 * ls and x < b[2] + 0.7 * ls:
+                    nummern.add(k); neu = True
+                    b[0], b[2] = min(b[0], x), max(b[2], x + bb)
+            if not neu:
+                break
+    karte = cv2.dilate(np.isin(stueck, [int(k) for k in nummern]).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    tinte = gray < 205
+    for b in boxes:
+        if not (0.4 * ls < b[2] - b[0] < 3 * ls and 0.7 * ls < b[3] - b[1] < 3 * ls):
+            continue
+        cx, cy, e = int((b[0] + b[2]) / 2), int((b[1] + b[3]) / 2), int(0.75 * ls)
+        rand = []
+        for achse, richtung in ((0, -1), (0, 1), (1, -1), (1, 1)):   # oben, unten, links, rechts
+            for d in range(int(0.7 * ls), int(2.2 * ls)):
+                z = (cy if achse == 0 else cx) + richtung * d
+                if not 1 <= z < (h if achse == 0 else w) - 1:
+                    break
+                q = tinte[z - 1:z + 2, max(0, cx - e):cx + e].any(0) if achse == 0 else tinte[max(0, cy - e):cy + e, z - 1:z + 2].any(1)
+                if q.size and q.mean() > 0.9:
+                    rand.append(z); break
+            else:
+                rand.append(None)
+        if len(rand) < 4 or sum(z is not None for z in rand) < 3:
+            continue
+        o, u, l, r = rand
+        o, u = (o if o is not None else 2 * cy - u), (u if u is not None else 2 * cy - o)
+        l, r = (l if l is not None else 2 * cx - r), (r if r is not None else 2 * cx - l)
+        if max(u - o, r - l) < 1.5 * min(u - o, r - l):
+            d = max(3, int(0.45 * ls)); m = np.zeros((h, w), np.uint8)
+            cv2.rectangle(m, (l - d, o - d), (r + d, u + d), 1, -1)
+            kaesten |= m > 0
+            stift[(m > 0) & (stift < 0)] = 0
+    return karte & (stift <= 0)
+
+
+def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), pedals=(), hairpins=(), max_side=1800, return_clean=False, signs=(), text_rows=None, stift_out=None, fragen=None, antwort=None):
     """
     Handschriftliche Notizen (Bleistift, Kuli, Buntstift) vom Druck trennen und freistellen.
     1. Weißabgleich: Papierhintergrund schätzen (Schließen mit großem Kern) und herausrechnen.
@@ -2278,6 +2428,7 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
         return None, 1.0
     H0, W0 = img.shape[:2]
     scale = min(1.0, max_side / max(H0, W0))
+    gross = img
     if scale < 1.0:
         img = cv2.resize(img, (int(W0 * scale), int(H0 * scale)), interpolation=cv2.INTER_AREA)
     h, w = img.shape[:2]
@@ -2368,6 +2519,20 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
             # links erst hinter Klammer und Anfangsstrich, rechts knapp über das Zeilenende
             cv2.rectangle(zone, (int((x0 + mx / 4) * scale), int((y0 - m) * scale)), (int((x1 + mx / 3) * scale), int((y1 + m) * scale)), 255, -1)
 
+    # Handschrift außerhalb der Notenlinien an ihrem Grau erkennen (vomblatt_stift); was das ist, entscheiden die Regeln unten nicht mehr
+    stift, kaesten_, stueck_, stuecke = np.zeros((h, w), np.int32), np.zeros((h, w), bool), np.zeros((h, w), np.int32), np.zeros((0, 6))
+    try:
+        import vomblatt_netz
+
+        if not vomblatt_netz._aus("no_stift"):   # Vergleich in der Testfassung
+            stift, kaesten_, stueck_, stuecke = _stift_karte(gross, systems, to_input_image, pred, zone, ls, scale)
+    except Cancelled:
+        raise
+    except Exception as e:
+        print("Bleistift-Probe:", e, file=sys.stderr)
+    del gross
+    stage("Bleistift-Probe")
+
     # Druckerschwärze: typischer Grauwert in den Notenköpfen
     heads = to_img(pred.notehead) > 0
     ink_dark = float(np.percentile(gray[heads], 30)) if heads.any() else 40.0
@@ -2439,8 +2604,10 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
         lightp &= ~fill_reg
         cand &= ~fill_reg
         darkp &= ~fill_reg
+        stift[fill_reg] = 0
     except Exception as e:
         print("Flächen:", e, file=sys.stderr)
+    stift[marker] = 0
     cand = cand | lightp
     stage("Tinte und Flächen")
     # Einkreisungen: Nicht-Druck-Tinte (auch blasse Striche), leicht verdickt – schließt Lücken an Notenlinien und
@@ -2569,7 +2736,25 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
     print_boxes, pedals, hairpins = (q() if callable(q) else q for q in (print_boxes, pedals, hairpins))
     stage("warten")
     boxes = [(l * scale, t * scale, r * scale, b * scale) for (l, t, r, b) in print_boxes if (b - t) * scale <= 2.5 * ls]
-    boxes += [tuple(v * scale for v in b) for b in (signs() if callable(signs) else signs)]
+    zeichen_ = [tuple(v * scale for v in b) for b in (signs() if callable(signs) else signs)]
+    if stift.any():
+        boxes = _stift_gegen_text(stift, boxes, zeichen_, [tuple(v * scale for v in b) for b in text_rows()] if text_rows else [], hairpins, scale, ls, gray, zone, stuecke)
+    if _debug():
+        print("Bleistift-Probe:", len(np.unique(stift)) - 1, "Stücke", file=sys.stderr)
+    if antwort is not None and (stift > 0).any():
+        # Welche gelesenen Wörter sind Handschrift, und wo stehen einzelne handschriftliche Zeichen? Die App nimmt sie dann nicht als Akkord, Fingersatz …
+        def hand_(b):
+            q = (slice(int(max(0, b[1] * scale)), int(max(0, b[3] * scale)) + 1), slice(int(max(0, b[0] * scale)), int(max(0, b[2] * scale)) + 1))
+            tinte = gray[q] < 205
+            return tinte.any() and (stift[q] > 0)[tinte].mean() > 0.6
+        antwort["texte"] = [i for i, b in enumerate(fragen() if fragen else ()) if hand_(b)]
+        antwort["stellen"] = [[round(float(v) / scale, 1) for v in (q[0], q[1], q[0] + q[2], q[1] + q[3])] for q in stuecke if max(q[2], q[3]) < 3.5 * ls and hand_([v / scale for v in (q[0], q[1], q[0] + q[2], q[1] + q[3])])]
+    boxes += zeichen_
+    try:
+        gedruckt = _druck_am_text(boxes[:len(boxes) - len(zeichen_)], stueck_, stuecke, stift, kaesten_, gray, ls)
+    except Exception as e:
+        print("Druck am Text:", e, file=sys.stderr)
+        gedruckt = np.zeros((h, w), bool)
     pad = 0.3 * ls
 
     # Gedruckte Pedallinien (aus _detect_pedals): je System Höhe und waagrechter Bereich
@@ -2867,7 +3052,7 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
                 grew += 1
         if not grew:
             break
-    mask = keep[lab]
+    mask = keep[lab] | (stift > 0)
     print(f"Notizen: {len(boxes)} Druck-Rahmen, {n_print} Stücke darin verworfen, {int(keep.sum())} behalten, {pencil_in_seg} helle Pixel aus der Druck-Segmentierung zurückgeholt", file=sys.stderr)
     if boxes:
         print("  erste Rahmen:", [tuple(int(v) for v in bx) for bx in boxes[:5]], "Bild", (w, h), file=sys.stderr)
@@ -2928,7 +3113,10 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
                 known[int(max(0, qy - 1.0 * ls)):int(min(h, qy + 0.4 * ls)), int(max(0, qx - 0.6 * ls)):int(min(w, qx + 0.6 * ls))] = True
         for hx0, hx1, hy in hairpin_boxes:
             known[int(max(0, hy - 1.5 * ls)):int(min(h, hy + 1.5 * ls)), int(max(0, hx0)):int(min(w, hx1))] = True
-        for l_, t_, r_, b_b in boxes:
+        known |= kaesten_ | gedruckt
+        mask &= ~(kaesten_ | gedruckt)
+        gedruckt_ = [tuple(v * scale for v in b) for b in text_rows()] if text_rows else []
+        for l_, t_, r_, b_b in boxes + [b for b in gedruckt_ if (stift[int(max(0, b[1])):int(max(0, b[3])) + 1, int(max(0, b[0])):int(max(0, b[2])) + 1] > 0).mean() < 0.1]:
             known[int(max(0, t_ - 1)):int(min(h, b_b + 1)), int(max(0, l_ - 1)):int(min(w, r_ + 1))] = True
         # nur Bleistift-Grau: Gedrucktes (Hälse, Taktstriche, Buchstaben, Pedalzacken) ist schwärzer und wird nie
         # Teil einer Zeichnung – so läuft das Wachsen auch nicht über Hälse von Note zu Note
@@ -2994,8 +3182,10 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
             cv2.imwrite(os.path.join(os.environ["VOMBLATT_DEBUG_IMG"], "stems_dbg.png"), ds_)
         thin_ = staff_px
         pd_ = (cv2.dilate(blobs_.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(2, int(0.3 * ls)) + 1,) * 2)) > 0) |               (cv2.dilate(thin_.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, int(0.15 * ls)) + 1,) * 2)) > 0)
+        # ein Kreis um die letzten Noten ragt über das Zeilenende hinaus
+        weit_ = cv2.dilate(zone, np.ones((1, 2 * int(3 * ls) + 1), np.uint8))
         # tiefschwarzer Druck (Zacken, Buchstaben, Balken) ist nie Bleistift
-        line_ = (ridge > ridge_thr) & (gray < 250) & ~known & (zone > 0) & (sat <= 70) & ~pd_ & (gsm_ >= ink_dark + 0.25 * (255 - ink_dark))
+        line_ = (ridge > ridge_thr) & (gray < 250) & ~known & (weit_ > 0) & (sat <= 70) & ~pd_ & (gsm_ >= ink_dark + 0.25 * (255 - ink_dark))
         # lange waagrechte Linien (Pedallinien, Kastenränder) und graue Flächen (Abzeichen) sind Druck
         hl_ = cv2.morphologyEx(line_.astype(np.uint8), cv2.MORPH_OPEN, np.ones((1, max(3, int(2.5 * ls))), np.uint8))
         line_ &= ~(cv2.dilate(hl_, np.ones((3, 3), np.uint8)) > 0)
@@ -3047,6 +3237,11 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
         kc_ = int(1.2 * ls) | 1
         closed_ = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kc_, kc_))) > 0
         over_ = closed_ & ~mask & ((printed > 0) | known) & (gray < 250)
+        # Pausen und andere Zeichen, die der Strich nur berührt, gehören nicht dazu: dort nur die schmale Kreuzung selbst
+        ks_ = int(0.6 * ls) | 1
+        eng_ = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ks_, ks_))) > 0
+        zeichen_px = cv2.dilate(to_img(pred.symbols) | to_img(pred.clefs_keys), np.ones((3, 3), np.uint8)) > 0
+        over_ &= ~(zeichen_px | kaesten_ | gedruckt) | eng_
         mask = mask | over_
         # Stellen dicht an Taktstrichen und Hälsen, wo der Strich daneben weiterläuft: zwischen zwei Enden derselben
         # Zeichnung (bis ~1,6 ls) das Foto dort übernehmen, wo es einen Strich zeigt
@@ -3068,7 +3263,7 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
                 ylp = float(np.interp(cxp, xs_, ys_))
                 ped_band[int(max(0, ylp - 1.6 * ls)):int(min(h, ylp + 0.6 * ls)), cxp] = True
         pdark |= ped_band & (cv2.GaussianBlur(gray, (0, 0), 0.8) < print_thr)
-        mask &= ~pdark
+        mask &= ~pdark | (stift > 0)
         print(f"Notizen: {int(grown.sum())} Pixel an Zeichnungen ergänzt (Linienfilter > {ridge_thr:.0f})", file=sys.stderr)
     except Exception as e:
         print("Notizen vervollständigen:", e, file=sys.stderr)
@@ -3076,6 +3271,15 @@ def _extract_notes(image_path, multi_staffs, to_input_image, print_boxes=(), ped
     # 4. Ergebnis: Farbe aus dem abgeglichenen Bild, Deckkraft aus der Dunkelheit
     # Deckkraft je Notiz an ihren dunkelsten Stellen ausrichten: auch zarter Bleistift wird gut lesbar
     ref = np.minimum(comp_dark[lab], 218.0)
+    if stift.any():
+        if stift_out is not None:
+            stift_out.append(stift > 0)
+        hell = np.full(int(stift.max()) + 1, 218.0, np.float32)
+        o_ = np.argsort(stift, axis=None, kind="stable"); o_ = o_[np.searchsorted(stift.ravel()[o_], 1):]
+        for teil in np.split(o_, np.flatnonzero(np.diff(stift.ravel()[o_])) + 1):
+            if len(teil):
+                hell[stift.ravel()[teil[0]]] = min(218.0, float(np.percentile(gray.ravel()[teil], 10)))
+        ref = np.where(stift > 0, hell[stift], ref)
     alpha = np.clip((250.0 - gray_n) / np.maximum(250.0 - ref, 12.0), 0, 1) * 255
     alpha[~mask] = 0
     rgba = np.dstack([np.clip(norm_n, 8, 255).astype(np.uint8), alpha.astype(np.uint8)])
@@ -3244,7 +3448,9 @@ def _notes_layer(st):
             vomblatt_netz.melden()
         return st["druck"]
 
-    return _extract_notes(st["image"], st["staffs"], st["map"], druck, st["pedals"].holen, st["hairpins"].holen, return_clean=True, signs=lambda: st.get("zeichen", ()))
+    return _extract_notes(st["image"], st["staffs"], st["map"], druck, st["pedals"].holen, st["hairpins"].holen, return_clean=True, signs=lambda: st.get("zeichen", ()),
+                          text_rows=lambda: st.get("zeilen", ()), stift_out=st.setdefault("stift", []), fragen=lambda: st.get("fragen", ()),
+                          antwort=st.setdefault("hand", {}))
 
 
 def find_digits(image_path: str, boxes_json: str, orig_path: str = "") -> str:
@@ -3259,6 +3465,8 @@ def find_digits(image_path: str, boxes_json: str, orig_path: str = "") -> str:
     if st.get("image") != image_path:
         return "[]"
     boxes = [tuple(b) for b in json.loads(boxes_json or "[]")]
+    st["fragen"] = [b[:4] for b in boxes if len(b) > 4 and b[4] == 2]
+    boxes = [b for b in boxes if len(b) <= 4 or b[4] != 2]
     # fünf Werte: ganze Textzeilen, die nur zählen, wenn sie so schwarz sind wie die Noten (vomblatt_druck)
     st["zeilen"] = [b[:4] for b in boxes if len(b) > 4]
     boxes = [b for b in boxes if len(b) == 4]
@@ -3321,6 +3529,96 @@ def _tole(rhythmus) -> bool:
     return z > 0 and z & (z - 1) != 0
 
 
+def _gelesene_boegen(hand, noten, koepfe, ls):
+    """Gedruckte Halte- und Bindebögen, die der Grauwert für Bleistift hielt: saubere Kurve von Kopf zu Kopf, wo homr einen Bogen gelesen hat"""
+    import cv2
+    import numpy as np
+
+    import vomblatt_druck
+
+    out = np.zeros(hand.shape, bool)
+    if not any("tie" in q[3] or "slur" in q[3] for q in noten) or not koepfe.any():
+        return out
+    ab = cv2.distanceTransform((~koepfe).astype(np.uint8), cv2.DIST_L2, 5)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(hand.astype(np.uint8), connectivity=8)
+    for i in range(1, n):
+        x, y, b, h, _ = st[i]
+        if b < 1.2 * ls:
+            continue
+        ganz = m = lab[y:y + h, x:x + b] == i
+        for frei in (0.0, 0.6):   # hängt an den Köpfen oder Hilfslinien: nur der freie Teil
+            m = ganz & (ab[y:y + h, x:x + b] > frei * ls)
+            if frei:
+                kn, kl, ks, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
+                m = kl == 1 + int(np.argmax(ks[1:, 4])) if kn > 1 else m & False
+            sp = np.flatnonzero(m.any(0)); ze = np.flatnonzero(m.any(1))
+            if len(sp) < 1.0 * ls or ze[-1] - ze[0] > max(2.5 * ls, 0.6 * len(sp)):
+                continue
+            x1, y1 = sp[0], ze[0]
+            m = m[y1:ze[-1] + 1, x1:sp[-1] + 1]
+            if vomblatt_druck._boegen(m, x + x1, y + y1, ls, noten, ab):
+                break
+        else:
+            continue
+        h, b = m.shape
+        # gebogen, kein Unterstreichen
+        zahl = m.sum(0); xs = np.flatnonzero(zahl)
+        p = np.polyfit(xs, (m * np.arange(h)[:, None]).sum(0)[xs] / zahl[xs], 2)
+        if abs(p[0]) * b * b / 4 >= max(0.15 * ls, 0.04 * b):
+            out |= cv2.dilate((lab == i).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    return out
+
+
+def _linienreste(neu, systeme, ls):
+    """Stücke der Notenlinien, die an einer Zeichnung hängen geblieben sind, samt den Krümeln daran (Pause, Fähnchen neben einem Kreis). Ändert [neu].
+    Liegt die Zeichnung selbst auf der Linie (Scheitel eines Kreises), laufen beide Enden zur selben Seite weiter: das bleibt."""
+    import cv2
+    import numpy as np
+
+    h, w = neu.shape
+    r = max(1, int(round(0.2 * ls))); d = max(r + 1, int(round(0.5 * ls)))
+    weg = np.zeros((h, w), bool)
+    for o, u in systeme:
+        a, b = int(max(0, min(o[0][0], u[0][0]))), int(min(w - 1, max(o[-1][0], u[-1][0])))
+        if b - a < 4:
+            continue
+        xs = np.arange(a, b + 1)
+        yo, yu = np.interp(xs, o[:, 0], o[:, 1]), np.interp(xs, u[:, 0], u[:, 1])
+        for k in range(5):
+            ym = np.round(yo + (yu - yo) * k / 4).astype(int)
+            reihe = lambda v: (neu[np.clip(ym + v, 0, h - 1), xs] > 40)
+            auf = np.any([reihe(v) for v in range(-r, r + 1)], 0)
+            oben = np.any([reihe(-v) for v in range(r + 1, d + 1)], 0); unten = np.any([reihe(v) for v in range(r + 1, d + 1)], 0)
+            rein = auf & ~oben & ~unten
+            # Ein Krümel oder eine querende Zeichnung unterbricht das Linienstück nicht, wird aber selbst nicht weggenommen
+            lauf = rein.copy()
+            for s, e in zip(*(np.flatnonzero(np.diff(np.r_[True, rein, True].astype(np.int8)) == q) for q in (-1, 1))):
+                if e - s <= 0.35 * ls and auf[s:e].all():
+                    lauf[s:e] = True
+            strich = np.r_[False, lauf, False].astype(np.int8)
+            for s, e in zip(np.flatnonzero(np.diff(strich) == 1), np.flatnonzero(np.diff(strich) == -1)):
+                if not 0.35 * ls <= e - s <= 3 * ls:
+                    continue
+                n = max(2, int(0.6 * ls))
+                seiten = [(bool(oben[q].any()), bool(unten[q].any())) for q in (slice(max(0, s - n), s), slice(e, e + n))]
+                quer = any(q == (True, True) for q in seiten)   # endet an einem Strich, der nach oben und unten läuft
+                frei = seiten.count((False, False))
+                # Auslaufender Bogen eines Buchstabens (C, D): kurz, ein Ende frei, das andere läuft nach einer Seite weiter – bleibt
+                if quer or frei == 2 or frei and e - s >= 0.8 * ls:
+                    for x, y in zip(xs[s:e], ym[s:e]):
+                        if rein[x - a]:
+                            weg[max(0, y - r - 1):y + r + 2, x] = True
+    weg &= neu > 0
+    if not weg.any():
+        return
+    neu[weg] = 0
+    nah = cv2.dilate(weg.astype(np.uint8), np.ones((2 * max(1, int(0.25 * ls)) + 1,) * 2, np.uint8)) > 0
+    n, lab, st, _ = cv2.connectedComponentsWithStats((neu > 0).astype(np.uint8), connectivity=8)
+    for i in np.unique(lab[nah & (neu > 0)]):
+        if i and max(st[i][2], st[i][3]) <= 1.3 * ls:
+            neu[lab == i] = 0
+
+
 def _ohne_druck(st, rgba, sc, norm):
     """Schlusskontrolle (vomblatt_druck): nimmt aus der fertigen Ebene, was die App schon als Notensatz kennt."""
     import cv2
@@ -3356,13 +3654,17 @@ def _ohne_druck(st, rgba, sc, norm):
         elif s.rhythm.startswith(("timeSignature", "dynamic_")) and s.image_coordinates is not None:
             angaben.append((*(float(v) * sc for v in s.image_coordinates), s.rhythm))
     striche = []
+    for s_ in (q for ms in st["staffs"] for q in ms.staffs):   # Strich am Zeilenende
+        p_ = s_.grid[-1]
+        (x0, y0), (x1, y1) = (st["map"]((float(s_.max_x), float(y))) for y in (p_.y[0], p_.y[-1]))
+        striche += [((x0 + d) * sc, y0 * sc, (x1 + d) * sc, y1 * sc) for d in (-0.4 * ls / sc, 0, 0.4 * ls / sc, 0.8 * ls / sc)]
     for b in _true_bars(st["staffs"]):
         x, y, hoch = float(b.center[0]), float(b.center[1]), max(float(b.size[0]), float(b.size[1])) / 2
         (x0, y0), (x1, y1) = (st["map"]((x, y + d)) for d in (-hoch, hoch))
         striche.append((x0 * sc, y0 * sc, x1 * sc, y1 * sc))
     systeme = []   # je Zeile oberste und unterste Notenlinie als Punktfolge
     for zeile in blatt.rows if blatt is not None else ():
-        if len(zeile) > 1:
+        if len(zeile) >= 1:
             o, u = zeile[0], zeile[-1]
             systeme.append(tuple(np.array([blatt.map((float(x), float(y))) for x, y in zip(s.xs, s.lines[k])]) * sc for s, k in ((o, 0), (u, 4))))
     erklaert, hart = vomblatt_druck.karte(
@@ -3371,6 +3673,84 @@ def _ohne_druck(st, rgba, sc, norm):
     if os.environ.get("DRUCK_ALT"):
         np.save(os.environ["DRUCK_ALT"], rgba[:, :, 3])
     neu, weg = vomblatt_druck.bereinigen(rgba[:, :, 3], erklaert, hart, ls, cv2.cvtColor(norm, cv2.COLOR_BGR2GRAY), noten, ebenen[1], ebenen[0])
+    if st.get("stift"):   # am Grau als Handschrift erkannt: bleibt
+        fest = st["stift"][-1].copy()
+        if _debug(): print("ANGABEN", [(int(x), int(y), q) for x, y, q in angaben], "PAUSEN", [(int(q[0]),int(q[1])) for q in pausen], file=sys.stderr)
+        for x, y, art in angaben:   # gelesene Lautstärke und Taktart sind Druck
+            b = (1.5 if art.startswith("time") else 0.8 + 0.5 * len(art[8:])) * ls
+            fest[int(max(0, y - 1.8 * ls)):int(max(0, y + 1.8 * ls)) + 1, int(max(0, x - b)):int(max(0, x + b)) + 1] = False
+        boegen = _gelesene_boegen(fest, noten, ebenen[1], ls)
+        neu = np.where(fest, rgba[:, :, 3], neu)
+        neu[boegen] = 0
+    # Pausen, an denen ein Strich vorbeiläuft: das schwarze Zeichen selbst gehört nicht zur Zeichnung
+    g = cv2.cvtColor(norm, cv2.COLOR_BGR2GRAY)
+    tinte = float(np.percentile(g[ebenen[1]], 30)) if ebenen[1].any() else 40.0
+    hand = st["stift"][-1] if st.get("stift") else None
+    for p in pausen:
+        x, y = int(p[0]), int(p[1])
+        x0, y0 = max(0, int(x - 1.5 * ls)), max(0, int(y - 2.5 * ls))
+        q = (slice(y0, int(y + 2.5 * ls) + 1), slice(x0, int(x + 1.5 * ls) + 1))
+        if not neu[q].any() or (hand is not None and not (neu[q] * ~hand[q]).any()):
+            continue
+        kern = ((g[q] < tinte + 0.4 * (255 - tinte)) & ~ebenen[0][q]).astype(np.uint8)
+        k, kl, ks, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(kern, cv2.MORPH_CLOSE, np.ones((max(3, int(0.35 * ls)) | 1, 1), np.uint8)), connectivity=8)
+        weg_ = np.zeros(kern.shape, bool)
+        for j in range(1, k):
+            kx, ky, kw, kh, ka = ks[j]
+            if kw <= 1.6 * ls and kh <= 3.2 * ls and ka >= 0.15 * ls * ls and abs(kx + kw / 2 + x0 - x) < 0.9 * ls:
+                weg_ |= kl == j
+        weg_ = cv2.dilate(weg_.astype(np.uint8), np.ones((2 * int(0.15 * ls) + 1,) * 2, np.uint8)) > 0
+        neu[q][weg_ if hand is None else weg_ & ~hand[q]] = 0
+    # Gelesener Akzent, den eine Zeichnung berührt: das schwarze Zeichen (samt Bogenende daran) gehört nicht zu ihr
+    for x, y, art, *_ in noten:
+        if "accent" not in art:
+            continue
+        for oben in (False, True):
+            y0, y1 = (y - 3 * ls, y - 0.6 * ls) if oben else (y + 0.6 * ls, y + 3 * ls)
+            q = (slice(int(max(0, y0)), int(max(0, y1)) + 1), slice(int(max(0, x - 2 * ls)), int(max(0, x + 3.5 * ls)) + 1))
+            if not neu[q].any():
+                continue
+            kern = ((g[q] < tinte + 0.5 * (255 - tinte)) & ~ebenen[1][q]).astype(np.uint8)
+            k, kl, ks, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(kern, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)), connectivity=8)
+            mx = x - q[1].start
+            weg_ = np.zeros(kern.shape, bool)
+            for j in range(1, k):
+                kx, ky, kw, kh, _a = ks[j]
+                if 0.8 * ls <= kw <= 3.5 * ls and 0.35 * ls <= kh <= 1.4 * ls and mx - 1.3 * ls < kx < mx + 0.3 * ls and float(np.percentile(g[q][(kl == j) & (kern > 0)], 25)) < tinte + 0.35 * (255 - tinte):
+                    weg_ |= kl == j
+            if weg_.any():
+                neu[q][cv2.dilate(weg_.astype(np.uint8), np.ones((2 * max(1, int(0.15 * ls)) + 1,) * 2, np.uint8)) > 0] = 0
+    if systeme:
+        _linienreste(neu, systeme, ls)
+        # Schlussstrich der einzelnen Zeile (auf schiefen Fotos endet jede woanders, der Strich ist oft unterbrochen)
+        for o, u in systeme:
+            x1, y0, y1 = (o[-1][0] + u[-1][0]) / 2, o[-1][1], u[-1][1]
+            q = (slice(int(max(0, y0 - 0.5 * ls)), int(max(0, y1 + 0.5 * ls)) + 1), slice(int(max(0, x1 - 1.2 * ls)), int(max(0, x1 + 1.2 * ls)) + 1))
+            sn, sl, ss, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx((neu[q] > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((int(0.9 * ls) | 1, 3), np.uint8)), connectivity=8)
+            for i in range(1, sn):
+                if ss[i][3] >= 2 * ls and ss[i][2] <= 0.6 * ls:
+                    neu[q][(sl == i) if hand is None else (sl == i) & ~hand[q]] = 0
+        # Rest einer gelesenen Lautstärke (Bauch des f): kleines Stück, das am Zeichen hängt
+        for x, y, art in angaben:
+            if art.startswith("dynamic"):
+                b = (1.4 + 0.5 * len(art[8:])) * ls
+                q = (slice(int(max(0, y - 2.2 * ls)), int(max(0, y + 2.2 * ls)) + 1), slice(int(max(0, x - b)), int(max(0, x + b)) + 1))
+                sn, sl, ss, _ = cv2.connectedComponentsWithStats((neu[q] > 0).astype(np.uint8), connectivity=8)
+                for i in range(1, sn):
+                    if max(ss[i][2], ss[i][3]) <= (1.5 if ss[i][0] + ss[i][2] / 2 < b and ss[i][1] > 2.5 * ls else 0.9) * ls:
+                        neu[q][sl == i] = 0
+        # senkrechter Strich am oder hinter dem Zeilenende: Schlussstrich, Blattkante
+        rechts = max(float(o[:, 0].max()) for o, _ in systeme); links = min(float(o[:, 0].min()) for o, _ in systeme); unten = max(float(u[:, 1].max()) for _, u in systeme)
+        senk = cv2.morphologyEx(cv2.morphologyEx(cv2.dilate((neu > 0).astype(np.uint8), np.ones((1, 3), np.uint8)), cv2.MORPH_CLOSE, np.ones((int(0.8 * ls) | 1, 1), np.uint8)), cv2.MORPH_OPEN, np.ones((int(3.5 * ls), 1), np.uint8))
+        senk = cv2.dilate(senk, np.ones((2 * int(0.4 * ls) + 1, 2 * int(0.25 * ls) + 1), np.uint8)) > 0
+        senk[:, :int(max(0, rechts - 1.2 * ls))] = False
+        neu[senk] = 0
+        # Seitenzahl in der Ecke
+        gn, gl, gs, _ = cv2.connectedComponentsWithStats(cv2.dilate((neu > 0).astype(np.uint8), np.ones((int(0.6 * ls) | 1,) * 2, np.uint8)))
+        for i in range(1, gn):
+            x, y, b, t, _ = gs[i]
+            if y > unten + 3 * ls and b < 4.5 * ls and t < 3 * ls and not links + 4 * ls < x + b / 2 < rechts - 4 * ls:
+                neu[gl == i] = 0
     rgba[:, :, 3] = neu
     rgba[neu == 0, :3] = 0
     print(f"Schlusskontrolle: {weg} Punkte Druck aus der Ebene genommen", file=sys.stderr)
@@ -3463,6 +3843,9 @@ def extract_notes(image_path: str, boxes_json: str, out_path: str, orig_path: st
         rgba, sc, norm = (None, 1.0, None) if not with_notes else st["notizen"].holen() if "notizen" in st else _notes_layer(st)
         if with_notes and rgba is None:
             return -1.0
+        if st.get("hand"):
+            with open(out_path[:-4] + ".hand.json", "w") as f:
+                json.dump(st["hand"], f)
         try:
             rgba, sc, zahl = _ungelesen(st, rgba, sc, json.loads(unread_json or "[]"))
             print(f"Ungelesener Druck: {zahl}", file=sys.stderr)

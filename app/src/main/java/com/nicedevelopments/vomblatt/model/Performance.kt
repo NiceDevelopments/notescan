@@ -250,6 +250,11 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 val target = (if (m.kind == WordKind.DS || m.kind == WordKind.DS_AL_CODA) segnos.firstOrNull()?.measure else 0) ?: return emptyList()
                 // „D.S. al“ ohne gelesenes Zeichen: Gibt es kein Fine, aber Absprung und Coda, ist die Coda gemeint
                 val al = m.kind == WordKind.DS_AL_CODA || m.kind == WordKind.DC_AL_CODA || fine == null && toCoda != null && coda != null && coda > m.measure
+                // „D.C. al Coda“ und nur das Zeichen am Absprung gelesen: Was hinter der Anweisung kommt, ist die Coda
+                val before = codas.firstOrNull { endOf(it) in target..m.measure }
+                if (al && codas.none { it.measure > m.measure } && m.measure < score.measures.lastIndex && (toCoda != null || before != null)) {
+                    return listOf(Jump(m.measure, target, true, toCoda ?: endOf(before!!), m.measure + 1))
+                }
                 return listOf(Jump(m.measure, target, al, toCoda, coda))
             }
             val goals = marks.mapIndexed { k, m ->

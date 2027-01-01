@@ -202,6 +202,8 @@ fun ScoreCanvas(
     onPick: ((Hold.Head) -> Unit)? = null,
     /** Eingepasste Bleistift-Notizen aus dem Foto (leer = ausgeblendet). */
     notes: List<NotesPiece> = emptyList(),
+    /** Deckkraft der Zeichnungen, während sie einblenden; erst beim Zeichnen gelesen, damit nur die Zeichenfläche neu malt. */
+    notesAlpha: () -> Float = { 1f },
 ) {
     val ink = LocalInk.current
     val density = LocalDensity.current.density
@@ -310,16 +312,14 @@ fun ScoreCanvas(
 
         // Bleistift-Notizen vom Foto, leicht zurückgenommen; im Dunkelmodus hell statt dunkel
         if (notes.isNotEmpty()) {
-            notePaint.alpha = 255
+            notePaint.alpha = (255 * notesAlpha()).toInt().coerceIn(0, 255)
             // unter allem anderen: die Zeichnung als unverändertes Bild (im Original-Layout nur gerade gezogen)
             for (p in notes) {
-                val v = p.verts
                 val clip = p.clip
                 // unverstandener Druck steht so schwarz da wie die Noten
                 notePaint.colorFilter = if (p.print) printFilter else if (ink.dark) invertFilter else darkenFilter
                 if (clip != null) { c.save(); c.clipRect(clip) }
-                if (v != null) c.drawBitmapMesh(p.bitmap, p.meshW, p.meshH, v, 0, null, 0, notePaint)
-                else c.drawBitmap(p.bitmap, p.matrix, notePaint)
+                c.drawBitmap(p.bitmap, p.matrix, notePaint)
                 if (clip != null) c.restore()
             }
         }

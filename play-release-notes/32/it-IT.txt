@@ -1,0 +1,4 @@
+• Annotazioni a mano: riconosciute meglio, mai deformate e con comparsa graduale.
+• Novità nelle impostazioni: mostra o nascondi le annotazioni a mano.
+• I righi si avvicinano dove c'è spazio.
+• Le legature tra una riga e l'altra vengono mantenute.

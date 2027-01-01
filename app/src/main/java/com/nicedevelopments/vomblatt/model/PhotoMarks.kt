@@ -327,6 +327,21 @@ object PhotoMarks {
         return out
     }
 
+    /** [texts] ohne die Wörter, deren Rahmen in [hand] steht (Handschrift, am Grau erkannt: vomblatt_stift). */
+    fun withoutHand(texts: List<OcrText>, hand: List<FloatArray>): List<OcrText> {
+        if (hand.isEmpty()) return texts
+        fun written(t: OcrText) = hand.any { abs(it[0] - t.l) < 1f && abs(it[1] - t.t) < 1f && abs(it[2] - t.r) < 1f && abs(it[3] - t.b) < 1f }
+        return texts.mapNotNull { t ->
+            if (t.words.isEmpty()) return@mapNotNull t.takeUnless(::written)
+            val rest = t.words.filterNot(::written)
+            when (rest.size) {
+                t.words.size -> t
+                0 -> null
+                else -> t.copy(text = rest.joinToString(" ") { it.text }, l = rest.minOf { it.l }, t = rest.minOf { it.t }, r = rest.maxOf { it.r }, b = rest.maxOf { it.b }, words = rest)
+            }
+        }
+    }
+
     /** Ganze gelesene Sätze irgendwo auf dem Blatt (Erklärungen, Fußzeilen, Hinweise): Druck, sofern sie so schwarz sind wie die Noten. */
     fun textRows(lines: List<OcrText>, systems: List<SystemGeom>): List<FloatArray> {
         val ls = systems.firstOrNull()?.ls ?: return emptyList()
@@ -820,12 +835,22 @@ object PhotoMarks {
             m.chords.flatMap { c -> c.notes.mapIndexedNotNull { i, n -> if (n.imgX != null && n.imgY != null) Head(mi, c.id, i, c.staff, n.imgX, n.imgY) else null } }
         }
         if (heads.isEmpty() || systems.isEmpty()) return score
+        // „1.“ und „2.“ der Wiederholungsklammern – auch wenn die Zeile darüber näher steht (Waldpolka: die „2.“ hing unter einer Note der vorigen Zeile)
+        class Volta(val numbers: Collection<Int>, val x: Float, val top: Float, val geom: SystemGeom)
+        val voltas = score.measures.mapIndexedNotNull { i, m ->
+            val prev = score.measures.getOrNull(i - 1)
+            val first = heads.filter { it.measure == i }.minByOrNull { it.x }
+            if (m.volta == 0 || first == null || prev != null && prev.volta == m.volta && !prev.voltaClosed) return@mapIndexedNotNull null
+            val s = systems.minByOrNull { s -> if (first.y in s.top0..s.bot1) 0f else minOf(abs(first.y - s.top0), abs(first.y - s.bot1)) }!!
+            Volta(m.voltas, first.x, minOf(s.top0 + s.shiftAt(first.x), first.y), s)
+        }
+        fun isVolta(d: OcrText, n: Int) = voltas.any { n in it.numbers && d.cx in it.x - 4 * it.geom.ls..it.x + 3 * it.geom.ls && d.cy in it.top - 8 * it.geom.ls..it.top - 2 * it.geom.ls }
         // Gibt es die geprüfte Ziffernlesung, zählt nur sie (einzelne Ziffern der Seitenlesung sind zu oft Pedalzacken,
         // Taktzahlen oder Teile von Akkordsymbolen); ältere Stücke haben nur die Seitenlesung
         val pool = if (texts.any { it.checked }) texts.filter { it.checked } else texts
         val digits = pool.flatMap { it.words.ifEmpty { listOf(it) } }.filter { w ->
             val t = w.text.trim().trim('(', ')', '.')
-            t.length == 1 && t[0] in '1'..'5'
+            t.length == 1 && t[0] in '1'..'5' && !isVolta(w, t[0] - '0')
         }.let { all ->
             // dieselbe Ziffer aus mehreren Quellen (Seite, Streifen, Ziffernreihe) nur einmal
             val kept = ArrayList<OcrText>()

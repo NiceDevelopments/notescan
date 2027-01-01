@@ -341,6 +341,7 @@
     <string name="bars_from_to">Bars %1$d–%2$d</string>
     <string name="play_octave_lower">Play one octave lower</string>
     <string name="annotations">Annotations</string>
+    <string name="show_annotations">Show handwritten notes</string>
     <string name="edit_notes">Correct notes</string>
     <string name="edit_tip">A note is wrong? Press and hold it, then you can change it.</string>
     <string name="all_tones">All</string>

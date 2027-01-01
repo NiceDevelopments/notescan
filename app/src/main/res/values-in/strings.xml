@@ -317,6 +317,7 @@
     <string name="bars_from_to">Birama %1$d–%2$d</string>
     <string name="play_octave_lower">Mainkan satu oktaf lebih rendah</string>
     <string name="annotations">Catatan</string>
+    <string name="show_annotations">Tampilkan catatan tulisan tangan</string>
     <string name="edit_notes">Perbaiki not</string>
     <string name="edit_tip">Ada not yang salah? Tahan not itu untuk mengubahnya.</string>
     <string name="all_tones">Semua</string>

@@ -292,7 +292,9 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         android.util.Log.d("VomBlatt", "Liedtext-Zeilen je System: " + PhotoMarks.lyricRows(lines, systems).map { it.second.size })
         // Textzeilen (fünfter Wert 1): nur Druck, wenn sie so schwarz sind wie die Noten – das sieht Python im Bild
         val rows = PhotoMarks.textRows(lines, systems).map { it + 1f }
-        val boxes = org.json.JSONArray((printed + rows).map { org.json.JSONArray(it.toList()) }).toString()
+        // jedes gelesene Wort als Frage (fünfter Wert 2): Druck oder Handschrift?
+        val words = if (withNotes) lines.filterNot { it.checked }.flatMap { t -> t.words.ifEmpty { listOf(t) } } else emptyList()
+        val boxes = org.json.JSONArray((printed + rows + words.map { floatArrayOf(it.l, it.t, it.r, it.b, 2f) }).map { org.json.JSONArray(it.toList()) }).toString()
         val unread = org.json.JSONArray(PhotoMarks.unreadText(lines, systems).map { org.json.JSONArray(it.toList()) }).toString()
         val full = if (original.exists()) original.absolutePath else ""
         val digits = clock.run("Ziffern suchen") {
@@ -308,7 +310,20 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
         }
         val notes = out.takeIf { scale > 0 && it.exists() }
         File(out.absolutePath.removeSuffix(".png") + ".digits.json").delete()
-        Recognition.Later(fingers.await(), notes, if (notes != null) scale else 1f)
+        val hand = File(out.absolutePath.removeSuffix(".png") + ".hand.json")
+        val (written, spots) = runCatching {
+            val o = org.json.JSONObject(hand.readText())
+            val t = o.getJSONArray("texte"); val p = o.getJSONArray("stellen")
+            (0 until t.length()).map { words[t.getInt(it)] } to (0 until p.length()).map { i -> p.getJSONArray(i).let { a -> FloatArray(4) { a.getDouble(it).toFloat() } } }
+        }.getOrDefault(emptyList<OcrText>() to emptyList())
+        hand.delete()
+        if (written.isNotEmpty()) android.util.Log.d("VomBlatt", "Handschrift, kein Druck: " + written.joinToString(" | ") { it.text })
+        if (notes == null) return@coroutineScope Recognition.Later(fingers.await(), null, 1f)
+        Recognition.Later(
+            // eine handgeschriebene Ziffer steht schon in der Notiz-Ebene
+            fingers.await().filterNot { d -> spots.any { d.cx in it[0]..it[2] && d.cy in it[1]..it[3] } },
+            notes, scale, written.map { floatArrayOf(it.l, it.t, it.r, it.b) },
+        )
     }
 
     /** Fingersatz-Kandidaten aus Python ([json]) mit der Texterkennung abgleichen; Ergebnis in Koordinaten des Arbeitsfotos. */

@@ -177,11 +177,8 @@ class BenchActivity : Activity() {
             var out1 = 0
             for (p in if (photo == null) emptyList() else com.nicedevelopments.vomblatt.ui.notesPieces(marks, photo, s, l)) {
                 pt.colorFilter = android.graphics.PorterDuffColorFilter(if (p.print) android.graphics.Color.rgb(200, 0, 0) else android.graphics.Color.rgb(0, 130, 60), android.graphics.PorterDuff.Mode.SRC_IN)
-                val v = p.verts
                 val r = android.graphics.RectF(0f, 0f, p.bitmap.width.toFloat(), p.bitmap.height.toFloat())
-                if (v != null) { c.save(); p.clip?.let { c.clipRect(it) }; c.drawBitmapMesh(p.bitmap, p.meshW, p.meshH, v, 0, null, 0, pt); c.restore()
-                    r.top = v.filterIndexed { i, _ -> i % 2 == 1 }.min(); r.bottom = v.filterIndexed { i, _ -> i % 2 == 1 }.max()
-                } else { c.drawBitmap(p.bitmap, p.matrix, pt); p.matrix.mapRect(r) }
+                c.save(); p.clip?.let { c.clipRect(it) }; c.drawBitmap(p.bitmap, p.matrix, pt); c.restore(); p.matrix.mapRect(r)
                 if (l.systems.none { r.top >= it.top - 1 && r.bottom <= it.bottom + 1 }) out1++
             }
             com.nicedevelopments.vomblatt.ui.OpPainter(font.typeface, ui).draw(c, l.ops, l.sp, android.graphics.Color.GRAY) { android.graphics.Color.BLACK }

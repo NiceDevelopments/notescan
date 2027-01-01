@@ -317,6 +317,7 @@
     <string name="bars_from_to">ห้องที่ %1$d–%2$d</string>
     <string name="play_octave_lower">เล่นต่ำลงหนึ่งออกเทฟ</string>
     <string name="annotations">บันทึก</string>
+    <string name="show_annotations">แสดงบันทึกที่เขียนด้วยมือ</string>
     <string name="edit_notes">แก้ไขโน้ต</string>
     <string name="edit_tip">โน้ตผิดใช่ไหม กดโน้ตนั้นค้างไว้เพื่อแก้ไข</string>
     <string name="all_tones">ทั้งหมด</string>

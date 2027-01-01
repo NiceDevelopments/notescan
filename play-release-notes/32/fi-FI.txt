@@ -1,0 +1,4 @@
+• Käsin kirjoitetut merkinnät: tunnistetaan paremmin, eivät vääristy ja ilmestyvät pehmeästi.
+• Uutta asetuksissa: näytä tai piilota käsin kirjoitetut merkinnät.
+• Nuottirivit ovat lähempänä toisiaan, kun tilaa on.
+• Kaaret rivinvaihdon yli säilyvät.

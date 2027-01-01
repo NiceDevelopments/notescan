@@ -335,6 +335,7 @@
     <string name="bars_from_to">Такты %1$d–%2$d</string>
     <string name="play_octave_lower">Играть на октаву ниже</string>
     <string name="annotations">Пометки</string>
+    <string name="show_annotations">Показывать рукописные пометки</string>
     <string name="edit_notes">Исправить ноты</string>
     <string name="edit_tip">Нота неверная? Удерживай её, чтобы изменить.</string>
     <string name="all_tones">Все</string>

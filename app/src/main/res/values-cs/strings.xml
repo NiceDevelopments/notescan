@@ -335,6 +335,7 @@
     <string name="bars_from_to">Takty %1$d–%2$d</string>
     <string name="play_octave_lower">Hrát o oktávu níž</string>
     <string name="annotations">Poznámky</string>
+    <string name="show_annotations">Zobrazovat ručně psané poznámky</string>
     <string name="edit_notes">Opravit noty</string>
     <string name="edit_tip">Některá nota nesedí? Podrž ji a můžeš ji změnit.</string>
     <string name="all_tones">Všechny</string>
