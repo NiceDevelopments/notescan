@@ -69,6 +69,11 @@ data class Sounds(
     val bandFull: Boolean = false,
     /** Mehrstimmiger Satz: eigenes Instrument je Stimme – unter der Nummer des Systems, bei zwei Stimmen auf einer Zeile unter [Divisi.key]. */
     val parts: Map<Int, Instrument> = emptyMap(),
+    /**
+     * Stimmen, die eine Oktave tiefer klingen, als sie dastehen (Gideon 01.01.2027; die Tuba spielt die Bassstimme eines vierstimmigen Satzes
+     * meist so): System, [Divisi.key] oder [THIRD] für die Stimme neben dem Klavier. Noten und Export bleiben.
+     */
+    val lower: Set<Int> = emptySet(),
 ) {
     fun of(staff: Int): Instrument = parts[staff] ?: when (staff) {
         1 -> left
@@ -84,18 +89,23 @@ data class Sounds(
 
     fun of(g: Divisi.Singer): Instrument = of(g.staff, g.bit)
 
+    /** Klingt diese Stimme eine Oktave tiefer? [part] wie bei [of]. */
+    fun low(staff: Int, part: Int = 0): Boolean = lower.isNotEmpty() && staff in 0 until BAND_CHORDS &&
+        (staff in lower || staff >= 2 && THIRD in lower || part != 0 && Divisi.key(staff, if (part and Divisi.UPPER != 0) Divisi.UPPER else Divisi.LOWER) in lower)
+
     fun of(n: PlayNote): Instrument = if (n.drum) Instrument.DRUMS else of(n.staff, n.part)
 
-    /** Hat auf dieser Notenzeile eine der beiden Stimmen ihr eigenes Instrument? */
-    private fun split(staff: Int) = Divisi.key(staff, Divisi.UPPER) in parts || Divisi.key(staff, Divisi.LOWER) in parts
+    /** Hat auf dieser Notenzeile eine der beiden Stimmen ihr eigenes Instrument oder ihre eigene Oktave? */
+    private fun split(staff: Int) = listOf(Divisi.key(staff, Divisi.UPPER), Divisi.key(staff, Divisi.LOWER)).any { it in parts || it in lower }
 
     /** Spielt [inst] auf dieser Notenzeile mit? */
     fun plays(staff: Int, inst: Instrument): Boolean = if (split(staff)) inst == of(staff, Divisi.UPPER) || inst == of(staff, Divisi.LOWER) else inst == of(staff)
 
-    /** Die zu spielenden Töne: Einen gemeinsamen Ton zweier Stimmen mit verschiedenen Instrumenten spielt jedes für sich. */
+    /** Die zu spielenden Töne: Einen gemeinsamen Ton zweier Stimmen mit verschiedenen Instrumenten oder Oktaven spielt jedes für sich. */
     fun spread(notes: List<PlayNote>): List<PlayNote> {
-        fun both(n: PlayNote) = n.part == (Divisi.UPPER or Divisi.LOWER) && !n.drum && of(n.staff, Divisi.UPPER) != of(n.staff, Divisi.LOWER)
-        if (parts.isEmpty() || notes.none(::both)) return notes
+        fun both(n: PlayNote) = n.part == (Divisi.UPPER or Divisi.LOWER) && !n.drum &&
+            (of(n.staff, Divisi.UPPER) != of(n.staff, Divisi.LOWER) || low(n.staff, Divisi.UPPER) != low(n.staff, Divisi.LOWER))
+        if (parts.isEmpty() && lower.isEmpty() || notes.none(::both)) return notes
         return notes.flatMap { if (both(it)) listOf(it.copy(part = Divisi.UPPER), it.copy(part = Divisi.LOWER)) else listOf(it) }
     }
 
@@ -135,10 +145,11 @@ data class Sounds(
         for ((staff, bit, idx) in lines) {
             if (idx.isEmpty()) continue
             val inst = of(staff, bit)
+            val down = if (low(staff, bit)) 12 else 0
             if (!inst.line || staff == BAND_BASS) {
                 // für ein paar Randtöne nicht das ganze Stück verlegen: je Oktave müssen über 5 % der Töne gewinnen
-                val shift = listOf(0, 12, -12, 24, -24).minBy { s -> idx.count { notes[it].midi + s !in inst.low..inst.high } + kotlin.math.abs(s) / 12 * (idx.size * 0.05 + 0.5) }
-                for (i in idx) out[i] = fit(notes[i].midi + shift, inst)
+                val shift = listOf(0, 12, -12, 24, -24).minBy { s -> idx.count { notes[it].midi - down + s !in inst.low..inst.high } + kotlin.math.abs(s) / 12 * (idx.size * 0.05 + 0.5) }
+                for (i in idx) out[i] = fit(notes[i].midi - down + shift, inst)
                 continue
             }
             val line = ArrayList<Int>()
@@ -159,6 +170,10 @@ data class Sounds(
         /** Systeme der Begleitung – keine Notensysteme des Stücks. */
         const val BAND_CHORDS = 100
         const val BAND_BASS = 101
+        /** In [lower]: die Stimme neben den beiden Händen (Gesang, Melodie, Orgelpedal). */
+        const val THIRD = -2
+        /** Für diese Instrumente gibt es die Wahl „Eine Oktave tiefer abspielen“. */
+        val DEEP = setOf(Instrument.TROMBONE, Instrument.TUBA)
 
         /** Feinstimmung höchstens einen Halbton nach oben und unten (100 Cent); ganze Halbtöne macht das Transponieren. */
         const val MAX_TUNING = 100

@@ -114,6 +114,20 @@ class DivisiTest {
         assertEquals(all.map { it.midi }, Sounds().voicing(all).toList())
     }
 
+    @Test fun eineOktaveTiefer() {
+        val s = choir(); val all = Performance.build(s).notes; val g = Divisi.singers(s)
+        fun at(snd: Sounds, tick: Int): Map<Int, List<Int>> { val n = snd.spread(all); val v = snd.voicing(n); return n.indices.filter { n[it].tick == tick && n[it].staff == 1 }.groupBy({ n[it].part }, { v[it] }) }
+        val tuba = Sounds(parts = mapOf(g[3].key to Instrument.TUBA), lower = setOf(g[3].key))
+        assertEquals(mapOf(Divisi.UPPER to listOf(60), Divisi.LOWER to listOf(36)), at(tuba, 0))
+        assertTrue(tuba.low(1, Divisi.LOWER)); assertTrue(!tuba.low(1, Divisi.UPPER)); assertTrue(!tuba.low(0, Divisi.LOWER))
+        // gleiches Instrument, nur die Oktave verschieden: Gemeinsame Töne spielt trotzdem jede Stimme für sich
+        val low = Sounds(lower = setOf(g[1].key)); val n = low.spread(all); val v = low.voicing(n)
+        assertEquals(listOf(60, 72), n.indices.filter { n[it].tick == 12 * TPQ && n[it].staff == 0 }.map { v[it] }.sorted())
+        // ganzes System
+        assertEquals(all.map { if (it.staff == 1) it.midi - 12 else it.midi }, Sounds(lower = setOf(1)).voicing(all).toList())
+        assertTrue(Sounds(lower = setOf(Sounds.THIRD)).let { it.low(2) && !it.low(1) && !it.low(Sounds.BAND_BASS) })
+    }
+
     @Test fun uebergebundenerGemeinsamerTon() {
         val s = choir()
         val ms = s.measures.toMutableList()

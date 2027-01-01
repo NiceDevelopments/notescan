@@ -40,7 +40,7 @@ fun rememberMusicFont(): MusicFont {
 
 /** Setzt die Partitur für eine Breite (Pixel). Teuer – nur bei Änderungen neu rechnen. */
 fun engrave(
-    score: Score, widthPx: Float, density: Float, font: MusicFont, uiTypeface: Typeface?, keep: Set<Int> = emptySet(), room: Map<Int, Float> = emptyMap(),
+    sheet: Score, widthPx: Float, density: Float, font: MusicFont, uiTypeface: Typeface?, keep: Set<Int> = emptySet(), room: Map<Int, Float> = emptyMap(),
     /** Notenzeilen des Fotos: dann im Original-Layout setzen (Zeilen, Takte, Notenspalten wie auf dem Blatt). */
     photo: List<com.nicedevelopments.vomblatt.model.SystemGeom>? = null,
     /** Einstellung „Takte je Zeile“: false = immer 2, true = je Fotozeile 2 oder 3. */
@@ -49,27 +49,30 @@ fun engrave(
     viewportPx: Float = 0f,
     /** Notennamen über den Noten, null = aus. */
     nameOf: ((com.nicedevelopments.vomblatt.model.Pitch) -> String)? = null,
+    /** Wie weit Zeichnungen aus dem Foto über und unter ihre Zeile ragen ([notesReach]). */
+    reach: Map<Int, Pair<Float, Float>> = emptyMap(),
 ): Layout {
+    val score = MusicNames.chords(sheet)
     val wide = widthPx / density > 600f
-    if (!wide || viewportPx <= 0f) return engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, 2, 1f, nameOf)
+    if (!wide || viewportPx <= 0f) return engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, 2, 1f, nameOf, reach)
     // Tablet: zwei Zeilen im Bild, Handy im Querformat: eine ganze
     val limit = if (viewportPx / density > 480f) viewportPx * 0.48f else viewportPx * 0.98f
     fun tallest(l: Layout) = l.systems.maxOfOrNull { it.bottom - it.top } ?: 0f
-    var best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, 2, 1f, nameOf)
+    var best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, 2, 1f, nameOf, reach)
     if (best.photoFrame != null) {
         var n = 3
-        while (tallest(best) > limit && n <= 6) best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, n++, 1f, nameOf)
+        while (tallest(best) > limit && n <= 6) best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, n++, 1f, nameOf, reach)
     }
     // passt es noch nicht (freier Satz, dichte Takte): Noten etwas kleiner, höchstens auf 70 %
     val t = tallest(best)
-    if (t > limit) best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, if (best.photoFrame != null) 6 else 2, (limit / t).coerceIn(0.7f, 1f), nameOf)
+    if (t > limit) best = engrave(score, widthPx, density, font, uiTypeface, keep, room, photo, dynamicLines, if (best.photoFrame != null) 6 else 2, (limit / t).coerceIn(0.7f, 1f), nameOf, reach)
     return best
 }
 
 private fun engrave(
     score: Score, widthPx: Float, density: Float, font: MusicFont, uiTypeface: Typeface?, keep: Set<Int>, room: Map<Int, Float>,
     photo: List<com.nicedevelopments.vomblatt.model.SystemGeom>?, dynamicLines: Boolean, perLine: Int, shrink: Float,
-    nameOf: ((com.nicedevelopments.vomblatt.model.Pitch) -> String)?,
+    nameOf: ((com.nicedevelopments.vomblatt.model.Pitch) -> String)?, reach: Map<Int, Pair<Float, Float>>,
 ): Layout {
     val topPad = 6f * density
     val sheet = com.nicedevelopments.vomblatt.engrave.SheetEngraver.fits(score)
@@ -93,7 +96,7 @@ private fun engrave(
         text.measureText(t)
     }
     val layout = if (sheet) com.nicedevelopments.vomblatt.engrave.SheetEngraver(sp, { paint.measureText(it) }, measure).layout(score, widthPx, marginX = 8f * density, topPad = topPad)
-        else Engraver(sp, { paint.measureText(it) }, measure, { glyphBounds(paint, it) }, nameOf).layout(score, widthPx, marginX = 12f * density + sp * 1.2f, topPad = topPad, keep = keep, fixed = frame?.fixed, room = room)
+        else Engraver(sp, { paint.measureText(it) }, measure, { glyphBounds(paint, it) }, nameOf).layout(score, widthPx, marginX = 12f * density + sp * 1.2f, topPad = topPad, keep = keep, fixed = frame?.fixed, room = room, reach = reach)
     if (frame != null) { frame.bind(layout); layout.photoFrame = frame }
     if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG) {
         // Prüfung Note für Note: steht der Zeitbalken beim Notenanfang genau über der Note?
@@ -150,6 +153,9 @@ fun holdAt(layout: Layout, x: Float, y: Float): Hold? {
     layout.heads.filter { it.rect.contains(x, y) }
         .minByOrNull { abs(it.y - y) + abs(it.x - x) * 0.5f }
         ?.let { return Hold.Head(it.chordId, it.noteIndex) }
+    // knapp daneben ist dieselbe Note gemeint, keine neue
+    layout.heads.filter { x > it.rect.left - layout.sp * 0.7f && x < it.rect.right + layout.sp * 0.7f && abs(it.y - y) < layout.sp * 2.5f }
+        .minByOrNull { abs(it.y - y) }?.let { return Hold.Head(it.chordId, it.noteIndex) }
     val mb = layout.measures.firstOrNull { it.rect.contains(x, y) } ?: layout.measures.minByOrNull { m ->
         val dx = maxOf(m.rect.left - x, 0f, x - m.rect.right)
         val dy = maxOf(m.rect.top - y, 0f, y - m.rect.bottom)
@@ -166,6 +172,12 @@ fun holdAt(layout: Layout, x: Float, y: Float): Hold? {
     val tick = if (onSlot) raw else sixteenth(raw)
     return Hold.Spot(mb.index, staff, tick, pos)
 }
+
+/** Beim Korrigieren: der Ton, den ein Tipp bei ([x], [y]) meint – großzügig, weil Köpfe im Akkord kaum größer sind als eine Fingerkuppe.
+ *  Weiter weg ist es eine freie Stelle, dort wandert der Zeitbalken hin. */
+fun pickAt(layout: Layout, x: Float, y: Float): Hold.Head? = layout.heads
+    .map { h -> h to maxOf(h.rect.left - x, 0f, x - h.rect.right) * 0.8f + abs(h.y - y) * (if (h.noteIndex < 0) 0.5f else 1f) }
+    .minByOrNull { it.second }?.takeIf { it.second < layout.sp * 3.2f }?.let { (h, _) -> Hold.Head(h.chordId, h.noteIndex) }
 
 @Composable
 fun ScoreCanvas(
@@ -186,6 +198,8 @@ fun ScoreCanvas(
     onHoldEnd: () -> Unit = {},
     /** Gewählter Ton im gewählten Akkord (wird hinterlegt, damit man ihn im Akkord erkennt). */
     selectedNote: Int = -1,
+    /** Korrigiert man gerade, wählt schon ein Tipp den Ton aus; sonst null. */
+    onPick: ((Hold.Head) -> Unit)? = null,
     /** Eingepasste Bleistift-Notizen aus dem Foto (leer = ausgeblendet). */
     notes: List<NotesPiece> = emptyList(),
 ) {
@@ -198,6 +212,7 @@ fun ScoreCanvas(
     val currentHold = rememberUpdatedState(onHold)
     val currentMove = rememberUpdatedState(onHoldMove)
     val currentEnd = rememberUpdatedState(onHoldEnd)
+    val currentPick = rememberUpdatedState(onPick)
     val labelTypeface = remember { ResourcesCompat.getFont(ctx, R.font.instrument_sans) }
     val painter = remember { OpPainter(font.typeface, labelTypeface) }
     val fillPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL } }
@@ -232,12 +247,14 @@ fun ScoreCanvas(
             // starten – Layout und Rückmeldungen werden deshalb immer frisch gelesen
             .pointerInput(Unit) {
                 awaitEachGesture {
+                    // Erst nach dem Aufsetzen des Fingers lesen: Dieser Block beginnt schon am Ende der vorigen Geste – sonst zählte die
+                    // Lage der Noten von vor der letzten Änderung, und der Finger traf daneben (Prüfung 01.01.2027)
+                    val down = awaitFirstDown(requireUnconsumed = false)
                     val layout = currentLayout.value
                     val onTapMeasure = currentTap.value
                     val onHold = currentHold.value
                     val onHoldMove = { n: Int -> currentMove.value(n) }
                     val onHoldEnd = { currentEnd.value() }
-                    val down = awaitFirstDown(requireUnconsumed = false)
                     var up = false
                     var moved = false
                     val waited = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
@@ -252,6 +269,8 @@ fun ScoreCanvas(
                         // oder, über/unter den Linien und zwischen den Zeilen, im nächstgelegenen. Wischen: scrollen.
                         if (up && !moved) {
                             val pos = down.position
+                            // beim Korrigieren: nahe einer Note wählt der Tipp sie aus, sonst setzt er den Zeitbalken
+                            currentPick.value?.let { pick -> pickAt(layout, pos.x, pos.y)?.let { pick(it); return@awaitEachGesture } }
                             (layout.measures.firstOrNull { it.rect.contains(pos.x, pos.y) } ?: layout.measures.minByOrNull { m ->
                                 val dx = maxOf(m.rect.left - pos.x, 0f, pos.x - m.rect.right)
                                 val dy = maxOf(m.rect.top - pos.y, 0f, pos.y - m.rect.bottom)
@@ -304,14 +323,15 @@ fun ScoreCanvas(
                 if (clip != null) c.restore()
             }
         }
-        // gewählter Ton: kräftige Hinterlegung (im Akkord leuchten sonst alle Töne gleich)
-        if (selected != null && selectedNote >= 0) {
-            layout.heads.firstOrNull { it.chordId == selected && it.noteIndex == selectedNote }?.let { h ->
-                fillPaint.color = ink.accent.copy(alpha = 0.22f).toArgb()
-                val r = h.rect
-                c.drawRoundRect(r.left - sp * 0.1f, h.y - sp * 0.75f, r.right + sp * 0.1f, h.y + sp * 0.75f, sp * 0.5f, sp * 0.5f, fillPaint)
-            }
+        // gewählter Ton: kräftige Hinterlegung, und nur er ist blau; ist der ganze Akkord gemeint, sind es alle Töne
+        val chosen = if (selected == null) emptyList() else layout.heads.filter { it.chordId == selected && (selectedNote < 0 || it.noteIndex == selectedNote) }
+        for (h in chosen) {
+            fillPaint.color = ink.accent.copy(alpha = 0.24f).toArgb()
+            val r = h.rect
+            if (h.noteIndex < 0) c.drawRoundRect(r.left, r.top, r.right, r.bottom, sp * 0.5f, sp * 0.5f, fillPaint)
+            else c.drawRoundRect(r.left - sp * 0.5f, h.y - sp * 0.62f, r.right + sp * 0.5f, h.y + sp * 0.62f, sp * 0.62f, sp * 0.62f, fillPaint)
         }
+        val single = chosen.singleOrNull()?.takeIf { h -> h.noteIndex >= 0 && layout.heads.count { it.chordId == h.chordId } > 1 }
         // Schleifenbereich
         if (loop != null) {
             fillPaint.color = ink.accentSoft.toArgb()
@@ -345,7 +365,10 @@ fun ScoreCanvas(
 
         val nameC = ink.ink2.toArgb()
         painter.draw(c, layout.ops, sp, ink.ink3.toArgb()) { op ->
-            if (op.chordId >= 0 && (op.chordId == selected || op.chordId in active)) accentC else if (op is Op.Label && op.style == TextStyle.NAME) nameC else inkC
+            val lit = op.chordId >= 0 && (op.chordId in active || op.chordId == selected && (single == null ||
+                // Kopf und sein Vorzeichen links davon
+                op is Op.Glyph && abs(op.y - single.y) < sp * 0.3f && op.x > single.rect.left - sp * 2.5f && op.x < single.rect.right))
+            if (lit) accentC else if (op is Op.Label && op.style == TextStyle.NAME) nameC else inkC
         }
     }
 }

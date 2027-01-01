@@ -180,7 +180,7 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
             onDispose { displays.unregisterDisplayListener(turned) }
         }
         val shown = review
-        val area = if (side) Modifier.fillMaxSize().statusBarsPadding().padding(end = 120.dp) else Modifier.fillMaxSize().padding(bottom = 210.dp, top = 56.dp)
+        val area = if (side) Modifier.fillMaxSize().clearSides().statusBarsPadding().padding(end = 120.dp) else Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 186.dp, top = 40.dp)
         if (shown != null) {
             val bmp by produceState<android.graphics.Bitmap?>(null, shown) {
                 value = withContext(Dispatchers.IO) { runCatching { Library.decodeUpright(shown, 1800) }.getOrNull() }
@@ -205,7 +205,7 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
         }
 
         // Kopfzeile: Seitenzahl, darunter eine Fehlermeldung auf dunklem Grund (nicht über dem Bild verloren)
-        Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Column(Modifier.clearSides().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Text(
                 if (pages.isNotEmpty()) stringResource(R.string.capture_page_count, pages.size + 1, pages.size) else stringResource(R.string.capture_page, pages.size + 1),
                 color = Color.White, fontSize = 16.sp,
@@ -249,7 +249,7 @@ fun CaptureScreen(newFile: () -> File, onDone: (List<File>) -> Unit, onCancel: (
             }
         }
         if (side) Column(
-            Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(120.dp).statusBarsPadding().navigationBarsPadding().padding(vertical = 10.dp),
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight().clearSides().width(120.dp).statusBarsPadding().navigationBarsPadding().padding(vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly,
         ) { first(); shutter(); add(); finish() }
         else Column(

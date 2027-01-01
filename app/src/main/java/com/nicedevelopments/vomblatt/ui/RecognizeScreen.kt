@@ -147,7 +147,7 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
     LaunchedEffect(overlay) { if (overlay != null) { reveal.snapTo(0f); reveal.animateTo(1f, tween(1800, easing = LinearEasing)) } }
     val reading = if (progress?.phase == Progress.Phase.READ) progress.done - 1 else if (progress?.phase == Progress.Phase.WRITE) Int.MAX_VALUE else -1
 
-    Column(Modifier.fillMaxSize().background(ink.bg).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(ink.bg).clearSides().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onBack)
         }
@@ -275,6 +275,7 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                     }
                     mono.textSize = 9.5f.dp.toPx()
                     mono.color = android.graphics.Color.argb(235, 150, 238, 255)
+                    (mono.measureText(info) / (W - 16.dp.toPx()).coerceAtLeast(1f)).let { if (it > 1f) mono.textSize /= it }
                     nc.drawText(info, dx + 8.dp.toPx(), dy + H - 5.dp.toPx(), mono)
                 }
                 if (ov == null || sourceWidth == 0) return@Canvas
@@ -338,7 +339,10 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(24.dp)) {
+        // Kleiner Bildschirm oder große Schrift: nur der laufende Schritt, damit das Blatt zu sehen bleibt
+        val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+        val low = cfg.screenHeightDp < 620 * cfg.fontScale.coerceAtLeast(1f)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = if (low) 12.dp else 24.dp)) {
             if (error != null) {
                 Text(stringResource(R.string.rec_failed), style = Type.title, color = ink.ink)
                 Spacer(Modifier.height(8.dp))
@@ -357,9 +361,10 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                         style = Type.label, color = ink.accent,
                     )
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(if (low) 4.dp else 14.dp))
                 for (ph in Progress.Phase.entries) {
                     val cur = progress?.phase
+                    if (low && ph != (cur ?: Progress.Phase.entries.first())) continue
                     val state = when {
                         cur == null -> 0
                         ph.ordinal < cur.ordinal -> 2
@@ -378,7 +383,7 @@ fun RecognizeScreen(photo: File, progress: Progress?, overlay: Overlay?, error: 
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(if (pageLabel != null) stringResource(R.string.rec_hint_pages) else stringResource(R.string.rec_hint), style = Type.label, color = ink.ink2)
+                if (cfg.screenHeightDp >= 420) Text(if (pageLabel != null) stringResource(R.string.rec_hint_pages) else stringResource(R.string.rec_hint), style = Type.label, color = ink.ink2)
             }
         }
     }

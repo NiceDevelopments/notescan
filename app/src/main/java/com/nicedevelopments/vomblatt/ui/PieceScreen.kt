@@ -24,6 +24,10 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -58,6 +62,8 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.BackHand
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -117,6 +123,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
@@ -160,7 +168,7 @@ fun PieceScreen(
     LaunchedEffect(initial.id) {
         val loaded = withContext(Dispatchers.IO) { runCatching { library.loadScore(initial) to library.playState(initial) } }
             .onFailure { android.util.Log.e("VomBlatt", "Stück öffnen", it); broken = true }.getOrNull()
-        if (loaded != null) { play = loaded.second; score = loaded.first }
+        if (loaded != null) { play = loaded.second; score = loaded.first; library.readTextLater(initial) }
     }
     if (broken) AlertDialog(
         onDismissRequest = onBack,
@@ -168,7 +176,7 @@ fun PieceScreen(
         text = { Text(stringResource(R.string.err_import), style = Type.body) },
         confirmButton = { TextButton(onBack) { Text(stringResource(R.string.back)) } },
     )
-    val s = score ?: run { Box(Modifier.fillMaxSize().background(ink.bg)); return }
+    val s = score ?: run { Opening(initial.title, onBack); return }
 
     val perf = remember(s) { Performance.build(s) }
     var ready by remember { mutableStateOf(false) }
@@ -298,7 +306,7 @@ fun PieceScreen(
     var showClean by remember { mutableStateOf(prefs.getBoolean("cleanPhoto", true)) }
     // Zähler der Nachträge (Fingersätze, Notizen, aufgehelltes Foto), die nach dem Öffnen dazukommen
     var added by remember(info.id) { mutableIntStateOf(0) }
-    val notesLayer by produceState<Pair<android.graphics.Bitmap, List<com.nicedevelopments.vomblatt.model.SystemGeom>>?>(null, info.id, added) {
+    val rawNotesLayer by produceState<Pair<android.graphics.Bitmap, List<com.nicedevelopments.vomblatt.model.SystemGeom>>?>(null, info.id, added) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 if (!info.notes.exists() || !info.layout.exists()) return@runCatching null
@@ -308,12 +316,20 @@ fun PieceScreen(
         }
     }
     // Notenzeilen des Fotos (auch ohne Notiz-Ebene): Notenbild im Original-Layout
-    val photoSystems by produceState<List<com.nicedevelopments.vomblatt.model.SystemGeom>?>(null, info.id) {
+    val rawPhotoSystems by produceState<List<com.nicedevelopments.vomblatt.model.SystemGeom>?>(null, info.id) {
         value = withContext(Dispatchers.IO) {
             runCatching { if (info.layout.exists()) com.nicedevelopments.vomblatt.recognize.Overlay.parse(info.layout.readText()).systems() else null }.getOrNull()
         }
     }
+    // Chorsatz auf zwei Systemen ohne Klammer: je zwei gehören zusammen
+    val notesLayer = remember(rawNotesLayer, s.staves, s.ensemble) { rawNotesLayer?.let { (b, g) -> b to com.nicedevelopments.vomblatt.model.SystemGeom.paired(s, g).first } }
+    val photoSystems = remember(rawPhotoSystems, s.staves, s.ensemble) { rawPhotoSystems?.let { com.nicedevelopments.vomblatt.model.SystemGeom.paired(s, it).first } }
+    /** Akkord und Ton darin; Ton −1 = ganzer Akkord bzw. Pause. */
     var selected by remember { mutableStateOf<Pair<Long, Int>?>(null) }
+    /** Takte, die im Notenbild gerade ganz zu sehen sind. */
+    val inView = remember { arrayOfNulls<IntRange>(1) }
+    /** Anfang eines Bindebogens, dessen Ende man gerade antippt. */
+    var slurFrom by remember { mutableStateOf<Long?>(null) }
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -324,8 +340,32 @@ fun PieceScreen(
     var tunedFor by remember { mutableStateOf(false) }
     var choosingSound by remember { mutableStateOf(false) }
     var explained by remember { mutableStateOf(false) }
+    // Dass man Noten korrigieren kann, sieht man ihnen nicht an: einmal sagen, bis es jemand weggetippt oder gemacht hat
+    var tip by remember { mutableStateOf(!app.getBoolean("editTip", false)) }
+    fun tipDone() { if (tip) { tip = false; app.edit().putBoolean("editTip", true).apply() } }
+    LaunchedEffect(selected != null) { if (selected != null) tipDone() }
+    // „Korrekturen verwerfen“ nur, wenn es welche gibt; nachgesehen wird beim Öffnen des Menüs
+    val edited by produceState(false, selected != null, s) { if (selected != null) value = withContext(Dispatchers.IO) { library.edited(info, s) } }
     // Zurück schließt zuerst die Korrektur bzw. die Schleifenwahl
-    androidx.activity.compose.BackHandler(selected != null || loopPick != null) { selected = null; loopPick = null }
+    // Noten korrigiert: Beim Verlassen fragen, ob die Änderungen bleiben (Gideon 01.01.2027). Gespeichert wird trotzdem laufend, damit
+    // bei einem Absturz nichts verloren geht; „Nein“ stellt [before] wieder her, den Stand vor der ersten Korrektur dieses Besuchs
+    var before by remember { mutableStateOf<Score?>(null) }
+    var askSave by remember { mutableStateOf(false) }
+    val unsure = before.let { it != null && it != s }
+    androidx.activity.compose.BackHandler(unsure) { engine.pause(); askSave = true }
+    androidx.activity.compose.BackHandler(selected != null || loopPick != null) { if (slurFrom != null) slurFrom = null else { selected = null; loopPick = null } }
+
+    // Probehören beim Korrigieren: Takt, in dem der Zeitbalken steht. Null = noch nicht gesetzt, dann beginnt es im Takt der gewählten Note
+    var cue by remember { mutableStateOf<Int?>(null) }
+    fun measureOf(sel: Pair<Long, Int>?) = sel?.let { s.chordById(it.first)?.first }
+    LaunchedEffect(selected?.first) {
+        val at = measureOf(selected)
+        // eine ganz andere Stelle gewählt: von dort hören, nicht vom alten Balken
+        if (at == null || cue?.let { at !in it..it + 2 } == true) cue = null
+    }
+    LaunchedEffect(playing) {
+        if (!playing && selected != null) cue = perf.locate(pos.toInt())?.first?.takeIf { pos < perf.totalTicks - 1 }
+    }
 
     // Was klingt gerade?
     val sounding = remember(pos, perf) {
@@ -362,18 +402,19 @@ fun PieceScreen(
     var holdNote by remember { mutableStateOf<Pair<Long, Int>?>(null) }
     // Notenwert für neu gesetzte Noten: zuletzt gewählter, sonst Viertel
     var insertTicks by remember { mutableStateOf(com.nicedevelopments.vomblatt.model.TPQ) }
-    fun pushHistory(old: Score) { history.add(old); if (history.size > 80) history.removeAt(0); future.clear() }
+    fun pushHistory(old: Score) { if (before == null) before = old; history.add(old); if (history.size > 80) history.removeAt(0); future.clear() }
     fun save(ns: Score) { library.saveLater(info, ns) { info = it } }
     // Nachtrag der Erkennung in den offenen Stand und den Verlauf übernehmen; nicht mitten in einer Ziehbewegung
     LaunchedEffect(initial.id) {
         library.completed.collect { c ->
             if (c == null || c.info.id != initial.id) return@collect
             snapshotFlow { holdBase }.first { it == null }
-            fun with(x: Score) = com.nicedevelopments.vomblatt.model.LateMarks.merge(c.early, c.full, x)
+            fun with(x: Score) = c.into(x)
             val now = score ?: return@collect
             val ns = with(now)
             history.indices.forEach { history[it] = with(history[it]) }
             future.indices.forEach { future[it] = with(future[it]) }
+            before = before?.let(::with)
             info = c.info; added++
             if (ns !== now) { score = ns; save(ns) }
             library.completed.compareAndSet(c, null)
@@ -381,17 +422,20 @@ fun PieceScreen(
     }
     // Jede Änderung setzt auf dem neuesten Stand auf (nicht auf dem beim Zeichnen gemerkten – sonst gingen
     // Korrekturen verloren, Fable-Prüfung 19.11.)
-    fun edit(f: (Score) -> Score) {
+    // [whole]: Umbenennen, Transponieren, „Notiert für“ – eigens bestätigt, deshalb beim Verlassen keine Frage und auch nach „Nein“ gültig
+    fun edit(whole: Boolean = false, f: (Score) -> Score) {
         val cur = score ?: return
         val ns = com.nicedevelopments.vomblatt.model.SameBars.sync(cur, f(cur))
         if (ns == cur) return
+        val b = before
         pushHistory(cur)
+        if (whole) before = b?.let(f)
         score = ns
         save(ns)
     }
     fun preview(chordId: Long, noteIndex: Int, sc: Score = s) {
         sc.chordById(chordId)?.second?.let { c ->
-            c.notes.getOrNull(noteIndex)?.let { n ->
+            for (n in if (noteIndex < 0) c.notes else listOfNotNull(c.notes.getOrNull(noteIndex))) {
                 val same = perf.notes.filter { it.chordId == chordId }   // im Klang der Stimme, der die Note gehört
                 engine.preview(n, c.staff, (same.firstOrNull { it.midi == n.key } ?: same.firstOrNull())?.part ?: 0)
             }
@@ -411,8 +455,7 @@ fun PieceScreen(
         val c = sc.chordById(sel.first)?.second
         selected = when {
             c == null -> null
-            sel.second >= c.notes.size -> sel.first to (c.notes.size - 1)
-            else -> sel
+            else -> sel.first to c.fit(sel.second)
         }
     }
     // Nach Rückgängig/Wiederholen die geänderte Stelle wählen – das Notenbild rollt dorthin (Fable-Prüfung 2:
@@ -422,12 +465,12 @@ fun PieceScreen(
         // Die gewählte Note selbst geändert (Notenwert, Tonhöhe …)? Dann bleibt sie gewählt.
         selected?.let { sel ->
             val c = to.chordById(sel.first)?.second
-            if (c != null && from.chordById(sel.first)?.second != c) { selected = sel.first to sel.second.coerceAtMost(c.notes.size - 1).coerceAtLeast(0); return }
+            if (c != null && from.chordById(sel.first)?.second != c) { selected = sel.first to c.fit(sel.second); return }
         }
         if (id == null) { followSelection(to); return }
         val c = to.chordById(id)?.second ?: run { followSelection(to); return }
         val keep = selected?.takeIf { it.first == id }?.second
-        selected = id to (keep?.coerceAtMost(c.notes.size - 1) ?: 0).coerceAtLeast(0)
+        selected = id to c.fit(keep ?: 0)
     }
     fun redo() {
         val cur = score ?: return
@@ -442,114 +485,153 @@ fun PieceScreen(
     }
 
 
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val landscape = cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && cfg.screenHeightDp < 600
+    // Breiter Bildschirm: die Korrektur steht neben den Noten statt darunter
+    val narrow = cfg.screenWidthDp < 420
+    val small = landscape && cfg.screenWidthDp < 680
+    val sidePanel = landscape || cfg.screenWidthDp >= 840
     val editPanel: @Composable (Pair<Long, Int>) -> Unit = { sel ->
             // so, wie es im Notenbild steht (transponierende Stimmen)
             val chord = s.written.chordById(sel.first)?.second
-            if (chord != null) EditPanel(
-                score = s,
-                chord, sel.second,
-                onClose = { selected = null },
-                canUndo = history.isNotEmpty(), onUndo = { undo() },
-                canRedo = future.isNotEmpty(), onRedo = { redo() },
-                balance = ScoreEdit.balance(s.measures[s.chordById(sel.first)?.first ?: 0]),
+            val one = sel.second >= 0
+            val act = object : EditActions {
+                override fun close() { selected = null; slurFrom = null }
+                override fun undo() = undo()
+                override fun redo() = redo()
+                override fun pick(noteIndex: Int) { selected = sel.first to noteIndex; preview(sel.first, noteIndex) }
                 // Tonhöhe: die Auswahl folgt dem Ton (im Akkord ändert sich sonst die Reihenfolge)
-                onStep = { d ->
-                    editFollow { st ->
-                        val (mi, c) = st.chordById(sel.first) ?: return@editFollow st to null
-                        val p = c.notes.getOrNull(sel.second)?.pitch?.shiftDiatonic(d) ?: return@editFollow st to null
-                        val to = p.copy(alter = com.nicedevelopments.vomblatt.model.keyAlter(st.measures[mi].fifths, p.step))
-                        val ns = ScoreEdit.step(st, sel.first, sel.second, d)
-                        ns to (sel.first to ScoreEdit.indexOf(ns, sel.first, to.midi))
-                    }
-                },
-                onOctave = { d ->
-                    editFollow { st ->
-                        val to = st.chordById(sel.first)?.second?.notes?.getOrNull(sel.second)?.pitch?.shiftDiatonic(7 * d)
-                            ?: return@editFollow st to null
-                        val ns = ScoreEdit.octave(st, sel.first, sel.second, d)
-                        ns to (sel.first to ScoreEdit.indexOf(ns, sel.first, to.midi))
-                    }
-                },
-                onAlter = { a -> edit { ScoreEdit.setAlter(it, sel.first, sel.second, a) }; preview(sel.first, sel.second, score!!) },
-                onDuration = { t, d ->
-                    insertTicks = com.nicedevelopments.vomblatt.model.dotted(t.ticks, d)
-                    edit { ScoreEdit.setDuration(it, sel.first, t, d) }
-                },
-                onMove = { dir -> edit { ScoreEdit.swapWithNeighbor(it, sel.first, dir) } },
-                onOtherHand = { editFollow { ScoreEdit.moveToStaff(it, sel.first, sel.second) } },
-                onDelete = {
+                private fun follow(steps: Int, octave: Boolean = false, f: (Score) -> Score) = editFollow { st ->
+                    val (mi, c) = st.chordById(sel.first) ?: return@editFollow st to null
+                    val ns = f(st)
+                    if (!one) return@editFollow ns to sel
+                    val p = c.notes.getOrNull(sel.second)?.pitch?.shiftDiatonic(steps) ?: return@editFollow st to null
+                    val to = if (octave) p else p.copy(alter = com.nicedevelopments.vomblatt.model.keyAlter(st.measures[mi].fifths, p.step))
+                    ns to (sel.first to ScoreEdit.indexOf(ns, sel.first, to.midi))
+                }
+                override fun step(d: Int) = (if (one) ScoreEdit.free(s, sel.first, sel.second, d) else d).let { n -> follow(n) { ScoreEdit.step(it, sel.first, sel.second, n) } }
+                override fun octave(d: Int) = follow(7 * d, octave = true) { ScoreEdit.octave(it, sel.first, sel.second, d) }
+                // Ein Vorzeichen für alle Töne zugleich ergibt keinen Sinn
+                override fun alter(a: Int) { if (one || chord!!.notes.size == 1) { edit { ScoreEdit.setAlter(it, sel.first, sel.second, a) }; preview(sel.first, sel.second, score!!) } }
+                override fun duration(t: NoteType, dots: Int) {
+                    insertTicks = com.nicedevelopments.vomblatt.model.dotted(t.ticks, dots)
+                    edit { ScoreEdit.setDuration(it, sel.first, t, dots) }
+                }
+                override fun delete() {
+                    val (mi, c) = s.chordById(sel.first) ?: return
                     edit { ScoreEdit.deleteNote(it, sel.first, sel.second) }
-                    // Panel bleibt offen (auch wenn eine Pause daraus wird) – sonst wäre Rückgängig weg
-                    // (entfällt eine überzählige Note ganz, geht die Auswahl zur letzten des Takts)
+                    // Das Panel bleibt offen, sonst wäre Rückgängig weg; ist die Note ganz fort, geht die Auswahl an ihre Stelle
                     val now = score!!
-                    selected = if (now.chordById(sel.first) != null) sel.first to 0
-                        else s.chordById(sel.first)?.let { (mi, c) -> now.measures[mi].chords.filter { it.staff == c.staff }.maxByOrNull { it.start } }?.let { it.id to 0 }
-                },
-                onAdd = {
+                    val here = now.chordById(sel.first)?.second
+                    selected = if (here != null) sel.first to here.fit(sel.second)
+                        else now.measures[mi].chords.filter { it.staff == c.staff }.let { v -> v.firstOrNull { it.start == c.start } ?: v.maxByOrNull { it.start } }?.let { it.id to it.fit(0) }
+                }
+                override fun after() {
+                    var made: Long? = null
+                    edit { st -> ScoreEdit.insertAfter(st, sel.first, sel.second).let { (ns, id) -> made = id; ns } }
+                    made?.let { selected = it to (if (one) 0 else ScoreEdit.ALL); preview(it, if (one) 0 else ScoreEdit.ALL, score!!) }
+                }
+                override fun key(midi: Int) {
+                    val had = s.written.chordById(sel.first)?.second?.notes?.any { it.pitch.midi == midi } == true
+                    edit { ScoreEdit.toggleKey(it, sel.first, midi) }
+                    val now = score!!.written.chordById(sel.first)?.second ?: return
+                    val i = now.notes.indexOfFirst { it.pitch.midi == midi }
+                    selected = sel.first to (if (i >= 0) i else now.fit(sel.second))
+                    if (!had && i >= 0) preview(sel.first, i, score!!)
+                }
+                override fun add() {
                     edit { ScoreEdit.addNote(it, sel.first) }
-                    val c2 = score!!.chordById(sel.first)?.second
-                    if (c2 != null) { val ni = c2.notes.indices.maxBy { c2.notes[it].pitch.diatonic }; selected = sel.first to ni; preview(sel.first, ni, score!!) }
-                },
-                onAccent = { edit { ScoreEdit.toggleAccent(it, sel.first) } },
+                    val c2 = score!!.chordById(sel.first)?.second ?: return
+                    val ni = c2.notes.indices.maxBy { c2.notes[it].pitch.diatonic }; selected = sel.first to ni; preview(sel.first, ni, score!!)
+                }
+                override fun tie(after: Boolean) = edit { ScoreEdit.toggleTie(it, sel.first, sel.second, after) }
+                override fun slur() {
+                    if (slurFrom != null) slurFrom = null
+                    else if (s.slurs.any { it.from == sel.first || it.to == sel.first }) edit { ScoreEdit.dropSlurs(it, sel.first) }
+                    else slurFrom = sel.first
+                }
+                override fun change(f: (Score, Long) -> Score) = edit { f(it, sel.first) }
+                override fun finger(f: Int) = edit { ScoreEdit.setFinger(it, sel.first, sel.second, f) }
+                override fun pedal(press: Boolean) = edit { st -> st.chordById(sel.first)?.let { (mi, c) -> ScoreEdit.togglePedal(st, mi, c.start, press) } ?: st }
+                override fun move(dir: Int) = edit { ScoreEdit.swapWithNeighbor(it, sel.first, dir) }
+                override fun go(dir: Int) {
+                    val id = ScoreEdit.next(s, sel.first, dir) ?: return
+                    val c = s.chordById(id)!!.second
+                    val i = if (c.notes.size > 1 && !one) ScoreEdit.ALL else c.notes.lastIndex
+                    selected = id to i; preview(id, i)
+                }
+                override fun play() {
+                    if (playing) { engine.pause(); return }
+                    if (cue == null) s.chordById(sel.first)?.first?.let { cue = it; jumpTo(perf.tickOfMeasure(it)) }
+                    engine.play()
+                }
+                override fun discard() { confirmDiscard = true }
+                override fun otherHand() = editFollow { ScoreEdit.moveToStaff(it, sel.first, sel.second) }
+            }
+            if (chord != null) EditPanel(
+                s, chord, sel.second, act, history.isNotEmpty(), future.isNotEmpty(), slurFrom != null, playing, ready, edited,
                 pedalHere = s.chordById(sel.first)?.let { (mi, c) -> s.pedals.firstOrNull { it.measure == mi && it.tick == c.start }?.type },
-                onPedal = { press ->
-                    edit { st -> st.chordById(sel.first)?.let { (mi, c) -> ScoreEdit.togglePedal(st, mi, c.start, press) } ?: st }
-                },
-                onTie = { edit { ScoreEdit.toggleTie(it, sel.first, sel.second) } },
+                balance = ScoreEdit.balance(s.measures[s.chordById(sel.first)?.first ?: 0]),
+                percussion = s.chordById(sel.first)?.let { (mi, c) -> s.measures[mi].clefAt(c.staff, c.start) == com.nicedevelopments.vomblatt.model.Clef.PERCUSSION } == true,
+                room = if (sidePanel) androidx.compose.ui.unit.Dp.Unspecified else (cfg.screenHeightDp * 0.54f).dp,
             )
     }
     // Die gewählte Note gibt es nicht mehr (z. B. nach Rückgängig): Korrektur schließen
     LaunchedEffect(s, selected) { selected?.let { if (s.chordById(it.first) == null) selected = null } }
 
+    /** Korrektur aus dem Menü: an der Note, die gerade dran ist, sonst der nächsten dahinter. */
+    fun correct() {
+        engine.pause(); view = 0; loopPick = null
+        // steht die Marke außerhalb des Bilds, gilt, was man gerade sieht
+        val at = (perf.locate(pos.toInt()) ?: (0 to 0)).let { m -> inView[0]?.takeIf { m.first !in it }?.let { it.first to 0 } ?: m }
+        val all = s.measures.flatMapIndexed { mi, m -> m.chords.filter { !it.isRest }.map { mi to it } }.sortedWith(compareBy({ it.first }, { it.second.start }, { it.second.staff }))
+        (all.firstOrNull { (mi, c) -> mi > at.first || mi == at.first && c.end > at.second } ?: all.lastOrNull())?.let { (_, c) -> selected = c.id to c.notes.indices.maxBy { i -> c.notes[i].pitch.midi } }
+    }
+
     // Querformat: Noten bekommen die Höhe, Bedienung in einer kompakten Zeile, ohne Klaviatur
-    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val landscape = cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && cfg.screenHeightDp < 600
-    // Breiter Bildschirm: die Korrektur steht neben den Noten statt darunter
-    val narrow = cfg.screenWidthDp < 420
-    val sidePanel = landscape || cfg.screenWidthDp >= 840
-    Column(Modifier.fillMaxSize().background(ink.bg)) {
+    Column(Modifier.fillMaxSize().background(ink.bg).clearSides()) {
         // Kopf
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconAction(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), { engine.pause(); onBack() })
+            IconAction(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), { engine.pause(); if (unsure) askSave = true else onBack() })
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 // Schmales Handy: lange Titel zweizeilig und etwas kleiner statt nach wenigen Buchstaben abgeschnitten
-                val long = narrow && s.title.length > 12
+                var long by remember(s.title, cfg.screenWidthDp, cfg.fontScale) { mutableStateOf(narrow && s.title.length > 12) }
                 Text(
                     s.title, style = if (long) Type.item.copy(fontSize = 14.sp, lineHeight = 17.sp) else Type.item, color = ink.ink,
-                    maxLines = if (long) 2 else 1, overflow = TextOverflow.Ellipsis,
+                    maxLines = if (long) 2 else 1, overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow) long = true },
                 )
-                Text((if (s.keyName.isEmpty()) "" else keyLabel(s.measures.firstOrNull()?.fifths ?: 0, s.minor) + " · ") + barCount(s).let { pluralStringResource(R.plurals.measures, it, it) }, style = Type.small, color = ink.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val key = if (s.keyName.isEmpty()) "" else keyLabel(s.measures.firstOrNull()?.fifths ?: 0, s.minor)
+                val bars = barCount(s).let { pluralStringResource(R.plurals.measures, it, it) }
+                // Passt beides nicht nebeneinander, steht nur die Tonart da statt „20 Ta…“
+                var short by remember(key, bars, cfg.screenWidthDp) { mutableStateOf(false) }
+                Text(if (short) key else listOf(key, bars).filter { it.isNotEmpty() }.joinToString(" · "), style = Type.small, color = ink.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (it.hasVisualOverflow && key.isNotEmpty()) short = true })
             }
             if (info.hasPhoto) Segmented(listOf(stringResource(R.string.view_score), stringResource(R.string.view_photo)), view, { view = it }, tight = narrow)
             Box {
                 IconAction(Icons.Outlined.MoreVert, stringResource(R.string.more_actions), { menu = true })
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.rename), style = Type.body) }, onClick = { menu = false; renaming = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.sound), style = Type.body) }, onClick = { menu = false; pro.require { choosingSound = true } })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.transpose), style = Type.body) }, onClick = { menu = false; pro.require { transposing = true } })
+                DropdownMenu(menu, { menu = false }, shadowElevation = MENU_RISE) {
+                    // Vier Gruppen: was klingt | was hinausgeht | das Stück | Löschen (Gideon 01.01.2027)
+                    MenuItem(stringResource(R.string.sound), locked = !isPro) { menu = false; pro.require { choosingSound = true } }
+                    MenuItem(stringResource(R.string.transpose), locked = !isPro) { menu = false; pro.require { transposing = true } }
                     // Trompete, Horn, Saxophon …: Die Noten klingen anders, als sie dastehen. Eine Korrektur, deshalb frei; beim Klavier gibt es sie nicht
-                    if (remember(s) { com.nicedevelopments.vomblatt.model.PartNames.tunable(s) }) DropdownMenuItem(text = { Text(stringResource(R.string.written_for), style = Type.body) }, onClick = { menu = false; tunedFor = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.export), style = Type.body) }, onClick = { menu = false; pro.require { export = true } })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.send_listen), style = Type.body) }, onClick = { menu = false; pro.require { listen = true } })
-                    if (remember(info.id, added) { info.clean.exists() }) DropdownMenuItem(
-                        text = { Text(if (showClean) stringResource(R.string.show_original_photo) else stringResource(R.string.brighten_photo), style = Type.body) },
-                        onClick = { menu = false; showClean = !showClean; prefs.edit().putBoolean("cleanPhoto", showClean).apply() },
-                    )
-                    // PDF-Seiten haben keine Handschrift, nur unverstandenen Druck; der bleibt immer stehen
-                    if (notesLayer != null && info.clean.exists()) DropdownMenuItem(
-                        text = { Text(if (showNotes) stringResource(R.string.hide_annotations) else stringResource(R.string.show_annotations), style = Type.body) },
-                        onClick = { menu = false; showNotes = !showNotes; prefs.edit().putBoolean("notes", showNotes).apply() },
-                    )
-                    if (remember(s) { !com.nicedevelopments.vomblatt.engrave.SheetEngraver.fits(s) }) DropdownMenuItem(
-                        text = { Text(stringResource(if (nameOf != null) R.string.hide_note_names else R.string.show_note_names), style = Type.body) },
-                        onClick = { menu = false; NoteNames.set(ctx, nameOf == null); nameOf = NoteNames.of(ctx) },
-                    )
-                    DropdownMenuItem(text = { Text(stringResource(R.string.settings), style = Type.body) }, onClick = { menu = false; settings = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.discard_edits), style = Type.body) }, onClick = { menu = false; confirmDiscard = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.delete_piece), style = Type.body, color = ink.warn) }, onClick = { menu = false; confirmDelete = true })
+                    if (remember(s) { com.nicedevelopments.vomblatt.model.PartNames.tunable(s) }) MenuItem(stringResource(R.string.written_for)) { menu = false; tunedFor = true }
+                    MenuItem(stringResource(R.string.edit_notes)) { menu = false; correct() }
+                    MenuLine()
+                    MenuItem(stringResource(R.string.export), locked = !isPro) { menu = false; pro.require { export = true } }
+                    MenuItem(stringResource(R.string.send_listen), locked = !isPro) { menu = false; pro.require { listen = true } }
+                    MenuLine()
+                    // PDF-Seiten haben keine Handschrift, nur unverstandenen Druck; der bleibt immer stehen. Notennamen und aufgehelltes
+                    // Foto stehen in den Einstellungen, „Korrekturen verwerfen“ im Korrektur-Menü – dieses hier soll kurz bleiben (Gideon 01.01.2027)
+                    if (notesLayer != null && remember(info.id, added) { info.clean.exists() })
+                        MenuItem(stringResource(R.string.annotations), on = showNotes) { menu = false; showNotes = !showNotes; prefs.edit().putBoolean("notes", showNotes).apply() }
+                    MenuItem(stringResource(R.string.rename)) { menu = false; renaming = true }
+                    MenuItem(stringResource(R.string.settings)) { menu = false; settings = true }
+                    MenuLine()
+                    MenuItem(stringResource(R.string.delete_piece), color = ink.warn) { menu = false; confirmDelete = true }
                 }
             }
         }
@@ -559,8 +641,17 @@ fun PieceScreen(
 
         // Inhalt
         Row(Modifier.weight(1f).fillMaxWidth()) {
-        Box(Modifier.weight(1f)) {
-            if (view == 0) ScoreArea(s, activeChords, selected?.first, located, loop, suspicious, frac = perf.beyond(pos),
+        // Notenbild und Foto blenden ein, auch beim Öffnen des Stücks
+        val come = remember(view) { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(come) { come.animateTo(1f, tween(200)) }
+        Box(Modifier.weight(1f).graphicsLayer { alpha = come.value }) {
+            if (view == 0) ScoreArea(s, if (selected == null || playing) activeChords else emptySet(), selected?.first, located.takeIf { selected == null || playing || cue != null }, loop,
+                onView = { inView[0] = it },
+                onPick = if (selected == null) null else { h ->
+                    slurFrom?.let { a -> edit { ScoreEdit.addSlur(it, a, h.chordId) }; slurFrom = null }
+                    selected = h.chordId to h.noteIndex
+                    preview(h.chordId, h.noteIndex)
+                }, suspicious = suspicious, frac = perf.beyond(pos),
                 notes = notesLayer?.let { (b, g) -> Triple(b, info.notesScale, g) }, showNotes = showNotes,
                 photoSystems = photoSystems, playing = playing, pos = pos, jump = jump, perf = perf, selectedNote = selected?.second ?: -1, added = added, dynamicLines = dynamicLines, nameOf = nameOf,
                 // Gedrückt halten: auf einer Note auswählen, an leerer Stelle eine neue Note setzen;
@@ -591,9 +682,10 @@ fun PieceScreen(
                         }
                     }
                 },
-                onHoldMove = { steps ->
+                onHoldMove = { dragged ->
                     val base = holdBase ?: return@ScoreArea
                     val (id, ni) = holdNote ?: return@ScoreArea
+                    val steps = ScoreEdit.free(base, id, ni, dragged)
                     if (ni < 0) return@ScoreArea
                     val (mi, c) = base.chordById(id) ?: return@ScoreArea
                     val from = c.notes.getOrNull(ni)?.pitch ?: return@ScoreArea
@@ -618,8 +710,10 @@ fun PieceScreen(
                         lp == -1 -> loopPick = mi
                         lp != null -> { loop = minOf(lp, mi)..maxOf(lp, mi); loopPick = null; jumpTo(perf.tickOfMeasure(minOf(lp, mi))) }
                         // Tippen: Abspielmarker genau an die getippte Stelle (bei Wiederholungen der nächstgelegene Durchgang)
+                        // beim Korrigieren bleibt das Menü offen, nur der Zeitbalken wandert
+                        selected != null -> { cue = mi; jumpTo(perf.tickAt(mi, tick, pos.toInt())) }
                         else -> {
-                            selected = null; jumpTo(perf.tickAt(mi, tick, pos.toInt()))
+                            jumpTo(perf.tickAt(mi, tick, pos.toInt()))
                             // einmal je Besuch erklären, was der rote Punkt bedeutet
                             if (mi in suspicious && !playing && !explained) {
                                 explained = true
@@ -632,7 +726,7 @@ fun PieceScreen(
         }
             val side = selected
             if (sidePanel && side != null) Column(
-                Modifier.width(356.dp).fillMaxHeight().background(ink.surface).verticalScroll(rememberScrollState())
+                Modifier.width((cfg.screenWidthDp * 0.5f).coerceIn(264f, 356f).dp).fillMaxHeight().background(ink.surface).verticalScroll(rememberScrollState())
                     .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 12.dp),
             ) { editPanel(side) }
         }
@@ -645,12 +739,19 @@ fun PieceScreen(
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .background(ink.surface)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = if (landscape) 4.dp else 14.dp)
+                .padding(horizontal = if (small) 8.dp else 16.dp, vertical = if (landscape) 4.dp else 14.dp)
         ) {
             val sel = selected.takeIf { !sidePanel }
-            AnimatedContent(sel != null, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "panel") { editing ->
-                if (editing && sel != null) {
-                    editPanel(sel)
+            val shownSel = remember { arrayOfNulls<Pair<Long, Int>>(1) }
+            if (sel != null) shownSel[0] = sel
+            // Das Blatt wächst bzw. schrumpft weich, der neue Inhalt steigt dabei leicht auf
+            AnimatedContent(sel != null, transitionSpec = {
+                (fadeIn(tween(200)) + slideInVertically(tween(300, easing = ARRIVE)) { it / 12 }) togetherWith fadeOut(tween(120)) using
+                    SizeTransform(clip = false) { _, _ -> tween(300, easing = ARRIVE) }
+            }, label = "panel") { editing ->
+                // Das gehende Menü zeigt weiter die zuletzt gewählte Note
+                if (editing) {
+                    shownSel[0]?.let { editPanel(it) }
                 } else if (landscape) {
                     Column {
                         if (loopPick != null) Text(
@@ -658,20 +759,23 @@ fun PieceScreen(
                             style = Type.label, color = ink.accent,
                         )
                         if (chips) VoiceChips(singers, muted, !isPro, hands = ens != null && hasLeft && (right || left)) { pro.require { muted = it } }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (hands) HandToggle(left = true, locked = !isPro, on = left, color = ink.leftHand) { pro.require { switchHand(1) } }
-                            IconAction(Icons.Outlined.SkipPrevious, stringResource(R.string.to_start), { toStart() }, size = 40.dp)
-                            Timeline(pos, perf.totalTicks, Modifier.weight(1f)) { t -> jumpTo(t) }
-                            s.third?.let { VoiceToggle(it, voice, locked = !isPro) { pro.require { voice = !voice } } }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (small) 2.dp else 6.dp)) {
+                            // Kleines Handy quer: ohne Zeitleiste (ins Notenbild tippen geht weiter), die Knöpfe teilen sich den Platz
+                            val part = if (small) Modifier.weight(1f, fill = false) else Modifier
+                            if (hands) HandToggle(left = true, locked = !isPro, on = left, color = ink.leftHand, modifier = part) { pro.require { switchHand(1) } }
+                            IconAction(Icons.Outlined.SkipPrevious, stringResource(R.string.to_start), { toStart() })
+                            if (small) Spacer(Modifier.weight(0.01f)) else Timeline(pos, perf.totalTicks, Modifier.weight(1f)) { t -> jumpTo(t) }
+                            s.third?.let { VoiceToggle(it, voice, locked = !isPro, modifier = part) { pro.require { voice = !voice } } }
                             TempoStepper(tempo, sheetTempo = s.tempo, allowed = { pro.require(it) }) { t -> if (t != tempo) pro.require { tempo = t } }
-                            ToggleTile(Icons.Outlined.Repeat, stringResource(R.string.loop), loop != null || loopPick != null, { toggleLoop() }, locked = !isPro)
+                            ToggleTile(Icons.Outlined.Repeat, stringResource(R.string.loop), loop != null || loopPick != null, { toggleLoop() }, part, locked = !isPro)
                             PlayButton(playing, ready) { if (playing) engine.pause() else engine.play() }
-                            ToggleTile(Icons.Outlined.Timer, stringResource(R.string.metronome), metro, { pro.require { metro = !metro } }, locked = !isPro)
-                            if (hands) HandToggle(left = false, locked = !isPro, on = right, color = ink.accent) { pro.require { switchHand(0) } }
+                            ToggleTile(Icons.Outlined.Timer, stringResource(R.string.metronome), metro, { pro.require { metro = !metro } }, part, locked = !isPro)
+                            if (hands) HandToggle(left = false, locked = !isPro, on = right, color = ink.accent, modifier = part) { pro.require { switchHand(0) } }
                         }
                     }
                 } else {
                     Column {
+                        AnimatedVisibility(tip && info.hasPhoto && view == 0 && !playing, exit = fadeOut(tween(100)) + shrinkVertically(tween(240, easing = ARRIVE))) { EditTip { tipDone() } }
                         KeyboardStrip(
                             low = keys.first, high = keys.last,
                             right = sounding.filter { !it.drum && !it.silent(muted) }.filter { if (ens == null) it.staff == 0 else it.staff != 1 }.map { it.midi }.toSet(),
@@ -679,7 +783,7 @@ fun PieceScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconAction(Icons.Outlined.SkipPrevious, stringResource(R.string.to_start), { toStart() }, size = 40.dp)
+                            IconAction(Icons.Outlined.SkipPrevious, stringResource(R.string.to_start), { toStart() })
                             Timeline(pos, perf.totalTicks, Modifier.weight(1f)) { t -> jumpTo(t) }
                             s.third?.let { VoiceToggle(it, voice, locked = !isPro) { pro.require { voice = !voice } } }
                             TempoStepper(tempo, sheetTempo = s.tempo, allowed = { pro.require(it) }) { t -> if (t != tempo) pro.require { tempo = t } }
@@ -693,12 +797,14 @@ fun PieceScreen(
                             )
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (hands) Arrangement.SpaceBetween else Arrangement.SpaceEvenly) {
+                            // gleiche Anteile neben dem Abspielknopf: Auf schmalen Bildschirmen wird alles etwas enger, nichts fällt über den Rand
+                            val part = Modifier.weight(1f, fill = false)
                             // Wie am Klavier: linke Hand links, rechte Hand rechts – Farben wie auf der Klaviatur.
-                            if (hands) HandToggle(left = true, locked = !isPro, on = left, color = ink.leftHand) { pro.require { switchHand(1) } }
-                            ToggleTile(Icons.Outlined.Repeat, stringResource(R.string.loop), loop != null || loopPick != null, { toggleLoop() }, locked = !isPro)
+                            if (hands) HandToggle(left = true, locked = !isPro, on = left, color = ink.leftHand, modifier = part) { pro.require { switchHand(1) } }
+                            ToggleTile(Icons.Outlined.Repeat, stringResource(R.string.loop), loop != null || loopPick != null, { toggleLoop() }, part, locked = !isPro)
                             PlayButton(playing, ready) { if (playing) engine.pause() else engine.play() }
-                            ToggleTile(Icons.Outlined.Timer, stringResource(R.string.metronome), metro, { pro.require { metro = !metro } }, locked = !isPro)
-                            if (hands) HandToggle(left = false, locked = !isPro, on = right, color = ink.accent) { pro.require { switchHand(0) } }
+                            ToggleTile(Icons.Outlined.Timer, stringResource(R.string.metronome), metro, { pro.require { metro = !metro } }, part, locked = !isPro)
+                            if (hands) HandToggle(left = false, locked = !isPro, on = right, color = ink.accent, modifier = part) { pro.require { switchHand(0) } }
                         }
                     }
                 }
@@ -712,7 +818,7 @@ fun PieceScreen(
             onDismissRequest = { renaming = false },
             title = { Text(stringResource(R.string.rename_title), style = Type.item) },
             text = { OutlinedTextField(text, { text = it }, singleLine = true, textStyle = Type.body) },
-            confirmButton = { TextButton({ renaming = false; edit { it.copy(title = text.trim().ifEmpty { it.title }) } }) { Text(stringResource(R.string.save)) } },
+            confirmButton = { TextButton({ renaming = false; edit(whole = true) { it.copy(title = text.trim().ifEmpty { it.title }) } }) { Text(stringResource(R.string.save)) } },
             dismissButton = { TextButton({ renaming = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
@@ -722,10 +828,19 @@ fun PieceScreen(
             title = { Text(stringResource(R.string.discard_edits) + "?", style = Type.item) },
             text = { Text(stringResource(R.string.discard_body), style = Type.body) },
             confirmButton = { TextButton({
-                confirmDiscard = false; selected = null; history.clear(); future.clear()
-                library.resetLater(info) { sc, i -> score = sc; info = i }
+                confirmDiscard = false; selected = null; history.clear(); future.clear(); before = null
+                library.resetLater(info) { sc, i -> score = sc; info = i; library.readTextLater(i) }
             }) { Text(stringResource(R.string.discard), color = ink.warn) } },
             dismissButton = { TextButton({ confirmDiscard = false }) { Text(stringResource(R.string.keep)) } },
+        )
+    }
+    if (askSave) {
+        AlertDialog(
+            onDismissRequest = { askSave = false },
+            title = { Text(stringResource(R.string.save_changes), style = Type.item) },
+            text = { Text(stringResource(R.string.save_changes_note), style = Type.body) },
+            confirmButton = { TextButton({ askSave = false; onBack() }) { Text(stringResource(R.string.yes)) } },
+            dismissButton = { TextButton({ askSave = false; before?.let { score = it; save(it) }; onBack() }) { Text(stringResource(R.string.no)) } },
         )
     }
     if (export) ExportDialog(s, perf, tempo) { export = false }
@@ -740,12 +855,12 @@ fun PieceScreen(
     }
     if (settings) SettingsDialog(
         dark, onDark, onPro = if (pro.isPro.value) ({ settings = false; pro.sheet.value = true }) else null,
-        onChanged = { engine.withCountIn = app.getBoolean("countIn", false); dynamicLines = app.getInt("lineMode", 0) == 1; mine = app.getString("myShift", null) != null; nameOf = NoteNames.of(ctx) },
+        onChanged = { engine.withCountIn = app.getBoolean("countIn", false); dynamicLines = app.getInt("lineMode", 0) == 1; mine = app.getString("myShift", null) != null; nameOf = NoteNames.of(ctx); showClean = prefs.getBoolean("cleanPhoto", true) },
     ) { settings = false }
     if (choosingSound) SoundDialog(s, sounds, { sounds = it }) { choosingSound = false }
     if (tunedFor) WrittenForDialog(s, { tunedFor = false }) { staff, shift ->
         tunedFor = false
-        edit { com.nicedevelopments.vomblatt.model.PartNames.retune(it, staff, shift) }
+        edit(whole = true) { com.nicedevelopments.vomblatt.model.PartNames.retune(it, staff, shift) }
     }
     LaunchedEffect(transposing) { if (transposing) withContext(Dispatchers.IO) { engine.prepareReference() } }
     if (transposing) TransposeDialog(
@@ -756,7 +871,7 @@ fun PieceScreen(
     ) { n, cents ->
         transposing = false
         tuning = cents
-        if (n != 0) edit { com.nicedevelopments.vomblatt.model.Transpose.apply(it, n) }
+        if (n != 0) edit(whole = true) { com.nicedevelopments.vomblatt.model.Transpose.apply(it, n) }
     }
     if (confirmDelete) {
         AlertDialog(
@@ -769,20 +884,62 @@ fun PieceScreen(
     }
 }
 
+/** Eintrag im Menü eines Stücks: [on] = Schalter mit Häkchen, [locked] = gehört zu NoteScan Pro. */
+@Composable
+private fun MenuItem(text: String, on: Boolean? = null, locked: Boolean = false, color: androidx.compose.ui.graphics.Color = LocalInk.current.ink, onClick: () -> Unit) {
+    val ink = LocalInk.current
+    DropdownMenuItem(
+        text = { Text(text, style = Type.body, color = color) }, onClick = onClick,
+        modifier = if (on == null) Modifier else Modifier.semantics { toggleableState = androidx.compose.ui.state.ToggleableState(on) },
+        trailingIcon = if (on == true) ({ Icon(Icons.Outlined.Check, null, tint = ink.accent, modifier = Modifier.size(20.dp)) })
+            else if (locked) ({ Icon(Icons.Outlined.Lock, stringResource(R.string.pro_title), tint = ink.ink3, modifier = Modifier.size(16.dp)) }) else null,
+    )
+}
+
+@Composable
+private fun MenuLine() = Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().height(1.dp).background(LocalInk.current.line))
+
+/** Einmaliger Hinweis über der Klaviatur; ein Tipp darauf, das Kreuz oder die erste Korrektur schließt ihn für immer. */
+@Composable
+private fun EditTip(onClose: () -> Unit) {
+    val ink = LocalInk.current
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(14.dp)).background(ink.accentSoft).clickable(onClick = onClose).padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.edit_tip), style = Type.label.copy(lineHeight = 18.sp), color = ink.ink, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
+        IconAction(Icons.Outlined.Close, stringResource(R.string.done), onClose)
+    }
+}
+
+/** Solange das Stück geladen wird: Titel und Zurück stehen sofort da, das Rädchen erst, wenn es länger dauert. */
+@Composable
+private fun Opening(title: String, onBack: () -> Unit) {
+    val ink = LocalInk.current
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(400); slow = true }
+    Column(Modifier.fillMaxSize().background(ink.bg)) {
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onBack)
+            Text(title, style = Type.item, color = ink.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (slow) androidx.compose.material3.CircularProgressIndicator(color = ink.accent, trackColor = ink.line)
+        }
+    }
+}
+
 @Composable
 private fun PlayButton(playing: Boolean, ready: Boolean, onClick: () -> Unit) {
     val ink = LocalInk.current
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
-        Modifier.size(64.dp).then(if (ready) Modifier.lifted(CircleShape, 2.dp) else Modifier).clip(CircleShape).background(if (ready) ink.accent else ink.raised).clickable(enabled = ready, onClick = onClick),
+        Modifier.yields(press).size(64.dp).then(if (ready) Modifier.lifted(CircleShape, 2.dp) else Modifier).clip(CircleShape).background(glide(if (ready) ink.accent else ink.raised)).clickable(press, androidx.compose.material3.ripple(), enabled = ready, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         // die Töne werden noch geladen
         if (!ready) androidx.compose.material3.CircularProgressIndicator(Modifier.size(30.dp), color = ink.ink2, strokeWidth = 2.5.dp)
-        else Icon(
-            if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-            if (playing) stringResource(R.string.pause) else stringResource(R.string.play),
-            tint = if (ready) ink.onAccent else ink.ink3, modifier = Modifier.size(34.dp),
-        )
+        else PlayIcon(playing, ink.onAccent, 34.dp)
     }
 }
 
@@ -791,16 +948,16 @@ private fun PlayButton(playing: Boolean, ready: Boolean, onClick: () -> Unit) {
  * linke Hand mit dem Daumen nach rechts, rechte Hand mit dem Daumen nach links.
  */
 @Composable
-private fun HandToggle(left: Boolean, on: Boolean, color: androidx.compose.ui.graphics.Color, locked: Boolean = false, onClick: () -> Unit) {
+private fun HandToggle(left: Boolean, on: Boolean, color: androidx.compose.ui.graphics.Color, locked: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink = LocalInk.current
     val name = if (left) stringResource(R.string.left_hand) else stringResource(R.string.right_hand)
     val muteLabel = stringResource(R.string.hand_mute, name)
     val unmuteLabel = stringResource(R.string.hand_unmute, name)
     Column(
-        Modifier
+        modifier
             .width(64.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (on) color.copy(alpha = 0.16f) else ink.bg.copy(alpha = 0f))
+            .background(glide(color.copy(alpha = if (on) 0.16f else 0f)))
             .clickable(onClickLabel = if (on) muteLabel else unmuteLabel, onClick = onClick)
             .semantics { toggleableState = ToggleableState(on) }
             .padding(vertical = 6.dp),
@@ -818,15 +975,15 @@ private fun HandToggle(left: Boolean, on: Boolean, color: androidx.compose.ui.gr
             if (locked) LockMark()
         }
         Spacer(Modifier.height(3.dp))
-        Text(if (on) (if (left) stringResource(R.string.hand_left_short) else stringResource(R.string.hand_right_short)) else stringResource(R.string.hand_muted), style = Type.small, color = if (on) color else ink.ink3, maxLines = 1)
+        Text(if (on) (if (left) stringResource(R.string.hand_left_short) else stringResource(R.string.hand_right_short)) else stringResource(R.string.hand_muted), style = Type.small, color = if (on) color else ink.ink3, maxLines = 1, modifier = Modifier.padding(horizontal = 3.dp).fit())
     }
 }
 
 /** Stimme neben den beiden Händen (Gesang, Melodie, Orgelpedal, Bass) an/aus. */
 @Composable
-private fun VoiceToggle(third: com.nicedevelopments.vomblatt.model.Third, on: Boolean, locked: Boolean, onClick: () -> Unit) {
+private fun VoiceToggle(third: com.nicedevelopments.vomblatt.model.Third, on: Boolean, locked: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val sung = third == com.nicedevelopments.vomblatt.model.Third.SONG
-    ToggleTile(if (sung) (if (on) Icons.Outlined.Mic else Icons.Outlined.MicOff) else if (on) Icons.Outlined.MusicNote else Icons.Outlined.MusicOff, stringResource(third.label), on, onClick, locked = locked)
+    ToggleTile(if (sung) (if (on) Icons.Outlined.Mic else Icons.Outlined.MicOff) else if (on) Icons.Outlined.MusicNote else Icons.Outlined.MusicOff, stringResource(third.label), on, onClick, modifier, locked = locked)
 }
 
 /** Stimmen einzeln an/aus, von oben nach unten wie auf dem Blatt; zwei auf einer Notenzeile haben je einen Knopf. [hands]: Daneben klingt noch das Klavier. */
@@ -837,8 +994,12 @@ private fun VoiceChips(singers: List<Divisi.Singer>, muted: Set<Int>, locked: Bo
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         // Alle gleich breit über die ganze Zeile; bei langen Namen nach Bedarf; passt auch das nicht, lässt sich die Reihe schieben
-        val need = with(androidx.compose.ui.platform.LocalDensity.current) { names.map { measurer.measure(it, Type.label, maxLines = 1).size.width.toDp() + CHIP_REST } }
+        val plain = with(androidx.compose.ui.platform.LocalDensity.current) { names.map { measurer.measure(it, Type.label, maxLines = 1).size.width.toDp() } }
         val room = maxWidth - CHIP_GAP * (singers.size - 1)
+        // schmaler Bildschirm: erst die Ränder enger, die Schrift darf dabei um ein Zehntel kleiner werden
+        val tight = plain.fold(0.dp) { a, b -> a + b + CHIP_REST } > room
+        val rest = if (tight) CHIP_REST - 14.dp else CHIP_REST
+        val need = plain.map { it * (if (tight) 0.9f else 1f) + rest }
         val even = need.max() * singers.size <= room
         val fits = even || need.fold(0.dp) { a, b -> a + b } <= room
         Row(if (fits) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
@@ -848,16 +1009,16 @@ private fun VoiceChips(singers: List<Divisi.Singer>, muted: Set<Int>, locked: Bo
                 val last = on && !hands && singers.count { it.key !in muted } <= 1
                 Row(
                     (if (fits) Modifier.weight(if (even) 1f else need[i].value) else Modifier)
-                        .clip(RoundedCornerShape(14.dp)).background(if (on) ink.accentSoft else ink.bg.copy(alpha = 0f))
+                        .clip(RoundedCornerShape(14.dp)).background(glide(if (on) ink.accentSoft else ink.accentSoft.copy(alpha = 0f)))
                         .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { if (!last) onChange(if (on) muted + g.key else muted - g.key) }
-                        .heightIn(min = 44.dp).padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        .heightIn(min = 44.dp).padding(horizontal = if (tight) 3.dp else 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 2.dp else 6.dp, Alignment.CenterHorizontally),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(if (on) Icons.Outlined.MusicNote else Icons.Outlined.MusicOff, null, tint = if (on) ink.accent else ink.ink2, modifier = Modifier.size(18.dp))
                         if (locked) LockMark()
                     }
-                    Text(names[i], style = Type.label, color = if (on) ink.accent else ink.ink2, maxLines = 1)
+                    Text(names[i], style = Type.label, color = if (on) ink.accent else ink.ink2, maxLines = 1, modifier = Modifier.fit())
                 }
             }
         }
@@ -933,7 +1094,7 @@ private fun TransposeDialog(s: Score, tuning: Int, onTune: (Int) -> Unit, onClos
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.transpose), style = Type.item) },
         text = {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     IconAction(Icons.Outlined.Remove, stringResource(R.string.lower), { if (n > range.first) n-- }, Modifier.alpha(if (n > range.first) 1f else 0.35f), filled = true)
                     Text(signed(n), style = Type.display, color = ink.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(92.dp))
@@ -979,23 +1140,25 @@ private fun TempoStepper(tempo: Int, sheetTempo: Int, allowed: (() -> Unit) -> U
     fun set(v: Int) = onChange(v.coerceIn(TEMPO_RANGE))
     if (typing) TempoDialog(tempo, sheetTempo, onClose = { typing = false }) { typing = false; set(it) }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        // sichtbar 36 dp, antippbar 48
         Box(
-            Modifier.size(36.dp).clip(CircleShape).background(ink.raised)
+            Modifier.size(width = 40.dp, height = 48.dp).clip(CircleShape)
                 .combinedClickable(onClickLabel = stringResource(R.string.slower), onLongClick = { set(tempo - 10) }) { set(tempo - 1) },
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Outlined.Remove, stringResource(R.string.slower), tint = ink.ink, modifier = Modifier.size(18.dp)) }
+        ) { Box(Modifier.size(36.dp).clip(CircleShape).background(ink.raised), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Remove, stringResource(R.string.slower), tint = ink.ink, modifier = Modifier.size(18.dp)) } }
         Column(
             Modifier.width(58.dp).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = stringResource(R.string.tempo)) { allowed { typing = true } },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("$tempo", style = Type.number, color = if (tempo == sheetTempo) ink.ink else ink.accent)
-            Text("♩ / min", style = Type.small, color = ink.ink3)
+            Text("$tempo", style = Type.number, color = if (tempo == sheetTempo) ink.ink else ink.accent, maxLines = 1, modifier = Modifier.fit())
+            PerMinute(Type.small, ink.ink3, Modifier.fit())
         }
+        // sichtbar 36 dp, antippbar 48
         Box(
-            Modifier.size(36.dp).clip(CircleShape).background(ink.raised)
+            Modifier.size(width = 40.dp, height = 48.dp).clip(CircleShape)
                 .combinedClickable(onClickLabel = stringResource(R.string.faster), onLongClick = { set(tempo + 10) }) { set(tempo + 1) },
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Outlined.Add, stringResource(R.string.faster), tint = ink.ink, modifier = Modifier.size(18.dp)) }
+        ) { Box(Modifier.size(36.dp).clip(CircleShape).background(ink.raised), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, stringResource(R.string.faster), tint = ink.ink, modifier = Modifier.size(18.dp)) } }
     }
 }
 
@@ -1014,13 +1177,13 @@ private fun TempoDialog(tempo: Int, sheetTempo: Int, onClose: () -> Unit, onAppl
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.tempo), style = Type.item) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     field,
                     { v -> if (v.text.length <= 3 && v.text.all { it.isDigit() }) field = v },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     singleLine = true, textStyle = Type.number,
-                    suffix = { Text("♩ / min", style = Type.label, color = ink.ink3) },
+                    suffix = { PerMinute(Type.label, ink.ink3) },
                     supportingText = { Text("${TEMPO_RANGE.first} – ${TEMPO_RANGE.last}", style = Type.small) },
                     isError = field.text.isNotEmpty() && value == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
@@ -1041,6 +1204,8 @@ private fun ScoreArea(
     frac: Float = 0f,
     onHold: (Hold) -> Unit, onTapMeasure: (Int, Int) -> Unit,
     onHoldMove: (Int) -> Unit = {}, onHoldEnd: () -> Unit = {},
+    onPick: ((Hold.Head) -> Unit)? = null,
+    onView: (IntRange?) -> Unit = {},
     selectedNote: Int = -1,
     notes: Triple<android.graphics.Bitmap, Float, List<com.nicedevelopments.vomblatt.model.SystemGeom>>? = null,
     showNotes: Boolean = true,
@@ -1071,13 +1236,19 @@ private fun ScoreArea(
         }
         val keep = remember(marks) { keepTogether(marks) }
         val room = remember(marks) { pictureRoom(marks, photoSystems, s) }
-        val layout = remember(s, w, constraints.maxHeight, keep, room, photoSystems, dynamicLines, nameOf) { engrave(s, w, density, font, uiFont, keep, room, photoSystems, dynamicLines, constraints.maxHeight.toFloat(), nameOf) }
+        val reach = remember(marks) { notesReach(marks, photoSystems, s) }
+        // Die Höhe zählt nur auf breiten Bildschirmen (siehe engrave); hochkant würde sonst bei jedem Bild der Panel-Bewegung neu gesetzt
+        val high = if (w / density > 600f) constraints.maxHeight else 0
+        val layout = remember(s, w, high, keep, room, reach, photoSystems, dynamicLines, nameOf, MusicNames.useH) { engrave(s, w, density, font, uiFont, keep, room, photoSystems, dynamicLines, high.toFloat(), nameOf, reach) }
         val cursor = located?.let { (mi, t) -> playCursor(layout, mi, t + frac, jump) }
         val sysIndex = cursor?.let { c -> layout.measures.firstOrNull { it.index == c.measure }?.system }
         // Mitscrollen beim Abspielen, gleichmäßig nach der Zeit (ReadingView); bei Sprüngen gleitet der Ausschnitt weich mit
         val vp = constraints.maxHeight
-        val reading = remember(layout, s, vp, scroll.maxValue) { ReadingView(layout, s, vp.toFloat(), scroll.maxValue.toFloat()) }
-        val plan = remember(reading, perf) { perf?.let { ReadingPlan(reading, layout, it, vp.toFloat(), scroll.maxValue.toFloat()) } }
+        // Während das untere Blatt wächst, ändert sich die Höhe mit jedem Bild: erst rechnen, wenn sie steht
+        var calm by remember(layout) { mutableStateOf(vp to scroll.maxValue) }
+        LaunchedEffect(layout, vp, scroll.maxValue) { kotlinx.coroutines.delay(40); calm = vp to scroll.maxValue }
+        val reading = remember(layout, s, calm) { ReadingView(layout, s, calm.first.toFloat(), calm.second.toFloat()) }
+        val plan = remember(reading, perf) { perf?.let { ReadingPlan(reading, layout, it, calm.first.toFloat(), calm.second.toFloat()) } }
         // passt die ganze Schleife ins Bild, bleibt der Ausschnitt ruhig stehen
         val loopTop = remember(reading, loop) { loop?.let { reading.whole(it) } }
         val viewTop = located?.takeIf { playing }?.let { (mi, t) -> loopTop?.takeIf { mi in loop!! } ?: if (loop == null) plan?.top(pos, jump) else reading.top(mi, t + frac, pos, jump) }
@@ -1105,6 +1276,12 @@ private fun ScoreArea(
                 withFrameNanos { }
             }
         }
+        LaunchedEffect(layout, vp) {
+            snapshotFlow { scroll.value }.collect { top ->
+                val seen = layout.measures.filter { m -> layout.systems[m.system].let { it.top >= top - layout.sp * 4 && it.bottom <= top + vp + layout.sp * 4 } }
+                onView(if (seen.isEmpty()) null else seen.minOf { it.index }..seen.maxOf { it.index })
+            }
+        }
         // Korrektur: die gewählte Note muss über dem Panel zu sehen sein
         LaunchedEffect(selected, selectedNote, layout, vp) {
             if (playing || selected == null) return@LaunchedEffect
@@ -1117,7 +1294,11 @@ private fun ScoreArea(
         LaunchedEffect(sysIndex, playing) {
             if (playing || sysIndex == null) return@LaunchedEffect
             val sb = layout.systems[sysIndex]
-            if (sb.top < scroll.value || sb.bottom > scroll.value + vp * 0.85f)
+            // Füllt die Zeile den Ausschnitt fast ganz (Korrektur-Menü offen), zählt nur, dass ihr Anfang oben steht – sonst rutschte sie
+            // bei jedem Anhalten nach unten aus dem Bild
+            if (sb.bottom - sb.top > vp * 0.8f) {
+                if (kotlin.math.abs(sb.top - scroll.value) > vp * 0.15f) scroll.animateScrollTo(sb.top.toInt().coerceIn(0, scroll.maxValue))
+            } else if (sb.top < scroll.value || sb.bottom > scroll.value + vp * 0.85f)
                 scroll.animateScrollTo((sb.top - vp * 0.12f).toInt().coerceAtLeast(0))
         }
         // Nachtrag (Fingersätze, Notizen brauchen Platz über und unter den Zeilen): Das Notenbild gleitet an seine neue Stelle,
@@ -1142,7 +1323,7 @@ private fun ScoreArea(
             val pieces = remember(layout, marks, showNotes) {
                 notes?.let { (_, _, g) -> runCatching { notesPieces(if (showNotes) marks else marks.filter { it.print }, g, s, layout) }.onFailure { android.util.Log.w("VomBlatt", "Notizen", it) }.getOrDefault(emptyList()) } ?: emptyList()
             }
-            ScoreCanvas(layout, font, active, selected, cursor, loop, suspicious, onHold, onTapMeasure, Modifier.graphicsLayer { translationY = shift.floatValue }, notes = pieces, onHoldMove = onHoldMove, onHoldEnd = onHoldEnd, selectedNote = selectedNote)
+            ScoreCanvas(layout, font, active, selected, cursor, loop, suspicious, onHold, onTapMeasure, Modifier.graphicsLayer { translationY = shift.floatValue }, notes = pieces, onHoldMove = onHoldMove, onHoldEnd = onHoldEnd, onPick = onPick, selectedNote = selectedNote)
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -1159,7 +1340,7 @@ private fun PhotoArea(
         value = withContext(Dispatchers.IO) { runCatching { Library.decodePhoto(if (clean) info.clean else info.photo, 2400).asImageBitmap() }.getOrNull() }
     }
     val path = remember(info.id, s) {
-        PhotoPath(s, runCatching { com.nicedevelopments.vomblatt.recognize.Overlay.parse(info.layout.readText()).systems() }.getOrDefault(emptyList()), info.sourceW)
+        PhotoPath(s, runCatching { com.nicedevelopments.vomblatt.model.SystemGeom.paired(s, com.nicedevelopments.vomblatt.recognize.Overlay.parse(info.layout.readText()).systems()).first }.getOrDefault(emptyList()), info.sourceW)
     }
     val points = remember(s) {
         s.measures.flatMap { m -> m.chords.flatMap { c -> c.notes.mapNotNull { n -> if (n.imgX != null && n.imgY != null) Triple(c.id, n.imgX, n.imgY) else null } } }
@@ -1212,7 +1393,7 @@ private fun PhotoArea(
             value = if (nameOf == null) emptyList() else withContext(Dispatchers.Default) {
                 runCatching {
                     val measure = android.graphics.Paint(namePaint).apply { textSize = 100f }
-                    photoNames(s, com.nicedevelopments.vomblatt.recognize.Overlay.parse(info.layout.readText()).systems(), b.asAndroidBitmap(), k, nameOf) { measure.measureText(it) / 100f }
+                    photoNames(s, com.nicedevelopments.vomblatt.model.SystemGeom.paired(s, com.nicedevelopments.vomblatt.recognize.Overlay.parse(info.layout.readText()).systems()).first, b.asAndroidBitmap(), k, nameOf) { measure.measureText(it) / 100f }
                 }.onFailure { android.util.Log.w("VomBlatt", "Notennamen im Foto", it) }.getOrDefault(emptyList())
             }
         }
@@ -1263,7 +1444,7 @@ private fun PhotoArea(
 
 /** Wem das System gehört: Hand, benannte Stimme oder im Chorsatz „Sopran + Alt“; [part]: nur die obere bzw. untere Stimme darauf. */
 @Composable
-private fun staffLabel(staff: Int, score: Score, singers: List<Divisi.Singer>, part: Int = 0): String {
+internal fun staffLabel(staff: Int, score: Score, singers: List<Divisi.Singer>, part: Int = 0): String {
     val mine = singers.withIndex().filter { (_, g) -> g.staff == staff && g.bit != 0 && (part == 0 || part and g.bit != 0) }
     // „Trompete 1+2“ bleibt, wie es gedruckt ist, solange beide gemeint sind
     if (mine.isEmpty() || mine.size > 1 && score.ensemble != null) return staffName(staff, score)
@@ -1278,119 +1459,5 @@ private fun staffName(staff: Int, score: Score): String = score.ensemble?.takeIf
     else -> if (score.lyrics.isNotEmpty()) R.string.voice else R.string.melody
 })
 
-@Composable
-private fun EditPanel(
-    score: Score, chord: Chord, noteIndex: Int,
-    onClose: () -> Unit, onStep: (Int) -> Unit, onAlter: (Int) -> Unit, onDuration: (NoteType, Int) -> Unit,
-    onDelete: () -> Unit, onAdd: () -> Unit, onAccent: () -> Unit, onTie: () -> Unit,
-    pedalHere: com.nicedevelopments.vomblatt.model.PedalType? = null, onPedal: (Boolean) -> Unit = {},
-    canUndo: Boolean = false, onUndo: () -> Unit = {},
-    canRedo: Boolean = false, onRedo: () -> Unit = {},
-    /** Was im Takt nicht aufgeht: (System, Ticks), positiv = fehlt. */
-    balance: List<Pair<Int, Int>> = emptyList(),
-    onOctave: (Int) -> Unit = {}, onMove: (Int) -> Unit = {}, onOtherHand: () -> Unit = {},
-) {
-    val ink = LocalInk.current
-    val note = chord.notes.getOrNull(noteIndex)
-    // Im Chorsatz gehört die Note einer Stimme, keiner Hand (Gideon 31.12.2026)
-    val singers = remember(score) { Divisi.singers(score) }
-    val owner = remember(score, chord.id, noteIndex) { Divisi.owners(score)[chord.id]?.let { it.getOrNull(noteIndex) ?: it.firstOrNull() } ?: 0 }
-    val choir = score.ensemble == null && 1 in score.staves && singers.isNotEmpty()
-    // Panel wächst, schrumpft aber nicht: sonst springen Rückgängig & Co. auf dem Bildschirm, sobald Bilanzzeile oder
-    // Umbruch wechseln, und der zweite Tipp trifft einen anderen Knopf (Fable-Prüfung 3)
-    var tallest by remember { mutableStateOf(0) }
-    val density = LocalDensity.current
-    Column(
-        Modifier
-            .heightIn(min = with(density) { tallest.toDp() })
-            .onSizeChanged { if (it.height > tallest) tallest = it.height },
-    ) {
-        // Knöpfe oben fest – bricht der Text um, wandert Rückgängig nicht mit
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (note == null) stringResource(R.string.rest) else pitchLabel(note.pitch),
-                    style = Type.title, color = ink.ink,
-                )
-                Text(
-                    noteTypeLabel(chord.type, chord.dots > 0) +
-                        (if (chord.notes.size > 1) " · " + pluralStringResource(R.plurals.chord_notes, chord.notes.size, chord.notes.size) else "") +
-                        " · " + staffLabel(chord.staff, score, singers, owner),
-                    style = Type.label, color = ink.ink2,
-                )
-            }
-            IconAction(
-                Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo), { if (canUndo) onUndo() },
-                Modifier.alpha(if (canUndo) 1f else 0.35f),
-            )
-            IconAction(
-                Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo), { if (canRedo) onRedo() },
-                Modifier.alpha(if (canRedo) 1f else 0.35f),
-            )
-            IconAction(Icons.Outlined.Close, stringResource(R.string.done), onClose, filled = true)
-        }
-        Spacer(Modifier.height(10.dp))
-        // Tonhöhe: Stammtonschritt, Oktave, Vorzeichen (auch durch Ziehen mit gedrücktem Finger im Notenbild)
-        if (note != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                IconAction(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.step_up), { onStep(1) }, size = 42.dp, filled = true)
-                IconAction(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.step_down), { onStep(-1) }, size = 42.dp, filled = true)
-                IconAction(Icons.Outlined.KeyboardDoubleArrowUp, stringResource(R.string.octave_up), { onOctave(1) }, size = 42.dp, filled = true)
-                IconAction(Icons.Outlined.KeyboardDoubleArrowDown, stringResource(R.string.octave_down), { onOctave(-1) }, size = 42.dp, filled = true)
-                Spacer(Modifier.weight(1f))
-                SymbolPill("", stringResource(R.string.acc_flat), note.pitch.alter == -1, { onAlter(-1) }, Modifier.width(42.dp))
-                SymbolPill("", stringResource(R.string.acc_natural), note.pitch.alter == 0, { onAlter(0) }, Modifier.width(42.dp))
-                SymbolPill("", stringResource(R.string.acc_sharp), note.pitch.alter == 1, { onAlter(1) }, Modifier.width(42.dp))
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            listOf(NoteType.WHOLE to "", NoteType.HALF to "", NoteType.QUARTER to "", NoteType.EIGHTH to "", NoteType.SIXTEENTH to "").forEach { (t, sym) ->
-                SymbolPill(sym, noteTypeLabel(t, false), chord.type == t, { onDuration(t, chord.dots) }, Modifier.weight(1f))
-            }
-            SymbolPill("", stringResource(R.string.dotted), chord.dots > 0, { onDuration(chord.type, if (chord.dots > 0) 0 else 1) }, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
-        // Zeit und Hand: mit der Nachbarnote tauschen, ins andere System
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            IconAction(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.move_earlier), { onMove(-1) }, size = 44.dp, filled = true)
-            IconAction(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.move_later), { onMove(1) }, size = 44.dp, filled = true)
-            if (note != null && chord.staff < 2 && (score.ensemble == null || 1 in score.staves)) SecondaryButton(stringResource(if (choir) R.string.other_staff else R.string.other_hand), Icons.Outlined.SwapVert, onOtherHand, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
-        // Gegenstücke nebeneinander: Ton dazu / Ton weg
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            SecondaryButton(if (note == null) stringResource(R.string.insert_note) else stringResource(R.string.add_note), Icons.Outlined.Add, onAdd, Modifier.weight(1f))
-            if (note != null) SecondaryButton(
-                if (chord.notes.size > 1) stringResource(R.string.remove_note) else stringResource(R.string.make_rest), Icons.Outlined.Remove, onDelete, Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        // Zeichen und Haltepedal an dieser Stelle (Pedal gilt für beide Hände) – bricht um, damit nichts abgeschnitten ist
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (note != null) {
-                Pill(stringResource(R.string.accent), chord.accent, onAccent)
-                Pill(stringResource(R.string.tie), note.tieStart, onTie)
-            }
-            Pill(
-                stringResource(R.string.pedal_down),
-                pedalHere == com.nicedevelopments.vomblatt.model.PedalType.DOWN ||
-                    pedalHere == com.nicedevelopments.vomblatt.model.PedalType.CHANGE,
-                { onPedal(true) },
-            )
-            Pill(stringResource(R.string.pedal_up), pedalHere == com.nicedevelopments.vomblatt.model.PedalType.UP, { onPedal(false) })
-        }
-        // Warum der rote Punkt? Was im Takt fehlt bzw. zu viel ist, je Hand
-        for ((staff, ticks) in balance) {
-            val hand = staffLabel(staff, score, singers)
-            val amount = ScoreEdit.pieces(kotlin.math.abs(ticks)).map { (t, d) -> noteTypeLabel(t, d > 0) }.joinToString(" + ")
-            Spacer(Modifier.height(6.dp))
-            Text(
-                if (ticks > 0) stringResource(R.string.measure_missing, hand, amount) else stringResource(R.string.measure_extra, hand, amount),
-                style = Type.label, color = ink.warn,
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(stringResource(R.string.edit_hint), style = Type.small, color = ink.ink3)
-    }
-}
+/** Tonindex, den es in diesem Akkord gibt; unter 0 bleibt „alle“. */
+private fun Chord.fit(i: Int): Int = if (i < 0) ScoreEdit.ALL else i.coerceAtMost(notes.size - 1).coerceAtLeast(0)

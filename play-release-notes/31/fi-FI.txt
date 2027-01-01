@@ -1,0 +1,5 @@
+• Nuottien korjaaminen: uusi, selkeämpi valikko ja pieni koskettimisto.
+• Vanhemmat kappaleet avautuvat heti.
+• Lähetettävässä videossa näkyvät putoavat sävelet ja hohtavat koskettimet.
+• Uutta asetuksissa: H tai B.
+• Helpompi käyttää pienillä näytöillä.

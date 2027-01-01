@@ -222,4 +222,114 @@ class ScoreEditTest {
     @Test fun neue_note_rastet_auf_sechzehntel() {
         assertEquals(listOf(0, 0, 6.t, 6.t, 12.t), listOf(0, 2.t, 4.t, 8.t, 10.t).map { com.nicedevelopments.vomblatt.ui.sixteenth(it) })
     }
+
+    // ---- ganzer Akkord, Tasten, Bögen, Triolen (Umbau der Korrektur, 01.01.2027)
+
+    private val ceg = arrayOf(p(0, 5), p(2, 5), p(4, 5))
+    private fun two(a: List<Chord>, b: List<Chord>, fifths: Int = 0) =
+        Score("T", 100, listOf(a, b).map { Measure(4, 4, fifths, listOf(Clef.TREBLE, Clef.BASS), it) })
+
+    @Test fun ganzer_akkord_hoeher_und_eine_oktave_tiefer() {
+        val s = score(note(1, 0, 0, NoteType.WHOLE, *ceg), bass)
+        assertEquals(listOf(p(1, 5), p(3, 5), p(5, 5)), ScoreEdit.step(s, 1, ScoreEdit.ALL, 1).chordById(1)!!.second.notes.map { it.pitch })
+        assertEquals(listOf(4, 4, 4), ScoreEdit.octave(s, 1, ScoreEdit.ALL, -1).chordById(1)!!.second.notes.map { it.pitch.octave })
+        assertEquals(1, ScoreEdit.step(s, 1, 1, 1).chordById(1)!!.second.notes.count { it.pitch == p(3, 5) })
+    }
+
+    @Test fun ganzen_akkord_loeschen_dann_die_pause() {
+        val s = score(note(1, 0, 0, NoteType.HALF, *ceg), note(2, 0, 48.t, NoteType.HALF, p(0, 5)), bass)
+        val r = ScoreEdit.deleteNote(s, 1, ScoreEdit.ALL)
+        assertEquals(true, r.chordById(1)!!.second.isRest); r.ok()
+        val q = ScoreEdit.deleteNote(r, 1, 0)
+        assertEquals(listOf(2L to 0), q.voice(0).map { it.id to it.start })
+        // die Ganztaktpause der anderen Hand bleibt
+        assertEquals(q, ScoreEdit.deleteNote(q, 100, 0))
+    }
+
+    @Test fun taste_schaltet_ton_an_und_aus() {
+        val s = score(note(1, 0, 0, NoteType.WHOLE, *ceg), bass)
+        val r = ScoreEdit.toggleKey(s, 1, p(5, 5).midi)
+        assertEquals(listOf(0, 2, 4, 5), r.chordById(1)!!.second.notes.map { it.pitch.step })
+        assertEquals(s, ScoreEdit.toggleKey(r, 1, p(5, 5).midi))
+        // unter den tiefsten Ton
+        assertEquals(p(0, 4), ScoreEdit.toggleKey(s, 1, 60).chordById(1)!!.second.notes[0].pitch)
+    }
+
+    @Test fun schwarze_tasten_nach_der_tonart() {
+        assertEquals(p(6, 4, -1), ScoreEdit.spell(70, -2))
+        assertEquals(p(5, 4, 1), ScoreEdit.spell(70, 0))
+        assertEquals(p(3, 4, 1), ScoreEdit.spell(66, 3))
+        assertEquals(p(0, 4), ScoreEdit.spell(60, 2))
+        for (f in -7..7) for (m in 21..108) assertEquals(m, ScoreEdit.spell(m, f).midi)
+    }
+
+    @Test fun haltebogen_fuer_den_ganzen_akkord_ueber_den_taktstrich() {
+        val s = two(listOf(note(1, 0, 0, NoteType.WHOLE, *ceg)), listOf(note(2, 0, 0, NoteType.WHOLE, p(0, 5), p(4, 5))))
+        assertEquals(false, ScoreEdit.tied(s, 1, ScoreEdit.ALL, true))
+        val r = ScoreEdit.toggleTie(s, 1, ScoreEdit.ALL)
+        assertEquals(listOf(true, false, true), r.chordById(1)!!.second.notes.map { it.tieStart })
+        assertEquals(listOf(true, true), r.chordById(2)!!.second.notes.map { it.tieStop })
+        assertEquals(true, ScoreEdit.tied(r, 2, 0, after = false))
+        // von der zweiten Note aus wieder lösen
+        assertEquals(s, ScoreEdit.toggleTie(r, 2, ScoreEdit.ALL, after = false))
+        // neue Tonhöhe: der Bogen fällt auf beiden Seiten weg
+        val q = ScoreEdit.step(r, 1, 0, -1)
+        assertEquals(false, q.chordById(2)!!.second.notes[0].tieStop)
+    }
+
+    @Test fun haltebogen_nur_zur_note_direkt_dahinter() {
+        val s = score(note(1, 0, 0, NoteType.QUARTER, p(0, 5)), note(2, 0, 24.t, NoteType.QUARTER, p(1, 5)), note(3, 0, 48.t, NoteType.HALF, p(0, 5)), bass)
+        assertEquals(null, ScoreEdit.tied(s, 1, 0, true))
+        assertEquals(s, ScoreEdit.toggleTie(s, 1, 0))
+    }
+
+    @Test fun note_dahinter_nimmt_der_pause_platz_weg() {
+        val s = score(note(1, 0, 0, NoteType.HALF, p(4, 4)), rest(2, 0, 48.t, NoteType.HALF), bass)
+        val (r, id) = ScoreEdit.insertAfter(s, 1, 0)
+        assertEquals(listOf(1L, id), r.voice(0).map { it.id }); r.ok()
+        // voller Takt ohne Pause: nichts geht verloren, der Takt ist zu voll
+        val (q, _) = ScoreEdit.insertAfter(r, 1, 0)
+        assertEquals(3, q.voice(0).size); assertEquals(true, q.measures[0].suspicious())
+    }
+
+    @Test fun triole_hin_und_zurueck() {
+        val e = NoteType.EIGHTH
+        // zu lang gelesen: drei Achtel statt einer Triole – danach geht der Takt auf
+        val s = score(note(1, 0, 0, e, p(0, 5)), note(2, 0, 12.t, e, p(1, 5)), note(3, 0, 24.t, e, p(2, 5)), note(4, 0, 36.t, NoteType.HALF, p(0, 5)), note(5, 0, 84.t, NoteType.QUARTER, p(0, 5)), bass)
+        val r = ScoreEdit.toggleTriplet(s, 1)
+        assertEquals(listOf(0, 8.t, 16.t, 24.t, 72.t), r.voice(0).map { it.start }); r.ok()
+        assertEquals(s, ScoreEdit.toggleTriplet(r, 2))
+        // ging er auf, bleibt dahinter eine Pause
+        val f = score(note(1, 0, 0, e, p(0, 5)), note(2, 0, 12.t, e, p(1, 5)), note(3, 0, 24.t, e, p(2, 5)), note(4, 0, 36.t, e, p(0, 5)), note(5, 0, 48.t, NoteType.HALF, p(0, 5)), bass)
+        ScoreEdit.toggleTriplet(f, 1).let { t -> t.ok(); assertEquals(6, t.voice(0).size) }
+        assertEquals(null, ScoreEdit.triplet(f, 4))
+    }
+
+    @Test fun bindebogen_zeichen_und_fingersatz() {
+        val s = score(note(1, 0, 0, NoteType.HALF, p(0, 5)), note(2, 0, 48.t, NoteType.HALF, p(1, 5)), bass)
+        val r = ScoreEdit.addSlur(s, 2, 1)
+        assertEquals(listOf(Slur(1, 2)), r.slurs)
+        assertEquals(s, ScoreEdit.dropSlurs(r, 2))
+        assertEquals(s, ScoreEdit.toggleOrn(ScoreEdit.toggleOrn(s, 1, Orn.FERMATA), 1, Orn.FERMATA))
+        val g = ScoreEdit.setFinger(s, 1, 0, 3)
+        assertEquals(3, g.chordById(1)!!.second.notes[0].finger); assertEquals(s, ScoreEdit.setFinger(g, 1, 0, 3))
+    }
+
+    @Test fun ganzer_akkord_in_die_andere_hand() {
+        val s = score(note(1, 0, 0, NoteType.WHOLE, p(0, 4), p(2, 4)), bass)
+        val (r, sel) = ScoreEdit.moveToStaff(s, 1, ScoreEdit.ALL)
+        assertEquals(listOf(p(0, 4), p(2, 4)), r.chordById(sel!!.first)!!.second.notes.map { it.pitch })
+        assertEquals(ScoreEdit.ALL, sel.second); assertEquals(true, r.chordById(1)!!.second.isRest)
+    }
+
+    @Test fun ton_landet_nie_unsichtbar_auf_einem_anderen() {
+        val s = score(note(1, 0, 0, NoteType.WHOLE, p(0, 5), p(1, 5), p(2, 5)), bass)
+        assertEquals(3, ScoreEdit.free(s, 1, 0, 1)); assertEquals(-3, ScoreEdit.free(s, 1, 2, -1)); assertEquals(-1, ScoreEdit.free(s, 1, 0, -1))
+    }
+
+    @Test fun blaettern_ueber_den_taktstrich() {
+        val s = two(listOf(note(1, 0, 0, NoteType.WHOLE, p(0, 5)), bass), listOf(note(2, 0, 0, NoteType.HALF, p(0, 5)), rest(3, 0, 48.t, NoteType.HALF)))
+        assertEquals(2L, ScoreEdit.next(s, 1, 1)); assertEquals(1L, ScoreEdit.next(s, 2, -1)); assertEquals(null, ScoreEdit.next(s, 3, 1)); assertEquals(null, ScoreEdit.next(s, 100, 1))
+        assertEquals(null, ScoreEdit.neighbor(s, 2, -1))
+    }
 }

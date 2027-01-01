@@ -11,8 +11,8 @@ import java.nio.ByteOrder
 import kotlin.math.roundToInt
 
 /**
- * Tonspur (AAC) und auf Wunsch ein Standbild dazu (H.264) in eine MP4-Datei – mit den Encodern des Handys, ohne Zusatzbibliothek.
- * Beides liegt bis zum Schluss fertig gepackt im Speicher (rund 1 MB je Minute): Erst dann steht die Länge fest.
+ * Tonspur (AAC) und auf Wunsch Bilder dazu (H.264) in eine MP4-Datei – mit den Encodern des Handys, ohne Zusatzbibliothek.
+ * Beides liegt bis zum Schluss fertig gepackt im Speicher (mit Bildern rund 7 MB je Minute): Erst dann steht die Länge fest.
  */
 class SoundFile {
     private class Packet(val data: ByteArray, val timeUs: Long, val flags: Int)
@@ -88,10 +88,13 @@ class SoundFile {
         pcm.clear()
     }
 
-    /** Schreibt die Datei; mit [picture] (gerade Seitenlängen) als Video, das dieses Bild zeigt. */
-    fun write(file: File, picture: Bitmap?, go: () -> Boolean) {
+    /** Bilder zum Ton: [draw] liefert das zur Zeit (Sekunden), gültig bis zum nächsten Aufruf; ohne [moving] ist es immer dasselbe. */
+    class Film(val width: Int, val height: Int, val fps: Int, val moving: Boolean, val draw: (Double) -> Bitmap)
+
+    /** Schreibt die Datei; mit [film] (gerade Seitenlängen) als Video. */
+    fun write(file: File, film: Film?, progress: (Float) -> Unit = {}, go: () -> Boolean) {
         flush(); sound.finish(timeUs)
-        val video = picture?.let { still(it, timeUs, go) }
+        val video = film?.let { shoot(it, timeUs, progress, go) }
         if (!go()) return
         val mux = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         try {
@@ -110,22 +113,35 @@ class SoundFile {
 
     fun close() = sound.close()
 
-    private fun still(bmp: Bitmap, lengthUs: Long, go: () -> Boolean): Coder {
-        val w = bmp.width; val h = bmp.height
+    /** Längere Stücke bekommen weniger Daten je Sekunde, damit die Datei unter etwa 25 MB bleibt (bis gut 6 Minuten). */
+    private val MAX_BITS = 160_000_000L
+
+    private fun shoot(film: Film, lengthUs: Long, progress: (Float) -> Unit, go: () -> Boolean): Coder {
+        val w = film.width; val h = film.height; val fps = film.fps
         val c = Coder(MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-            setInteger(MediaFormat.KEY_BIT_RATE, 400_000)
-            setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
+            setInteger(MediaFormat.KEY_BIT_RATE, if (film.moving) (MAX_BITS * 1_000_000 / lengthUs.coerceAtLeast(1)).coerceIn(400_000, 1_000_000).toInt() else 400_000)
+            setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 4)
             setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709)
             setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
             setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
         })
+        // Ein Faden malt schon das nächste Bild, während dieser das vorige umrechnet und abgibt
+        val painter = java.util.concurrent.Executors.newSingleThreadExecutor()
         try {
-            val planes = yuv(bmp)
-            val count = (lengthUs * FPS / 1_000_000).toInt() + 1
+            val count = (lengthUs * fps / 1_000_000).toInt() + 1
+            val spare = java.util.concurrent.ArrayBlockingQueue<IntArray>(2).apply { repeat(2) { add(IntArray(w * h)) } }
+            fun paint(n: Int) = painter.submit<IntArray> { val px = spare.take(); film.draw(n / fps.toDouble()).getPixels(px, 0, w, 0, 0, w, h); px }
+            val planes = arrayOf(ByteArray(w * h), ByteArray(w * h / 4), ByteArray(w * h / 4))
+            var next = paint(0)
             for (n in 0 until count) {
                 if (!go()) break
+                if (n == 0 || film.moving) {
+                    val px = next.get()
+                    if (film.moving && n + 1 < count) next = paint(n + 1)
+                    yuv(px, w, h, planes); spare.add(px)
+                }
                 val i = c.input()
                 val img = c.codec.getInputImage(i)!!
                 img.planes.forEachIndexed { k, p ->
@@ -136,31 +152,47 @@ class SoundFile {
                         else { var o = y * p.rowStride; for (x in 0 until pw) { b.put(o, src[y * pw + x]); o += p.pixelStride } }
                     }
                 }
-                c.codec.queueInputBuffer(i, 0, w * h * 3 / 2, n * 1_000_000L / FPS, 0)
+                c.codec.queueInputBuffer(i, 0, w * h * 3 / 2, n * 1_000_000L / fps, 0)
                 c.drain(0)
+                if (n % 15 == 0) progress(n / count.toFloat())
             }
-            if (go()) c.finish(count * 1_000_000L / FPS)
-        } finally { c.close() }
+            if (go()) c.finish(count * 1_000_000L / fps)
+        } finally { painter.shutdownNow(); c.close() }
         return c
     }
 
     companion object {
         const val RATE = 44100
-        private const val FPS = 5
+        private val CORES = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
 
-        /** Helligkeit und zwei halb so große Farbebenen nach BT.709, Werte 16–235. */
         internal fun yuv(bmp: Bitmap): Array<ByteArray> {
             val w = bmp.width; val h = bmp.height
             val px = IntArray(w * h).also { bmp.getPixels(it, 0, w, 0, 0, w, h) }
-            val y = ByteArray(w * h); val u = ByteArray(w * h / 4); val v = ByteArray(w * h / 4)
-            for (i in px.indices) { val c = px[i]; y[i] = (16.5f + 0.1826f * (c shr 16 and 255) + 0.6142f * (c shr 8 and 255) + 0.0620f * (c and 255)).toInt().toByte() }
-            for (j in 0 until h / 2) for (i in 0 until w / 2) {
-                var r = 0; var g = 0; var b = 0
-                for (k in 0..3) { val c = px[(2 * j + k / 2) * w + 2 * i + k % 2]; r += c shr 16 and 255; g += c shr 8 and 255; b += c and 255 }
-                u[j * w / 2 + i] = (128.5f + (-0.1006f * r - 0.3386f * g + 0.4392f * b) / 4).toInt().toByte()
-                v[j * w / 2 + i] = (128.5f + (0.4392f * r - 0.3989f * g - 0.0403f * b) / 4).toInt().toByte()
-            }
-            return arrayOf(y, u, v)
+            return arrayOf(ByteArray(w * h), ByteArray(w * h / 4), ByteArray(w * h / 4)).also { yuv(px, w, h, it) }
         }
+
+        /** Helligkeit und zwei halb so große Farbebenen nach BT.709, Werte 16–235; ganzzahlig und auf mehreren Kernen. */
+        internal fun yuv(px: IntArray, w: Int, h: Int, out: Array<ByteArray>) {
+            val (y, u, v) = out
+            java.util.stream.IntStream.range(0, CORES).parallel().forEach { part ->
+                for (j in h / 2 * part / CORES until h / 2 * (part + 1) / CORES) {
+                    var a = 2 * j * w; var o = j * w / 2
+                    repeat(w / 2) {
+                        val c0 = px[a]; val c1 = px[a + 1]; val c2 = px[a + w]; val c3 = px[a + w + 1]
+                        y[a] = luma(c0); y[a + 1] = luma(c1); y[a + w] = luma(c2); y[a + w + 1] = luma(c3)
+                        // Rot und Blau der vier Punkte lassen sich in einem Zug zusammenzählen
+                        val rb = (c0 and 0xFF00FF) + (c1 and 0xFF00FF) + (c2 and 0xFF00FF) + (c3 and 0xFF00FF)
+                        val g = ((c0 and 0xFF00) + (c1 and 0xFF00) + (c2 and 0xFF00) + (c3 and 0xFF00)) shr 8
+                        val r = rb shr 16; val b = rb and 0xFFFF
+                        u[o] = (HALF - 1648 * r - 5548 * g + 7196 * b shr 16).toByte()
+                        v[o] = (HALF + 7196 * r - 6536 * g - 660 * b shr 16).toByte()
+                        a += 2; o++
+                    }
+                }
+            }
+        }
+
+        private const val HALF = (128 shl 16) + 32768
+        private fun luma(c: Int) = (1081344 + 11967 * (c shr 16 and 255) + 40252 * (c shr 8 and 255) + 4063 * (c and 255) shr 16).toByte()
     }
 }

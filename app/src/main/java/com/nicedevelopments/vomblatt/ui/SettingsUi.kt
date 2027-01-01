@@ -61,8 +61,8 @@ import com.nicedevelopments.vomblatt.ui.theme.Type
 import com.nicedevelopments.vomblatt.ui.theme.capped
 
 /*
- * Einstellungen als eigene Seite (Gideon, 30.12.2026, nach dem Vorbild von Sheet to Tabs): Abschnitte und nur zwei Zeilenarten –
- * [SettingRow] (Name links, gewählter Wert rechts zum Aufklappen) und [SettingLink] (führt weiter). Keine Schalter, keine Erklärtexte.
+ * Einstellungen als eigene Seite (Gideon, 30.12.2026, nach dem Vorbild von Sheet to Tabs): Abschnitte und drei Zeilenarten –
+ * [SettingRow] (Name links, gewählter Wert rechts zum Aufklappen), [OnOffRow] (Schalter) und [SettingLink] (führt weiter). Keine Erklärtexte.
  */
 
 /** Seite über die ganze Fläche, aus der Bibliothek und aus einem Stück heraus. */
@@ -106,7 +106,7 @@ private fun String.capital() = replaceFirstChar { it.titlecase() }
 private fun ValueField(value: String, sub: String? = null) {
     val ink = LocalInk.current
     Row(
-        Modifier.widthIn(max = 210.dp).clip(RoundedCornerShape(10.dp)).background(ink.surface).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.widthIn(max = 210.dp).clip(RoundedCornerShape(10.dp)).background(ink.raised).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f, fill = false)) {
@@ -133,9 +133,9 @@ internal fun SettingDialogRow(title: String, sub: String, value: String, valueSu
     }
 }
 
-/** Eine Einstellung: links der Name, rechts der gewählte Wert. Tippen klappt die Auswahl auf. */
+/** Eine Einstellung: links der Name, rechts der gewählte Wert. Tippen klappt die Auswahl auf. [always]: auch der schon angezeigte Wert lässt sich wählen. */
 @Composable
-internal fun SettingRow(title: String, options: List<String>, selected: Int, sub: String? = null, short: List<String> = options, onPick: (Int) -> Unit) {
+internal fun SettingRow(title: String, options: List<String>, selected: Int, sub: String? = null, short: List<String> = options, always: Boolean = false, onPick: (Int) -> Unit) {
     val ink = LocalInk.current
     var open by remember { mutableStateOf(false) }
     Row(
@@ -148,11 +148,11 @@ internal fun SettingRow(title: String, options: List<String>, selected: Int, sub
         }
         Box {
             ValueField(short[selected].capital())
-            DropdownMenu(open, { open = false }) {
+            DropdownMenu(open, { open = false }, shadowElevation = MENU_RISE) {
                 options.forEachIndexed { i, t ->
                     DropdownMenuItem(
                         text = { Text(t.capital(), style = Type.body.copy(fontWeight = FontWeight(if (i == selected) 600 else 400)), color = if (i == selected) ink.accent else ink.ink) },
-                        onClick = { open = false; if (i != selected) onPick(i) },
+                        onClick = { open = false; if (always || i != selected) onPick(i) },
                     )
                 }
             }
@@ -160,10 +160,9 @@ internal fun SettingRow(title: String, options: List<String>, selected: Int, sub
     }
 }
 
-/** An/Aus in derselben Zeilenform. */
+/** An/Aus: ein Schalter, ein Tipp genügt (Gideon 01.01.2027). */
 @Composable
-internal fun OnOffRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) =
-    SettingRow(title, listOf(stringResource(R.string.on), stringResource(R.string.off)), if (on) 0 else 1) { onChange(it == 0) }
+internal fun OnOffRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) = SettingsSwitch(title, on, onChange)
 
 /** Zeile, die weiterführt. */
 @Composable
@@ -204,6 +203,8 @@ internal fun SettingsDialog(
     var mine by remember { mutableStateOf(com.nicedevelopments.vomblatt.model.Shift.parse(app.getString("myShift", null))) }
     var pickMine by remember { mutableStateOf(false) }
     var names by remember { mutableStateOf(if (!NoteNames.on(context)) 0 else if (NoteNames.syllables(context)) 2 else 1) }
+    val look = remember { context.getSharedPreferences("vomblatt", Context.MODE_PRIVATE) }
+    var brighten by remember { mutableStateOf(look.getBoolean("cleanPhoto", true)) }
     var moreApps by remember { mutableStateOf(false) }
     // Das geöffnete Stück ist immer links → rechts festgehalten; diese Seite folgt der Sprache
     val rtl = LocalConfiguration.current.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
@@ -216,10 +217,16 @@ internal fun SettingsDialog(
                 sub = stringResource(R.string.settings_lines_note),
             ) { bars = it; app.edit().putInt("lineMode", it).apply(); onChanged() }
 
-            // Notennamen über den Noten; schnell ein und aus geht es im Menü des Stücks
+            // Notennamen über den Noten
             SettingRow(
                 stringResource(R.string.note_names), listOf(stringResource(R.string.off), NoteNames.sample(context, false), NoteNames.sample(context, true)), names,
             ) { names = it; NoteNames.set(context, it > 0, if (it > 0) it == 2 else NoteNames.syllables(context)); onChanged() }
+            // Ohne Wahl gilt H und auf Deutsch steht „int.“ dabei; deshalb zählt auch ein Tipp auf das angezeigte H
+            if (MusicNames.choice(stringResource(R.string.ui_language))) SettingRow(
+                stringResource(R.string.h_or_b), listOf(stringResource(R.string.h_local), stringResource(R.string.b_world)), if (MusicNames.useH == false) 1 else 0,
+                short = listOf("H", "B"), always = true,
+            ) { MusicNames.choose(context, it == 0); onChanged() }
+            OnOffRow(stringResource(R.string.photo_brighten), brighten) { brighten = it; look.edit().putBoolean("cleanPhoto", it).apply(); onChanged() }
 
             SettingSection(stringResource(R.string.set_playback))
             OnOffRow(stringResource(R.string.count_in), countIn) { countIn = it; app.edit().putBoolean("countIn", it).apply(); onChanged() }

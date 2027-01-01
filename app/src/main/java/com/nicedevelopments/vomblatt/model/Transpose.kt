@@ -48,9 +48,15 @@ object Transpose {
         }
     }
 
+    /** Dieselben Akkorde mit H und B ([h]) oder international mit B und Bb geschrieben. */
+    fun spelled(symbols: List<ChordSymbol>, h: Boolean): List<ChordSymbol> {
+        val german = german(symbols)
+        return symbols.map { it.copy(text = chord(it.text, german, h) { p -> p }) }
+    }
+
     private fun german(symbols: List<ChordSymbol>) = symbols.any { it.text.startsWith("H") || "/H" in it.text }
 
-    private fun chord(text: String, german: Boolean, move: (Pitch) -> Pitch): String {
+    private fun chord(text: String, german: Boolean, out: Boolean = german, move: (Pitch) -> Pitch): String {
         fun root(s: String): String {
             val m = ROOT.find(s) ?: return s
             val (l, acc, rest) = m.destructured
@@ -59,7 +65,7 @@ object Transpose {
             if (german && l == "B" && acc.isEmpty()) alter = -1
             val p = move(Pitch(step, 4, alter))
             step = p.step; alter = p.alter
-            val name = if (german && step == 6) (if (alter == -1) "B" else if (alter == 0) "H" else "H#")
+            val name = if (out && step == 6) (if (alter == -1) "B" else if (alter == 0) "H" else "H#")
             else "CDEFGAB"[step] + when (alter) { -1 -> "b"; 1 -> "#"; else -> "" }
             return name + rest
         }

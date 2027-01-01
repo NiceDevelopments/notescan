@@ -35,6 +35,43 @@ data class SystemGeom(
         val y = if (x1 == x0 || x <= x0) y0 else if (x >= x1) y1 else y0 + (y1 - y0) * (x - x0) / (x1 - x0)
         return y - top0
     }
+
+    /** Zwei Notensysteme untereinander, die zusammen eine Zeile bilden. */
+    val grand: Boolean get() = top1 - bot0 > 0.5f * ls
+
+    companion object {
+        /**
+         * Stehen die zwei Systeme einer Zeile ohne geschweifte Klammer da (Chorsatz auf zwei Systemen), führt homr sie einzeln.
+         * Hier werden sie wieder ein Paar: direkt untereinander, mit denselben Taktstrichen. Geht das nicht für alle auf, bleibt
+         * alles, wie es war. Dazu je alter Nummer die neue (Gabeln merken sich die Nummer ihres Systems).
+         */
+        fun paired(score: Score, systems: List<SystemGeom>): Pair<List<SystemGeom>, List<Int>> {
+            val same = systems to systems.indices.toList()
+            if (score.ensemble != null || score.staves.toSet() != setOf(0, 1) || systems.none { !it.grand }) return same
+            val out = ArrayList<SystemGeom>(); val to = IntArray(systems.size)
+            val order = systems.indices.sortedBy { systems[it].top0 }
+            var i = 0
+            while (i < order.size) {
+                val a = systems[order[i]]
+                to[order[i]] = out.size
+                if (a.grand) { out += a; i++; continue }
+                val b = order.getOrNull(i + 1)?.let { systems[it] } ?: return same
+                if (b.grand || !together(a, b)) return same
+                to[order[i + 1]] = out.size
+                out += a.copy(top1 = b.top0, bot1 = b.bot0, left = minOf(a.left, b.left), right = maxOf(a.right, b.right), bars = (a.bars + b.bars).sortedArray())
+                i += 2
+            }
+            return out to to.toList()
+        }
+
+        private fun together(a: SystemGeom, b: SystemGeom): Boolean {
+            val ls = (a.ls + b.ls) / 2
+            if (b.top0 - a.bot0 > 22 * ls || minOf(a.right, b.right) - maxOf(a.left, b.left) < 0.7f * (a.right - a.left)) return false
+            if (a.bars.isEmpty() || b.bars.isEmpty()) return true
+            fun share(x: FloatArray, y: FloatArray) = x.count { v -> y.any { abs(it - v) < 1.5f * ls } } / x.size.toFloat()
+            return minOf(share(a.bars, b.bars), share(b.bars, a.bars)) >= 0.6f
+        }
+    }
 }
 
 /** Gabel aus der Bilderkennung (vomblatt_omr._detect_hairpins), Fotokoordinaten. */
@@ -704,7 +741,35 @@ object PhotoMarks {
             // die von homr gelesene Fassung desselben Zeichens weicht
             dynamics = if (levels.isEmpty()) score.dynamics else (score.dynamics.filter { d -> levels.none { it.measure == d.measure && abs(it.tick - d.tick) <= TPQ && d.text.isNotEmpty() && d.text[0] in it.text } } + levels).sortedWith(compareBy({ it.measure }, { it.tick })),
             lyrics = PhotoLyrics.place(score, texts, systems),
-        ).let { repeats(it, texts, systems, bySystem.mapValues { (_, l) -> l.map { a -> a.measure to a.x } }) }.let { PartNames.place(it, texts, systems) }.let { sc -> if (tempoWord != null && !hasSheetTempo) (tempoWord.bpm?.takeIf { tempoWord.tick == 0 }?.let(Math::round) ?: WordKind.tempoOf(tempoWord.text))?.let { sc.copy(tempo = it) } ?: sc else sc }
+        ).let { repeats(it, texts, systems, bySystem.mapValues { (_, l) -> l.map { a -> a.measure to a.x } }) }.let { PartNames.place(it, texts, systems) }.let(::withoutVoltaDigits).let { sc -> if (tempoWord != null && !hasSheetTempo) (tempoWord.bpm?.takeIf { tempoWord.tick == 0 }?.let(Math::round) ?: WordKind.tempoOf(tempoWord.text))?.let { sc.copy(tempo = it) } ?: sc else sc }
+    }
+
+    /**
+     * Die „1.“ und „2.“ der Wiederholungsklammern sind keine Fingersätze (Gideon 01.01.2027, Waldpolka: Ziffer stand doppelt da).
+     * Gemeint ist die Ziffer der Klammer über ihrer ersten Note, mindestens zwei Linienabstände über dem System – so hoch stehen
+     * Fingersätze nur über hohen Noten. Von Hand eingetragene haben keine Lage im Foto und bleiben.
+     */
+    fun withoutVoltaDigits(score: Score): Score {
+        if (score.measures.none { it.volta != 0 }) return score
+        val drop = HashSet<Pair<Long, Int>>()
+        score.written.measures.forEachIndexed { i, m ->
+            val prev = score.measures.getOrNull(i - 1)
+            if (m.volta == 0 || prev != null && prev.volta == m.volta && !prev.voltaClosed) return@forEachIndexed
+            for (c in m.chords) {
+                if (c.start != m.chords.filter { it.staff == c.staff && !it.isRest }.minOfOrNull { it.start }) continue
+                // Mitte des Kopfs in Linienabständen unter der obersten Linie
+                fun under(n: Note) = (8 - (n.pitch.diatonic - 7 * c.ottava - m.clefAt(c.staff, c.start).bottom)) / 2f
+                val top = minOf(0f, c.notes.minOfOrNull(::under) ?: 0f)
+                c.notes.forEachIndexed { k, n ->
+                    val dy = n.fingerDy ?: return@forEachIndexed
+                    if (n.finger in m.voltas && n.finger2 == null && top - (under(n) + dy) >= 2f) drop.add(c.id to k)
+                }
+            }
+        }
+        return if (drop.isEmpty()) score else score.copy(measures = score.measures.map { m ->
+            if (m.chords.none { c -> c.notes.indices.any { (c.id to it) in drop } }) m
+            else m.copy(chords = m.chords.map { c -> c.copy(notes = c.notes.mapIndexed { k, n -> if ((c.id to k) in drop) n.copy(finger = null, fingerDx = null, fingerDy = null) else n }) })
+        })
     }
 
     /**

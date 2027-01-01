@@ -209,6 +209,10 @@ const val LYRIC_LINE_SP = 2.05f
 /** Zeilenabstand der Generalbass-Ziffern. */
 private const val FIGURE_LINE_SP = 1.75f
 const val HEAD_CLEF_SP = 3.1f
+/** Luft zwischen dem äußersten Zeichen einer Zeile und ihrem Rand; zwischen zwei Zeilen also das Doppelte. */
+private const val ROW_AIR_SP = 1.2f
+/** So weit stehen die Zeilen auseinander, solange gesetzt wird. */
+private const val APART_SP = 40f
 const val HEAD_KEY_PAD_SP = 0.5f
 const val HEAD_TIME_SP = 2.3f
 /** Taktanfang (Taktstrich bzw. Ende des Zeilenkopfs) → linke Kante des ersten Notenkopfs. */
@@ -235,6 +239,7 @@ fun changeSp(prev: Measure?, m: Measure): Float = if (prev == null) 0f else chan
     !prev.sameTime(m), shownKey(prev, m),
 ) + if (prev.sameTime(m)) 0f else wideTime(m)
 
+
 class Engraver(
     private val sp: Float,
     private val measureGlyph: (String) -> Float,
@@ -244,6 +249,8 @@ class Engraver(
     private val glyphBox: (String) -> FloatArray = { floatArrayOf(0f, -sp * 1.1f, measureGlyph(it), sp * 0.5f) },
     /** Notennamen einblenden: Schreibweise der gedruckten Note, null = keine. */
     private val nameOf: ((com.nicedevelopments.vomblatt.model.Pitch) -> String)? = null,
+    /** Zeilen nach dem gezeichneten Platz zusammenrücken ([closeUp]); false nur zum Vergleichen in Tests. */
+    private val pack: Boolean = false,
 ) {
 
     private companion object {
@@ -366,14 +373,16 @@ class Engraver(
     /**
      * [keep]: Taktgrenzen k, an denen nicht umbrochen werden darf (zwischen Takt k und k+1 liegt eine Foto-Notiz).
      * [room]: Takt → Höhe gedruckter Bilder (Griffbilder), die über allen Texten Platz brauchen, in Linienabständen.
+     * [reach]: Takt → wie weit Zeichnungen aus dem Foto über das oberste und unter das unterste System ragen, in Linienabständen.
      */
-    fun layout(sounding: Score, width: Float, marginX: Float, topPad: Float, keep: Set<Int> = emptySet(), fixed: FixedLayout? = null, room: Map<Int, Float> = emptyMap()): Layout {
+    fun layout(sounding: Score, width: Float, marginX: Float, topPad: Float, keep: Set<Int> = emptySet(), fixed: FixedLayout? = null, room: Map<Int, Float> = emptyMap(),
+               reach: Map<Int, Pair<Float, Float>> = emptyMap()): Layout {
         nameRoom.clear()
-        val plain = set(sounding, width, marginX, topPad, keep, fixed, room)
+        val plain = set(sounding, width, marginX, topPad, keep, fixed, room, reach)
         if (nameOf == null) return plain
         // Erst jetzt steht fest, wie hoch die Notennamen reichen: noch einmal mit dem Platz dafür (waagrecht ändert sich nichts)
         nameRoom.putAll(nameWant)
-        return if (nameRoom.isEmpty()) plain else set(sounding, width, marginX, topPad, keep, fixed, room)
+        return if (nameRoom.isEmpty()) plain else set(sounding, width, marginX, topPad, keep, fixed, room, reach)
     }
 
     /** Zusätzlicher Platz für Notennamen je (Zeile, System), außen am System; [nameWant] = was der laufende Satz gebraucht hätte. */
@@ -383,7 +392,7 @@ class Engraver(
     private class Inked(val measure: Int, val staff: Int, val ops: List<Op>)
     private val inked = ArrayList<Inked>()
 
-    private fun set(sounding: Score, width: Float, marginX: Float, topPad: Float, keep: Set<Int>, fixed: FixedLayout?, room: Map<Int, Float>): Layout {
+    private fun set(sounding: Score, width: Float, marginX: Float, topPad: Float, keep: Set<Int>, fixed: FixedLayout?, room: Map<Int, Float>, reach: Map<Int, Pair<Float, Float>>): Layout {
         val score = sounding.written
         val ops = mutableListOf<Op>()
         val heads = mutableListOf<HeadHit>()
@@ -487,6 +496,7 @@ class Engraver(
 
         // --- 3. Systeme setzen
         var y = topPad
+        val rows = ArrayList<Row>()
         val accRecalc = HashMap<Int, Map<Pair<Long, Int>, String>>()
         systems.forEachIndexed { si, sys ->
             val firstM = sys.first().m
@@ -758,8 +768,14 @@ class Engraver(
             }
             ops.addAll(systemOpsStart, lines)
             sboxes.add(SystemBox(y, bottom, staffTop, x0, x, mid))
+            val lowest = if (ens != null) exBottom[score.rows.last()] else if (low != null) exBottom[low] else if (single) upBottom else loBottom
+            val drawn = (firstIdx..lastIdx).mapNotNull { reach[it] }
+            rows.add(Row(staves.minOf { staffTop[it] }, staves.maxOf { staffTop[it] } + 4 * sp,
+                max(sp * 3.2f, half((if (ens != null || extras.isNotEmpty()) exTop[textStaff] else upTop) - 8) + sp * 4.2f),
+                max(sp * 3.2f, half(-lowest) + sp * 4.2f), sp * (drawn.maxOfOrNull { it.first } ?: 0f), sp * (drawn.maxOfOrNull { it.second } ?: 0f), pictures > 0f))
             if (textRoom > 0f) lyrics(ops, score, sboxes.last(), verses, staffTop[sung] + textBase, firstIdx..lastIdx, slotMap, width)
-            y = bottom
+            // Beim Setzen stehen die Zeilen weit auseinander, damit jedes Zeichen eindeutig zu seiner gehört; [closeUp] schiebt sie zusammen
+            y = bottom + sp * APART_SP
         }
 
         ties(ops, score, heads, sboxes, mboxes)
@@ -773,7 +789,62 @@ class Engraver(
         texts(ops, score, sboxes, mboxes, slotMap)
         voltas(ops, score, sboxes, mboxes)
         ottavas(ops, score, sboxes, mboxes)
-        return Layout(width, y + topPad, ops, heads, mboxes, sboxes, slotMap, sp)
+        return closeUp(Layout(width, 0f, ops, heads, mboxes, sboxes, slotMap, sp), rows, topPad)
+    }
+
+    /**
+     * Eine gesetzte Zeile: Rand ihres obersten und untersten Systems, Mindestplatz darüber und darunter allein für die Noten,
+     * Zeichnungen aus dem Foto ([drawnUp], [drawnDown]); [fixed]: gedruckte Bilder brauchen ihren Platz, nichts verschieben.
+     */
+    private class Row(val first: Float, val last: Float, val plainUp: Float, val plainDown: Float, val drawnUp: Float, val drawnDown: Float, val fixed: Boolean)
+
+    /**
+     * Zeilen zusammenschieben (Gideon, 01.01.2027: Eine Klammer oder ein Kästchen machte den Abstand unnötig groß). Der Satz hält für
+     * Klammern, Akkorde, Anweisungen usw. Pauschalen frei, die sich addieren, obwohl die Zeichen nebeneinander oder in der Luft
+     * stehen, die die Noten ohnehin haben. Hier zählt, wie weit wirklich gezeichnet wurde. Jede Zeile wandert als Ganzes und behält ihren
+     * eigenen Streifen: Zwei Zeilen können sich nicht ineinanderschieben, und es wird nirgends weiter als vorher.
+     */
+    private fun closeUp(l: Layout, rows: List<Row>, topPad: Float): Layout {
+        fun rowOf(y: Float): Int { var i = 0; while (i < rows.lastIndex && y > (l.systems[i].bottom + l.systems[i + 1].top) / 2) i++; return i }
+        fun yOf(op: Op) = when (op) {
+            is Op.Glyph -> op.y; is Op.Label -> op.y; is Op.Shape -> op.y
+            is Op.Line -> (op.y1 + op.y2) / 2; is Op.Curve -> (op.y1 + op.y2) / 2; is Op.Poly -> op.pts[1]
+        }
+        val line = IntArray(l.ops.size) { rowOf(yOf(l.ops[it])) }
+        val up = FloatArray(rows.size) { rows[it].first }; val down = FloatArray(rows.size) { rows[it].last }
+        val bx = ArrayList<FloatArray>()
+        l.ops.forEachIndexed { i, op ->
+            bx.clear(); boxes(op, bx)
+            for (b in bx) { up[line[i]] = min(up[line[i]], b[1]); down[line[i]] = max(down[line[i]], b[3]) }
+        }
+        val shift = FloatArray(rows.size)
+        var y = topPad
+        val systems = rows.mapIndexed { i, r ->
+            val s = l.systems[i]
+            var above = r.first - s.top; var below = s.bottom - r.last
+            if (pack && !r.fixed) {
+                above = min(above, max(r.plainUp, max(r.first - up[i], r.drawnUp) + sp * ROW_AIR_SP))
+                below = min(below, max(r.plainDown, max(down[i] - r.last, r.drawnDown) + sp * ROW_AIR_SP))
+            }
+            val d = y + above - r.first
+            shift[i] = d
+            val top = y
+            y = r.last + d + below
+            SystemBox(top, y, FloatArray(s.staffTops.size) { s.staffTops[it] + d }, s.x0, s.x1, s.mid + d, s.rows).also { it.textTop = s.textTop + d }
+        }
+        val ops = l.ops.mapIndexed { i, op ->
+            val d = shift[line[i]]
+            when (op) {
+                is Op.Glyph -> op.copy(y = op.y + d); is Op.Label -> op.copy(y = op.y + d)
+                is Op.Line -> op.copy(y1 = op.y1 + d, y2 = op.y2 + d); is Op.Curve -> op.copy(y1 = op.y1 + d, y2 = op.y2 + d)
+                is Op.Poly -> op.copy(pts = FloatArray(op.pts.size) { if (it % 2 == 1) op.pts[it] + d else op.pts[it] })
+                is Op.Shape -> op
+            }
+        }
+        fun moved(r: RectF, d: Float) = RectF(r.left, r.top + d, r.right, r.bottom + d)
+        val of = l.measures.associate { it.index to it.system }
+        return Layout(l.width, y + topPad, ops, l.heads.map { h -> shift[of[h.measure] ?: 0].let { h.copy(rect = moved(h.rect, it), y = h.y + it) } },
+            l.measures.map { it.copy(rect = moved(it.rect, shift[it.system])) }, systems, l.slotX, l.sp)
     }
 
     /**

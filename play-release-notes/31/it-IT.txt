@@ -1,0 +1,4 @@
+• Correzione delle note: nuovo menu più chiaro, con una piccola tastiera.
+• I brani meno recenti si aprono subito.
+• Il video da inviare mostra note che cadono e tasti che si illuminano.
+• Più facile da usare sugli schermi piccoli.

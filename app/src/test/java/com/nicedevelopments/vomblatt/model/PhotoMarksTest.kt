@@ -85,6 +85,23 @@ class PhotoMarksTest {
     }
 
     /** „5 1“ dicht nebeneinander über einer Note ist ein Fingerwechsel; über zwei Noten sind es zwei Fingersätze */
+    /** Waldpolka: „1.“ und „2.“ über den Klammern standen zusätzlich als Fingersatz über den Noten. */
+    @Test fun klammerziffern_sind_keine_fingersaetze() {
+        fun f4(id: Long, start: Int, f: Int?, dy: Float?) = Chord(id, 0, 1, start, NoteType.HALF, 0, listOf(Note(Pitch(3, 4, 0), finger = f, fingerDx = dy?.let { 0f }, fingerDy = dy)))
+        fun bar(volta: Int, vararg c: Chord) = Measure(4, 4, 0, listOf(Clef.TREBLE, Clef.BASS), c.toList(), volta = volta, voltaClosed = volta > 0)
+        // F4 liegt 3,5 Linienabstände unter der obersten Linie: −6,13 heißt 2,6 darüber, −4,5 nur 1
+        val s = Score("t", 100, listOf(
+            bar(0, f4(1, 0, 1, -6.13f), f4(2, 48.t, null, null)),
+            bar(1, f4(3, 0, 1, -6.13f), f4(4, 48.t, 1, -6.13f)),
+            bar(2, f4(5, 0, 2, -4.5f), f4(6, 48.t, null, null)),
+            bar(2, f4(7, 0, 2, null), f4(8, 48.t, null, null)),
+            bar(2, f4(9, 0, 3, -6.13f), f4(10, 48.t, null, null)),
+        ))
+        val r = PhotoMarks.withoutVoltaDigits(s).measures.flatMap { it.chords }.associate { it.id to it.notes[0].finger }
+        assertEquals(null, r[3L])
+        assertEquals(listOf(1, 1, 2, 2, 3), listOf(1L, 4L, 5L, 7L, 9L).map { r[it] })
+    }
+
     @Test fun fingerwechsel() {
         fun d(t: String, x: Float, y: Float) = OcrText(t, x - 3, y - 5, x + 3, y + 5)
         val out = PhotoMarks.fingerings(score(), listOf(d("5", 95f, 85f), d("1", 104f, 85f), d("3", 200f, 85f)), sys)

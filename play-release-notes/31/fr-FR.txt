@@ -1,0 +1,4 @@
+• Correction des notes : nouveau menu plus clair, avec un petit clavier.
+• Les anciens morceaux s'ouvrent tout de suite.
+• La vidéo à envoyer montre des notes qui tombent et des touches qui s'allument.
+• Plus facile à utiliser sur les petits écrans.

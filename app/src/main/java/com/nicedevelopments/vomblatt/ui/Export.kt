@@ -14,11 +14,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -88,7 +88,13 @@ fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Uni
     var found by remember { mutableStateOf(!printed) }
     // Liedtext mit den Akkorden über der Silbe – oder nur die Takte mit ihren Akkorden
     var lyrics by remember { mutableStateOf(true) }
-    val sheet by produceState<ChordSheet?>(null, score, tempo, found, lyrics) { value = withContext(Dispatchers.Default) { ChordSheet.of(score.copy(tempo = tempo), found, lyrics) } }
+    val sheet by produceState<ChordSheet?>(null, score, tempo, found, lyrics, format == Format.CHORD_PRO) {
+        value = withContext(Dispatchers.Default) {
+            val s = score.copy(tempo = tempo).let { if (found) it.copy(chordSymbols = it.foundChords) else it }
+            // ChordPro lesen andere Programme: dort bleibt die Schreibweise, wie sie ist
+            ChordSheet.of(if (format == Format.CHORD_PRO) s else MusicNames.chords(s), found = false, lyrics)
+        }
+    }
     val possible = !chords || sheet != null
     val first = score.measures.firstOrNull()
     val subtitle = listOfNotNull(if (score.keyName.isEmpty()) null else keyLabel(first?.fifths ?: 0, score.minor), first?.let { "${it.timeTop}/${it.beatType}" }, "♩ = $tempo").joinToString(" · ")
@@ -131,7 +137,7 @@ fun ExportDialog(score: Score, perf: Performance, tempo: Int, onClose: () -> Uni
         title = { Text(stringResource(R.string.export), style = Type.item) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Segmented(NOTES.map { it.label } + stringResource(R.string.chords), sel, { if (!busy) sel = it }, Modifier.horizontalScroll(rememberScrollState()), tight = true)
+                Segmented(NOTES.map { it.label } + stringResource(R.string.chords), sel, { if (!busy) sel = it }, tight = true)
                 Spacer(Modifier.height(14.dp))
                 Text(
                     stringResource(when (format) { Format.PDF -> R.string.export_pdf_desc; Format.XML -> R.string.export_musicxml_desc; Format.MIDI -> R.string.export_midi_desc
@@ -184,7 +190,8 @@ internal fun shareFile(context: Context, file: File, mime: String, message: Stri
 }
 
 /** Notenbild als PDF im Format A4, als Vektoren gesetzt: Titel, Systeme, Seitenzahlen. */
-fun scorePdf(context: Context, score: Score): ByteArray {
+fun scorePdf(context: Context, piece: Score): ByteArray {
+    val score = MusicNames.chords(piece)
     val w = 595; val h = 842
     val side = 40f; val head = 40f; val foot = 46f
     val music = Typeface.createFromAsset(context.assets, "fonts/Bravura.otf")

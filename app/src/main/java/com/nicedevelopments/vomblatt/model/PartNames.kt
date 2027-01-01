@@ -241,6 +241,9 @@ object PartNames {
         return null
     }
 
+    /** Nennt der Name eine Stimmung auf B oder H? −1 = B (international B♭), 0 = H (international B), sonst null. */
+    fun bTuning(name: String): Int? = if (name.trim().length !in 2..48 || known(name) == null) null else tuning(own(name))?.first?.takeIf { it.step == 6 }?.let { it.semitones - 11 }?.takeIf { it in -1..0 }
+
     private fun note(step: Int, flat: Boolean, sharp: Boolean = false) = Tuning(NATURAL[step] + if (flat) -1 else if (sharp) 1 else 0, step)
 
     private fun tuned(key: String, leading: Boolean = false): Tuning {

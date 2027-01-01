@@ -12,11 +12,6 @@
     <string name="app_harmonichords_desc">Song öffnen und die Akkorde beim Abspielen mitlesen.</string>
     <string name="see_in_store">Bei Google Play ansehen</string>
 
-    <string name="library_empty_count">Noch keine Stücke</string>
-    <plurals name="pieces">
-        <item quantity="one">%d Stück</item>
-        <item quantity="other">%d Stücke</item>
-    </plurals>
     <string name="menu_open_pdf">PDF-Datei öffnen</string>
     <string name="menu_open_musicxml">MusicXML-Datei öffnen</string>
     <string name="take_photo">Notenblatt fotografieren</string>
@@ -54,10 +49,10 @@
     <string name="discard_edits">Korrekturen verwerfen</string>
     <string name="discard_body">Alle Korrekturen an diesem Stück werden zurückgenommen. Noten, Fingersätze und Akkordsymbole sind wieder so wie direkt nach der Erkennung.</string>
     <string name="discard">Verwerfen</string>
-    <string name="show_original_photo">Originalfoto zeigen</string>
-    <string name="brighten_photo">Foto aufhellen</string>
-    <string name="hide_annotations">Notizen ausblenden</string>
-    <string name="show_annotations">Notizen einblenden</string>
+    <string name="save_changes">Änderungen speichern?</string>
+    <string name="save_changes_note">Bei „Nein“ ist das Stück wieder so wie vor deinen Korrekturen von eben.</string>
+    <string name="yes">Ja</string>
+    <string name="no">Nein</string>
     <string name="delete_piece">Stück löschen</string>
     <string name="loop_pick_first">Tippe auf den ersten Takt der Schleife.</string>
     <string name="loop_pick_last">Jetzt auf den letzten Takt tippen.</string>
@@ -96,10 +91,6 @@
     <string name="note_64th">Vierundsechzigstel</string>
     <string name="note_128th">Hundertachtundzwanzigstel</string>
     <string name="note_breve">Doppelganze</string>
-    <plurals name="chord_notes">
-        <item quantity="one">Akkord mit %d Ton</item>
-        <item quantity="other">Akkord mit %d Tönen</item>
-    </plurals>
     <string name="right_hand_lower">rechte Hand</string>
     <string name="left_hand_lower">linke Hand</string>
     <string name="step_up">Einen Ton höher</string>
@@ -110,21 +101,20 @@
     <string name="dotted">Punktiert</string>
     <string name="insert_note">Note einsetzen</string>
     <string name="add_note">Ton dazu</string>
-    <string name="remove_note">Ton weg</string>
-    <string name="make_rest">Zur Pause machen</string>
     <string name="accent">Akzent</string>
     <string name="tie">Haltebogen</string>
     <string name="undo">Rückgängig</string>
     <string name="octave_up">Eine Oktave höher</string>
     <string name="octave_down">Eine Oktave tiefer</string>
-    <string name="move_earlier">Früher</string>
-    <string name="move_later">Später</string>
+    <string name="move_earlier">Mit voriger tauschen</string>
+    <string name="move_later">Mit nächster tauschen</string>
     <string name="other_hand">Andere Hand</string>
     <string name="other_staff">Andere Notenzeile</string>
-    <string name="edit_hint">Note gedrückt halten und nach oben oder unten ziehen ändert die Tonhöhe. Auf einer leeren Stelle im System gedrückt halten setzt dort eine Note.</string>
+    <string name="edit_hint">Andere Note ändern: einfach antippen. Gedrückt halten und ziehen ändert die Tonhöhe. Auf einer leeren Stelle im System gedrückt halten setzt dort eine Note. Kurz auf eine leere Stelle tippen setzt den Zeitbalken: Von dort hörst du zur Probe.</string>
     <string name="redo">Wiederholen</string>
     <string name="measure_missing">%1$s: %2$s fehlt</string>
     <string name="measure_extra">%1$s: %2$s zu viel</string>
+    <string name="measure_fits">Der Takt geht auf</string>
     <string name="pedal_down">Pedal treten</string>
     <string name="pedal_up">Pedal lösen</string>
 
@@ -167,7 +157,7 @@
     <!-- NoteScan Pro -->
     <string name="pro_lead">Einmaliger Kauf, kein Abo. Fotografieren, Abspielen und Korrigieren bleiben kostenlos.</string>
     <string name="pro_f_pages">Mehrere Seiten am Stück und PDF-Dateien</string>
-    <string name="pro_f_hands">Eine Hand stumm schalten</string>
+    <string name="pro_f_hands">Einzelne Hände oder Stimmen stumm schalten</string>
     <string name="pro_f_loop">Takte in Schleife spielen</string>
     <string name="pro_f_tempo">Tempo ändern, Metronom</string>
     <string name="export_midi_desc">MIDI-Datei (.mid) für Musikprogramme: eine Spur je Hand, im eingestellten Tempo.</string>
@@ -218,6 +208,7 @@
     <string name="transpose">Transponieren</string>
     <string name="written_for">Notiert für …</string>
     <string name="written_for_key">Notiert für %1$s</string>
+    <string name="sounds_as">%1$s klingt als %2$s</string>
     <string name="as_written">Klingt wie notiert</string>
     <string name="written_for_desc">Die Noten bleiben, wie sie sind, nur der Klang ändert sich: Ein notiertes C klingt wie der gewählte Ton.</string>
     <string name="all_voices">Alle Stimmen</string>
@@ -233,8 +224,8 @@
         <item quantity="one">%s Cent</item>
         <item quantity="other">%s Cent</item>
     </plurals>
-    <string name="higher">Höher</string>
-    <string name="lower">Tiefer</string>
+    <string name="higher">höher</string>
+    <string name="lower">tiefer</string>
     <string name="apply">Übernehmen</string>
     <string name="count_in">Einen Takt vorzählen</string>
     <string name="backup">Stücke sichern</string>
@@ -302,7 +293,7 @@
     <string name="accompaniment_broken">Zerlegte Akkorde</string>
     <string name="accompaniment_full">Ganze Akkorde</string>
     <string name="accompaniment_desc">Das gewählte Instrument und ein Bass spielen die Akkorde mit, die auf dem Blatt stehen. Fehlen sie, nimmt die App passende aus den Noten.</string>
-    <string name="pro_f_sound">26 Instrumente, Begleitung aus den Akkorden</string>
+    <string name="pro_f_sound">28 Instrumente, Begleitung aus den Akkorden</string>
     <string name="pro_f_chords">Liedtext mit Akkorden als Akkordblatt</string>
     <string name="lic_guitar_title">Gitarren- und Bassklang</string>
     <string name="lic_guitar">Meta-open-sound von Meta, CC0 1.0. Für die App ausgewählt, gekürzt und in der Lautstärke angeglichen.</string>
@@ -324,15 +315,54 @@
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">de</string>
     <string name="note_names">Notennamen</string>
-    <string name="show_note_names">Notennamen einblenden</string>
-    <string name="hide_note_names">Notennamen ausblenden</string>
+    <string name="h_or_b">H oder B</string>
+    <string name="h_local">H (deutsch)</string>
+    <string name="b_world">B (international)</string>
+    <string name="photo_brighten">Foto aufhellen</string>
     <string name="send_listen">Zum Anhören verschicken</string>
     <string name="send_listen_desc">Verschickt das Stück so, wie du es gerade hörst: mit deinen Stimmen, Instrumenten und deinem Tempo.</string>
     <string name="kind_video">Video</string>
     <string name="kind_audio">Nur Ton</string>
-    <string name="kind_video_desc">Für WhatsApp und andere Messenger: lässt sich dort direkt abspielen. Zu sehen ist eine Karte mit dem Titel.</string>
+    <string name="kind_video_desc">Für WhatsApp und andere Messenger: lässt sich dort direkt abspielen. Zu sehen ist, wie die Töne auf eine Klaviatur fallen.</string>
     <string name="kind_audio_desc">Tondatei (M4A) zum Üben oder für Musik-Apps.</string>
     <string name="made_with">Erstellt mit NoteScan für Android: %1$s</string>
     <string name="bar_n">Takt %1$d</string>
     <string name="bars_from_to">Takte %1$d–%2$d</string>
+    <string name="play_octave_lower">Eine Oktave tiefer abspielen</string>
+    <string name="annotations">Notizen</string>
+    <string name="edit_notes">Noten korrigieren</string>
+    <string name="edit_tip">Stimmt eine Note nicht? Halte sie gedrückt, dann kannst du sie ändern.</string>
+    <string name="all_tones">Alle</string>
+    <string name="delete_rest">Pause löschen</string>
+    <string name="delete_chord">Akkord löschen</string>
+    <string name="delete_tone">%1$s löschen</string>
+    <string name="sec_pitch">Tonhöhe</string>
+    <string name="octave">Oktave</string>
+    <string name="sec_value">Notenwert</string>
+    <string name="sec_value_rest">Pausenwert</string>
+    <string name="triplet">Triole</string>
+    <string name="triplet_no">Eine Triole braucht drei gleiche Notenwerte hintereinander.</string>
+    <string name="sec_ties">Bögen</string>
+    <string name="tie_next">Haltebogen danach</string>
+    <string name="tie_prev">Haltebogen davor</string>
+    <string name="tie_no">Direkt danach steht nicht derselbe Ton, deshalb geht hier kein Haltebogen.</string>
+    <string name="slur">Bindebogen</string>
+    <string name="slur_pick">Tippe jetzt die letzte Note des Bindebogens an.</string>
+    <string name="sec_marks">Zeichen</string>
+    <string name="staccato">Staccato</string>
+    <string name="tenuto">Tenuto</string>
+    <string name="fermata">Fermate</string>
+    <string name="trill">Triller</string>
+    <string name="arpeggio">Arpeggio</string>
+    <string name="sec_finger">Fingersatz</string>
+    <string name="sec_pedal">Haltepedal</string>
+    <string name="sec_place">Reihenfolge und System</string>
+    <string name="note_after">Note dahinter</string>
+    <string name="keys_hint">Tippe auf die Tasten: Jeder Tipp nimmt einen Ton dazu oder wieder weg.</string>
+    <string name="acc_double_flat">Doppelt erniedrigt</string>
+    <string name="acc_double_sharp">Doppelt erhöht</string>
+    <string name="note_prev">Vorige Note</string>
+    <string name="note_next">Nächste Note</string>
+    <string name="sec_value_chord">Notenwert (ganzer Akkord)</string>
+    <string name="pedal_no">Das Haltepedal ist hier nicht getreten.</string>
 </resources>

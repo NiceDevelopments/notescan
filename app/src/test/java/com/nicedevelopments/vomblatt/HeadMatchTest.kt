@@ -26,7 +26,7 @@ class HeadMatchTest {
             val s = staffs.getJSONObject(i); val b = s.getJSONArray("box").floats()
             val lines = s.getJSONArray("lines").let { a -> (0 until a.length()).map { a.getJSONArray(it).floats() } }
             val ys = lines.map { l -> l.filterIndexed { k, _ -> k % 2 == 1 }.average().toFloat() }
-            SystemGeom(ys[0], ys[4], if (ys.size >= 10) ys[5] else ys[4], ys.last(), b[0], b[2], (ys[4] - ys[0]) / 4, lines[0])
+            SystemGeom(ys[0], ys[4], if (ys.size >= 10) ys[5] else ys[4], ys.last(), b[0], b[2], (ys[4] - ys[0]) / 4, lines[0], s.optJSONArray("bars")?.floats() ?: FloatArray(0))
         }
         val heads = o.getJSONArray("notes").floats()
         val raw = File(dir, "$name.musicxml").inputStream().use { MusicXml.parse(it, name) }
@@ -63,6 +63,24 @@ class HeadMatchTest {
         p.placed.measures.forEachIndexed { mi, m ->
             fun x(staff: Int) = m.chords.first { it.staff == staff && it.start == 0 }.notes.first().imgX!!
             assertEquals("Takt ${mi + 1}", x(0), x(1), 1.6f * p.systems[0].ls)
+        }
+    }
+
+    /** Chorsatz auf zwei Systemen ohne geschweifte Klammer: homr führt sie einzeln, der Bass landete auf den Köpfen des Soprans. */
+    @Test fun choirWithoutBrace() {
+        for (pair in listOf(false, true)) {
+            val p = page("chor_zwei_systeme")
+            assertEquals(4, p.systems.size)
+            val (systems, index) = SystemGeom.paired(p.placed, p.systems)
+            assertEquals(2, systems.size); assertEquals(listOf(0, 0, 1, 1), index)
+            val placed = if (pair) HeadMatch.place(p.placed, p.heads, systems) else p.placed
+            placed.measures.forEachIndexed { mi, m ->
+                val g = systems[if (mi < 8) 0 else 1]
+                for (c in m.chords) for (n in c.notes) {
+                    val mid = (if (c.staff == 0) g.top0 + g.bot0 else g.top1 + g.bot1) / 2
+                    assertTrue("Takt ${mi + 1}, System ${c.staff}: ${n.imgY}", kotlin.math.abs(n.imgY!! - mid) < 6 * g.ls)
+                }
+            }
         }
     }
 }

@@ -1,0 +1,4 @@
+• Corregir notas: menú nuevo y más claro, con un pequeño teclado.
+• Las piezas antiguas se abren al instante.
+• El vídeo para enviar muestra notas que caen y teclas que se iluminan.
+• Más fácil de usar en pantallas pequeñas.

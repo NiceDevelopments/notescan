@@ -76,8 +76,12 @@ internal fun tunedExamples(s: Shift?): String = TUNINGS.firstOrNull { it.first =
 @Composable
 private fun tone(s: Shift?) = noteLabel(s?.tone ?: Pitch(0, 5, 0))
 
+/** Wie [tone], aber auf Deutsch „B♭“ statt „B“: in der kurzen Zeile ist kein Platz für eine Erklärung, und mit ♭ ist es nie ein H. */
+@Composable
+private fun clearTone(s: Shift?): String = if (s?.tone?.let { it.step == 6 && it.alter == -1 && worldLabel(it).isNotEmpty() } == true) "B♭" else tone(s)
+
 /**
- * Was die App über die Stimmung erkannt hat, sichtbar über den Noten (Gideon 31.12.2026): „B♭ Trompete · Notiert für B“. Antippen führt zur
+ * Was die App über die Stimmung erkannt hat, sichtbar über den Noten (Gideon 31.12.2026): „B♭ Trompete · C klingt als B♭“. Antippen führt zur
  * Auswahl, dort lässt es sich ändern oder abschalten. Danach bleibt die Zeile stehen, solange der gelesene Name etwas anderes sagt.
  * [mine]: In den Einstellungen ist ein Instrument gewählt. Reine Oktaven (Gitarre, Kontrabass) sind keine Nachricht wert.
  */
@@ -91,13 +95,17 @@ internal fun WrittenForChip(score: Score, modifier: Modifier = Modifier, mine: B
         // Wer ein Instrument eingestellt hat, sieht auch, dass es hier nicht gilt, und kann es mit einem Tipp ändern
         tuned.isEmpty() && mine && name.isEmpty() && lines.size <= 1
     if (!com.nicedevelopments.vomblatt.model.PartNames.tunable(score) || tuned.isEmpty() && !off) return
-    val what = if (off) stringResource(R.string.as_written) else stringResource(R.string.written_for_key, tuned.map { tone(it) }.distinct().joinToString(", "))
+    val what = if (off) stringResource(R.string.as_written) else {
+        val tones = tuned.map { clearTone(it) }.distinct()
+        // „Notiert für B“ ließ offen, was gemeint ist (Gideon 01.01.2027); bei mehreren Stimmungen bleibt es bei der Aufzählung
+        if (tones.size == 1) stringResource(R.string.sounds_as, tone(null), tones[0]) else stringResource(R.string.written_for_key, tones.joinToString(", "))
+    }
     Row(
         modifier.clip(RoundedCornerShape(12.dp)).background(ink.raised).clickable(role = Role.Button, onClickLabel = stringResource(R.string.written_for), onClick = onClick)
             .heightIn(min = 40.dp).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (name.isEmpty()) what else "$name · $what", style = Type.label, color = ink.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(if (name.isEmpty()) what else "${MusicNames.instrument(name)} · $what", style = Type.label, color = ink.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Icon(Icons.Outlined.KeyboardArrowDown, null, tint = ink.ink2, modifier = Modifier.padding(start = 4.dp).size(20.dp))
     }
 }
@@ -171,7 +179,10 @@ internal fun MyInstrumentDialog(mine: Shift?, onClose: () -> Unit, onPick: (Shif
         title = { Text(stringResource(R.string.set_my_instrument), style = Type.item) },
         text = {
             ScrollList(Modifier.selectableGroup()) {
-                Text(stringResource(R.string.set_my_instrument_why, tone(null), tone(Shift(-2, -1))), style = Type.body, color = ink.ink2)
+                Text(
+                    // mit selbst gewählter Schreibweise ist nichts mehr zu erklären
+                    stringResource(R.string.set_my_instrument_why, tone(null), tone(Shift(-2, -1))).let { if (MusicNames.useH == null) it else it.replace(" (international B♭)", "") },
+                    style = Type.body, color = ink.ink2)
                 Spacer(Modifier.height(14.dp))
                 for (s in MY_TUNINGS) TuningRow(
                     s?.let { tunedInstrument(it) } ?: stringResource(R.string.off), if (s == null) stringResource(R.string.as_written) else tunedExamples(s), s == mine,

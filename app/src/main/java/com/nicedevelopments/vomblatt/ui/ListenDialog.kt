@@ -57,7 +57,8 @@ private const val APP_LINK = "https://cutt.ly/notescan"
 
 /**
  * Stück zum Anhören verschicken (Pro, Gideon 31.12.2026): genau das, was man gerade hört. [heard]: welche Stimmen und Takte, leer = alles.
- * Als Video mit einer schlichten Karte, weil WhatsApp bei reinen Tondateien den mitgeschickten Text weglässt; auf Wunsch nur der Ton.
+ * Als Video ([ListenVideo]), weil WhatsApp bei reinen Tondateien den mitgeschickten Text weglässt; auf Wunsch nur der Ton. Dort steht der Name
+ * der App deshalb wenigstens im Dateinamen.
  */
 @Composable
 fun ListenDialog(engine: PianoEngine, title: String, heard: String, onClose: () -> Unit) {
@@ -68,9 +69,10 @@ fun ListenDialog(engine: PianoEngine, title: String, heard: String, onClose: () 
     var job by remember { mutableStateOf<Job?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
     val busy = job != null
+    val shown by androidx.compose.animation.core.animateFloatAsState(progress, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.LinearEasing), label = "Fortschritt")
     val video = kind == 0
     val mime = if (video) "video/mp4" else "audio/mp4"
-    val name = MidiFile.fileName(listOf(title, heard).filter { it.isNotEmpty() }.joinToString(" - ")).removeSuffix(".mid") + if (video) ".mp4" else ".m4a"
+    val name = MidiFile.fileName(listOf(title, heard).filter { it.isNotEmpty() }.joinToString(" - ") + " - NoteScan").removeSuffix(".mid") + if (video) ".mp4" else ".m4a"
     val message = stringResource(R.string.made_with, APP_LINK)
 
     fun run(use: suspend (File) -> Unit) {
@@ -83,9 +85,14 @@ fun ListenDialog(engine: PianoEngine, title: String, heard: String, onClose: () 
                     val out = SoundFile()
                     try {
                         val t0 = System.nanoTime()
-                        engine.record(context, { isActive }, { progress = it }, out::add)
+                        val share = if (video) 0.3f else 1f   // die Bilder brauchen länger als der Ton
+                        val tones = engine.record(context, { isActive }, { progress = it * share }, out::add)
                         val t1 = System.nanoTime()
-                        if (isActive) out.write(f, if (video) card(context, title, heard) else null) { isActive }
+                        val film = if (!video || !isActive) null
+                            // Schlagzeug allein hat keine Tasten: dann bleibt es beim Standbild
+                            else if (tones.isEmpty()) card(context, title, heard).let { SoundFile.Film(it.width, it.height, 5, false) { _ -> it } }
+                            else ListenVideo(context, title, heard, tones).let { SoundFile.Film(ListenVideo.WIDTH, ListenVideo.HEIGHT, 30, true, it::frame) }
+                        if (isActive) out.write(f, film, { progress = share + (1 - share) * it }) { isActive }
                         if (com.nicedevelopments.vomblatt.BuildConfig.DEBUG) Log.d("VomBlatt", "Zum Anhören: Ton %.1f s, Datei %.1f s, %d KB".format((t1 - t0) / 1e9, (System.nanoTime() - t1) / 1e9, f.length() / 1024))
                     } finally { out.close() }
                     f
@@ -120,7 +127,7 @@ fun ListenDialog(engine: PianoEngine, title: String, heard: String, onClose: () 
                 Text(stringResource(if (video) R.string.kind_video_desc else R.string.kind_audio_desc), style = Type.body, color = ink.ink2)
                 Spacer(Modifier.height(14.dp))
                 // Platz bleibt immer frei, damit der Dialog beim Rechnen nicht springt
-                if (busy) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().height(4.dp), color = ink.accent, trackColor = ink.line) else Spacer(Modifier.height(4.dp))
+                if (busy) LinearProgressIndicator({ shown }, Modifier.fillMaxWidth().height(4.dp), color = ink.accent, trackColor = ink.line, drawStopIndicator = {}) else Spacer(Modifier.height(4.dp))
             }
         },
         confirmButton = { TextButton({ run { shareFile(context, it, mime, message) } }, enabled = !busy) { Text(stringResource(R.string.share)) } },
@@ -131,7 +138,7 @@ fun ListenDialog(engine: PianoEngine, title: String, heard: String, onClose: () 
     )
 }
 
-/** Standbild des Videos: Titel, darunter die Stimme, unten das Logo. Kein Notenbild – das Blatt ist oft geschützt. */
+/** Standbild, wenn es keine Tasten zu zeigen gibt: Titel, darunter die Stimme, unten das Logo. Kein Notenbild – das Blatt ist oft geschützt. */
 internal fun card(context: Context, title: String, heard: String): Bitmap {
     val size = 720; val side = 64
     val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)

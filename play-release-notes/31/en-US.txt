@@ -1,0 +1,4 @@
+• Correcting notes: a new, clearer menu with a small keyboard.
+• Older pieces open right away.
+• The video you send now shows falling notes and glowing keys.
+• Easier to use on small screens.

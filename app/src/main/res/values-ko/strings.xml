@@ -11,10 +11,6 @@
     <string name="more_apps">Nice Developments의 다른 앱</string>
     <string name="app_harmonichords_desc">노래를 열고 재생하면서 코드를 따라가세요.</string>
     <string name="see_in_store">Google Play에서 보기</string>
-    <string name="library_empty_count">아직 곡이 없습니다</string>
-    <plurals name="pieces">
-        <item quantity="other">%d곡</item>
-    </plurals>
     <string name="menu_open_pdf">PDF 파일 열기</string>
     <string name="menu_open_musicxml">MusicXML 파일 열기</string>
     <string name="take_photo">악보 촬영</string>
@@ -48,10 +44,10 @@
     <string name="discard_edits">수정 내용 버리기</string>
     <string name="discard_body">이 곡의 모든 수정이 취소됩니다. 음표, 운지, 코드 기호가 인식 직후 상태로 돌아갑니다.</string>
     <string name="discard">버리기</string>
-    <string name="show_original_photo">원본 사진 보기</string>
-    <string name="brighten_photo">사진 밝게</string>
-    <string name="hide_annotations">메모 숨기기</string>
-    <string name="show_annotations">메모 표시</string>
+    <string name="save_changes">변경 사항을 저장할까요?</string>
+    <string name="save_changes_note">‘아니요’를 선택하면 방금 수정하기 전의 상태로 돌아갑니다.</string>
+    <string name="yes">예</string>
+    <string name="no">아니요</string>
     <string name="delete_piece">곡 삭제</string>
     <string name="loop_pick_first">반복할 첫 마디를 탭하세요.</string>
     <string name="loop_pick_last">이제 마지막 마디를 탭하세요.</string>
@@ -89,9 +85,6 @@
     <string name="note_64th">64분음표</string>
     <string name="note_128th">128분음표</string>
     <string name="note_breve">겹온음표</string>
-    <plurals name="chord_notes">
-        <item quantity="other">%d음 화음</item>
-    </plurals>
     <string name="right_hand_lower">오른손</string>
     <string name="left_hand_lower">왼손</string>
     <string name="step_up">한 단계 위로</string>
@@ -102,21 +95,20 @@
     <string name="dotted">점음표</string>
     <string name="insert_note">음표 삽입</string>
     <string name="add_note">음 추가</string>
-    <string name="remove_note">음 제거</string>
-    <string name="make_rest">쉼표로 바꾸기</string>
     <string name="accent">악센트</string>
     <string name="tie">붙임줄</string>
     <string name="undo">실행 취소</string>
     <string name="octave_up">한 옥타브 위</string>
     <string name="octave_down">한 옥타브 아래</string>
-    <string name="move_earlier">앞으로</string>
-    <string name="move_later">뒤로</string>
+    <string name="move_earlier">앞 음표와 바꾸기</string>
+    <string name="move_later">뒤 음표와 바꾸기</string>
     <string name="other_hand">다른 손</string>
     <string name="other_staff">다른 오선</string>
-    <string name="edit_hint">음표를 길게 누른 채 위아래로 밀면 음높이가 바뀝니다. 오선의 빈 곳을 길게 누르면 그곳에 음표가 추가됩니다.</string>
+    <string name="edit_hint">다른 음표를 바꾸려면 그 음표를 탭하세요. 음표를 길게 누른 채 위아래로 움직이면 높이가 바뀝니다. 보표의 빈 곳을 길게 누르면 그 자리에 음표가 들어갑니다. 빈 곳을 짧게 탭하면 그 자리부터 들을 수 있습니다.</string>
     <string name="redo">다시 실행</string>
     <string name="measure_missing">%1$s: %2$s 부족</string>
     <string name="measure_extra">%1$s: %2$s 초과</string>
+    <string name="measure_fits">마디의 박자가 맞습니다</string>
     <string name="pedal_down">페달 밟기</string>
     <string name="pedal_up">페달 떼기</string>
     <string name="photographed_sheet">촬영한 악보</string>
@@ -155,7 +147,7 @@
     <!-- NoteScan Pro -->
     <string name="pro_lead">한 번만 구매하면 되고 구독이 아닙니다. 스캔, 재생, 수정은 계속 무료입니다.</string>
     <string name="pro_f_pages">여러 페이지 연속 촬영과 PDF 파일</string>
-    <string name="pro_f_hands">한 손 음소거</string>
+    <string name="pro_f_hands">한 손이나 성부별로 음소거</string>
     <string name="pro_f_loop">마디 반복 재생</string>
     <string name="pro_f_tempo">템포 변경, 메트로놈</string>
     <string name="export_midi_desc">음악 프로그램용 MIDI 파일(.mid): 손마다 트랙 하나, 설정한 템포로 저장됩니다.</string>
@@ -204,6 +196,7 @@
     <string name="transpose">조옮김</string>
     <string name="written_for">기보 조성…</string>
     <string name="written_for_key">기보 조성: %1$s</string>
+    <string name="sounds_as">기보음 %1$s = 실음 %2$s</string>
     <string name="as_written">적힌 대로 울림</string>
     <string name="written_for_desc">음표는 그대로이고 소리만 바뀝니다. 악보의 C가 선택한 음으로 울립니다.</string>
     <string name="all_voices">모든 성부</string>
@@ -287,7 +280,7 @@
     <string name="accompaniment_broken">분산화음</string>
     <string name="accompaniment_full">전체 화음</string>
     <string name="accompaniment_desc">선택한 악기와 베이스가 악보에 인쇄된 코드를 함께 연주합니다. 코드가 없으면 앱이 음표에서 알맞은 코드를 찾습니다.</string>
-    <string name="pro_f_sound">26가지 악기, 코드에 따른 반주</string>
+    <string name="pro_f_sound">28가지 악기, 코드에 따른 반주</string>
     <string name="pro_f_chords">코드가 있는 가사 악보</string>
     <string name="lic_guitar_title">기타 및 베이스 음색</string>
     <string name="lic_guitar">Meta-open-sound(Meta, CC0 1.0). 앱에 맞게 선별하고 줄였으며 음량을 맞췄습니다.</string>
@@ -309,15 +302,54 @@
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">ko</string>
     <string name="note_names">계이름</string>
-    <string name="show_note_names">계이름 표시</string>
-    <string name="hide_note_names">계이름 숨기기</string>
+    <string name="h_or_b">H 또는 B</string>
+    <string name="h_local">H (독일식)</string>
+    <string name="b_world">B (국제식)</string>
+    <string name="photo_brighten">사진 밝게 하기</string>
     <string name="send_listen">들을 수 있게 보내기</string>
     <string name="send_listen_desc">지금 들리는 그대로 곡을 보냅니다. 설정한 성부, 악기, 템포가 그대로 담깁니다.</string>
     <string name="kind_video">동영상</string>
     <string name="kind_audio">소리만</string>
-    <string name="kind_video_desc">WhatsApp 등 메신저용: 채팅에서 바로 재생되며 제목 카드가 표시됩니다.</string>
+    <string name="kind_video_desc">WhatsApp 등 메신저용: 채팅에서 바로 재생되며 음이 건반 위로 떨어지는 모습이 보입니다.</string>
     <string name="kind_audio_desc">연습이나 음악 앱용 오디오 파일(M4A)입니다.</string>
     <string name="made_with">Android용 NoteScan으로 제작: %1$s</string>
     <string name="bar_n">%1$d마디</string>
     <string name="bars_from_to">%1$d–%2$d마디</string>
+    <string name="play_octave_lower">한 옥타브 아래로 재생</string>
+    <string name="annotations">메모</string>
+    <string name="edit_notes">음표 고치기</string>
+    <string name="edit_tip">틀린 음표가 있나요? 길게 누르면 바꿀 수 있습니다.</string>
+    <string name="all_tones">모두</string>
+    <string name="delete_rest">쉼표 삭제</string>
+    <string name="delete_chord">화음 삭제</string>
+    <string name="delete_tone">%1$s 삭제</string>
+    <string name="sec_pitch">음높이</string>
+    <string name="octave">옥타브</string>
+    <string name="sec_value">음표 길이</string>
+    <string name="sec_value_rest">쉼표 길이</string>
+    <string name="triplet">셋잇단음표</string>
+    <string name="triplet_no">셋잇단음표를 만들려면 길이가 같은 음표 세 개가 이어져야 합니다.</string>
+    <string name="sec_ties">붙임줄과 이음줄</string>
+    <string name="tie_next">다음 음과 붙임줄</string>
+    <string name="tie_prev">앞 음과 붙임줄</string>
+    <string name="tie_no">다음 음표의 높이가 달라서 여기에는 붙임줄을 넣을 수 없습니다.</string>
+    <string name="slur">이음줄</string>
+    <string name="slur_pick">이제 이음줄의 마지막 음표를 탭하세요.</string>
+    <string name="sec_marks">기호</string>
+    <string name="staccato">스타카토</string>
+    <string name="tenuto">테누토</string>
+    <string name="fermata">페르마타</string>
+    <string name="trill">트릴</string>
+    <string name="arpeggio">아르페지오</string>
+    <string name="sec_finger">손가락 번호</string>
+    <string name="sec_pedal">서스테인 페달</string>
+    <string name="sec_place">순서와 보표</string>
+    <string name="note_after">뒤에 음표 추가</string>
+    <string name="keys_hint">건반을 탭하면 음이 더해지거나 빠집니다.</string>
+    <string name="acc_double_flat">겹내림</string>
+    <string name="acc_double_sharp">겹올림</string>
+    <string name="note_prev">이전 음표</string>
+    <string name="note_next">다음 음표</string>
+    <string name="sec_value_chord">음표 길이(화음 전체)</string>
+    <string name="pedal_no">여기서는 페달이 밟혀 있지 않습니다.</string>
 </resources>

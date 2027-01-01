@@ -1,6 +1,8 @@
 package com.nicedevelopments.vomblatt.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.nicedevelopments.vomblatt.R
 import com.nicedevelopments.vomblatt.model.NoteType
@@ -12,6 +14,43 @@ import com.nicedevelopments.vomblatt.model.Pitch
  * Buchstaben mit ♯/♭. Die Daten hier statt in strings.xml, weil es Regeln sind, keine Sätze.
  */
 object MusicNames {
+    /**
+     * Von Hand gewählte Schreibweise (Gideon 01.01.2027): true = H und B, false = international B und B♭, null = nicht gewählt, dann gilt die
+     * Landessitte und auf Deutsch steht das internationale Zeichen dabei. Gilt nur in Sprachen, die H schreiben ([choice]).
+     */
+    var useH: Boolean? by androidx.compose.runtime.mutableStateOf(null)
+        internal set
+
+    /** Gibt es in dieser Sprache etwas zu wählen? */
+    fun choice(lang: String) = lang in GERMANIC
+
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("app", android.content.Context.MODE_PRIVATE)
+    fun load(c: android.content.Context) {
+        useH = if (choice(c.getString(R.string.ui_language)) && prefs(c).contains("noteH")) prefs(c).getBoolean("noteH", true) else null
+    }
+    fun choose(c: android.content.Context, h: Boolean) { prefs(c).edit().putBoolean("noteH", h).apply(); useH = h }
+
+    /** Akkordsymbole in der gewählten Schreibweise, nur zum Anzeigen; ohne Wahl bleiben sie, wie sie gedruckt sind. */
+    fun chords(s: com.nicedevelopments.vomblatt.model.Score): com.nicedevelopments.vomblatt.model.Score {
+        val h = useH ?: return s
+        return s.copy(
+            chordSymbols = com.nicedevelopments.vomblatt.model.Transpose.spelled(s.chordSymbols, h),
+            ensemble = s.ensemble?.let { e -> e.copy(lines = e.lines.map { it.copy(name = instrument(it.name)) }) },
+        )
+    }
+
+    private val TUNED_B = Regex("(?<![\\p{L}♭])(?:B(?:b|♭|[- ]?[Ff]lat)?|H)(?![\\p{L}♭♯#.])")
+
+    /**
+     * Gedruckter Instrumentname in der gewählten Schreibweise, nur zum Anzeigen: „B♭ Trompete“ heißt mit H „B Trompete“, „Horn in H“ mit B „Horn in B“.
+     * Gelesen und transponiert wird immer nach dem gedruckten Namen. Ohne Wahl bleibt er, wie er auf dem Blatt steht.
+     */
+    fun instrument(name: String): String {
+        val h = useH ?: return name
+        val alter = com.nicedevelopments.vomblatt.model.PartNames.bTuning(name) ?: return name
+        return TUNED_B.find(name)?.let { name.replaceRange(it.range, if (alter == 0) (if (h) "H" else "B") else if (h) "B" else "B♭") } ?: name
+    }
+
     /** Dur-Tonarten von 7 ♭ bis 7 ♯ als (Stammton 0–6, Vorzeichen). */
     private val KEYS = arrayOf(0 to -1, 4 to -1, 1 to -1, 5 to -1, 2 to -1, 6 to -1, 3 to 0, 0 to 0, 4 to 0, 1 to 0, 5 to 0, 2 to 0, 6 to 0, 3 to 1, 0 to 1)
 
@@ -38,6 +77,7 @@ object MusicNames {
 
     /** Deutsche Schreibweise (Fis, Es, As, B, H); Schwedisch verdoppelt das s (Fiss, Ess, Ass). */
     private fun germanic(step: Int, alter: Int, lang: String): String {
+        if (step == 6 && useH == false) return "B" + accSymbol(alter)
         val base = "CDEFGAH"[step].toString()
         if (step == 6 && alter == -1) return "B"
         val acc = when (alter) {
@@ -83,7 +123,7 @@ object MusicNames {
     }
 
     /** Deutsch: B und H verwechselt man leicht mit dem internationalen B, deshalb steht es dabei (Gideon, 31.12.2026): „ (int. B♭)“, „ (int. B)“, sonst leer. */
-    fun world(p: Pitch, lang: String): String = if (lang == "de" && p.step == 6 && p.alter in -1..0) " (int. ${note(p, "en")})" else ""
+    fun world(p: Pitch, lang: String): String = if (useH == null && lang == "de" && p.step == 6 && p.alter in -1..0) " (int. ${note(p, "en")})" else ""
 
     fun key(fifths: Int, lang: String, minor: Boolean = false): String {
         if (minor) return minorKey(fifths, lang)

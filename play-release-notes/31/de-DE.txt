@@ -1,0 +1,5 @@
+• Noten korrigieren: neues, übersichtliches Menü mit kleiner Klaviatur.
+• Ältere Stücke öffnen sofort.
+• Das Video zum Verschicken zeigt jetzt fallende Töne und leuchtende Tasten.
+• Neu in den Einstellungen: H oder B.
+• Leichter zu bedienen auf kleinen Bildschirmen.

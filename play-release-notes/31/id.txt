@@ -1,0 +1,4 @@
+• Mengoreksi not: menu baru yang lebih jelas dengan keyboard kecil.
+• Lagu lama langsung terbuka.
+• Video yang dikirim kini menampilkan nada berjatuhan dan tuts menyala.
+• Lebih mudah digunakan di layar kecil.

@@ -112,7 +112,8 @@ class Library(context: Context) {
         PlayState(
             if (o.has("tempo")) o.getInt("tempo") else null, o.optBoolean("right", true), o.optBoolean("left", true), o.optBoolean("voice", true),
             com.nicedevelopments.vomblatt.model.Sounds(sound("rightSound") ?: piano, sound("leftSound") ?: piano, sound("voiceSound") ?: piano, sound("band"), o.optBoolean("bandFull"),
-                o.optJSONObject("parts")?.let { p -> p.keys().asSequence().mapNotNull { k -> com.nicedevelopments.vomblatt.model.Instrument.entries.firstOrNull { it.folder == p.optString(k) }?.let { i -> k.toInt() to i } }.toMap() } ?: emptyMap()),
+                o.optJSONObject("parts")?.let { p -> p.keys().asSequence().mapNotNull { k -> com.nicedevelopments.vomblatt.model.Instrument.entries.firstOrNull { it.folder == p.optString(k) }?.let { i -> k.toInt() to i } }.toMap() } ?: emptyMap(),
+                o.optJSONArray("lower")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet()),
             o.optJSONArray("muted")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
             o.optInt("tuning").coerceIn(-com.nicedevelopments.vomblatt.model.Sounds.MAX_TUNING, com.nicedevelopments.vomblatt.model.Sounds.MAX_TUNING),
         )
@@ -125,6 +126,7 @@ class Library(context: Context) {
                     val s = st.sounds
                     put("rightSound", s.right.folder); put("leftSound", s.left.folder); put("voiceSound", s.voice.folder); s.band?.let { put("band", it.folder) }; put("bandFull", s.bandFull)
                     if (s.parts.isNotEmpty()) put("parts", JSONObject().apply { for ((k, i) in s.parts) put("$k", i.folder) })
+                    if (s.lower.isNotEmpty()) put("lower", org.json.JSONArray(s.lower.toList()))
                     if (st.tuning != 0) put("tuning", st.tuning)
                     if (st.muted.isNotEmpty()) put("muted", org.json.JSONArray(st.muted.toList()))
                 }.toString())
@@ -150,7 +152,8 @@ class Library(context: Context) {
         }.getOrNull()
     }
 
-    fun loadScore(info: PieceInfo): Score = checkOrnamentsLater(info, readTextLater(info, loadStored(info))).also { keyLater(info, it) }
+    /** Das Stück, wie es gespeichert ist – ohne auf die Texterkennung zu warten (siehe [readTextLater]). */
+    fun loadScore(info: PieceInfo): Score = com.nicedevelopments.vomblatt.model.PhotoMarks.withoutVoltaDigits(checkOrnamentsLater(info, loadStored(info))).also { keyLater(info, it) }
 
     /** Ältere Stücke: Tonart in meta.json nachziehen (seit 29.11. auch Moll – „a-Moll“ statt „C-Dur“). */
     private fun keyLater(info: PieceInfo, score: Score) {
@@ -165,7 +168,7 @@ class Library(context: Context) {
     private fun checkOrnamentsLater(info: PieceInfo, score: Score): Score {
         val metaFile = File(info.dir, "meta.json")
         val meta = runCatching { JSONObject(metaFile.readText()) }.getOrNull() ?: return score
-        if (meta.optInt("ornCheck") >= 1) return score
+        if (meta.optInt("ornCheck") >= 1) return pairLater(info, score, meta, metaFile)
         val notes = File(info.dir, "notes.png")
         val result = if (notes.exists() && info.layout.exists()) runCatching {
             val systems = Overlay.parse(info.layout.readText()).systems()
@@ -173,6 +176,37 @@ class Library(context: Context) {
         }.onFailure { android.util.Log.w("VomBlatt", "Zeichen prüfen", it) }.getOrNull() ?: score else score
         meta.put("ornCheck", 1)
         metaFile.put(meta.toString())
+        if (result !== score) File(info.dir, "score.json").put(ScoreJson.write(result))
+        return result
+    }
+
+    /**
+     * Bis 0.1.29 lagen bei Chorsätzen auf zwei Systemen die Noten des unteren im Foto auf den Köpfen des oberen ([SystemGeom.paired]):
+     * einmalig nachholen. Töne und Korrekturen bleiben, nur die Lage im Foto ändert sich.
+     */
+    private fun pairLater(info: PieceInfo, score: Score, meta: JSONObject, metaFile: File): Score {
+        if (meta.optInt("pairCheck") >= 2) return score
+        val source = File(info.dir, "source.musicxml")
+        val result = if (!info.layout.exists() || !source.exists() || score.ensemble != null) score else runCatching {
+            val ov = Overlay.parse(info.layout.readText())
+            val raw = source.inputStream().use { MusicXml.parse(it, info.title) }
+            val systems = com.nicedevelopments.vomblatt.model.SystemGeom.paired(raw, ov.systems()).first
+            if (systems.size == ov.systems().size) score else {
+                val at = com.nicedevelopments.vomblatt.model.HeadMatch.place(raw, ov.notes, systems, rest = snapToHeads(raw, ov.notes, info.sourceW))
+                    .measures.flatMap { it.chords }.associateBy { it.id }
+                fun moved(sc: Score) = sc.copy(measures = sc.measures.map { m ->
+                    m.copy(chords = m.chords.map { c ->
+                        val o = at[c.id]?.takeIf { it.staff == c.staff && it.notes.size == c.notes.size } ?: return@map c
+                        c.copy(notes = c.notes.mapIndexed { i, n -> n.copy(imgX = o.notes[i].imgX, imgY = o.notes[i].imgY) })
+                    })
+                })
+                // auch der Stand vor den Korrekturen, sonst gälte das Stück als geändert und käme beim Verwerfen falsch zurück
+                val f = File(info.dir, RECOGNIZED)
+                if (f.exists()) runCatching { f.put(ScoreJson.write(moved(ScoreJson.read(f.readText())))) }
+                moved(score)
+            }
+        }.onFailure { android.util.Log.w("VomBlatt", "Lage im Foto nachholen", it) }.getOrDefault(score)
+        metaFile.put(meta.put("pairCheck", 2).toString())
         if (result !== score) File(info.dir, "score.json").put(ScoreJson.write(result))
         return result
     }
@@ -188,7 +222,7 @@ class Library(context: Context) {
             if (name == RECOGNIZED && File(info.dir, "score.json").exists()) File(info.dir, "score.json").renameTo(File(info.dir, "score.defekt.json"))
             if (ScoreJson.version(text) >= ScoreJson.VERSION) return saved
             // Gespeichert mit älterer App: vor 3 fehlen Zeichen (aus dem Erkennungsergebnis nachtragen), vor 4 die Auftakte,
-            // vor 5 der Liedtext (nur aus MusicXML-Dateien; bei Fotos liest ihn readTextLater)
+            // vor 5 der Liedtext (nur aus MusicXML-Dateien; bei Fotos liest ihn [readTextLater])
             val upgraded = runCatching {
                 if (ScoreJson.version(text) >= 3 || !source.exists()) saved
                 else com.nicedevelopments.vomblatt.model.ScoreEdit.upgradeFrom(saved, source.inputStream().use { MusicXml.parse(it, info.title) })
@@ -213,6 +247,13 @@ class Library(context: Context) {
         if (!recognized.exists() && edited.exists()) edited.copyTo(recognized)
         edited.put(ScoreJson.write(score))
         return writeMeta(info.dir, score, info.created, info.sourceW, info.sourceH)
+    }
+
+    /** Gibt es an [score] etwas zu verwerfen? Der Titel zählt nicht, er bleibt beim Verwerfen stehen. */
+    fun edited(info: PieceInfo, score: Score): Boolean {
+        val f = File(info.dir, RECOGNIZED)
+        if (!f.exists()) return File(info.dir, "score.json").exists()
+        return runCatching { com.nicedevelopments.vomblatt.model.PhotoMarks.withoutVoltaDigits(ScoreJson.read(f.readText())).copy(title = score.title) != score }.getOrDefault(true)
     }
 
     fun rename(info: PieceInfo, title: String): PieceInfo {
@@ -305,7 +346,7 @@ class Library(context: Context) {
         if (tempo != null) score = score.copy(tempo = tempo)
         if (score.grand) return score        // Blatt mit eigener Beschreibung: alles steht schon an seiner Stelle
         val ov = overlayJson?.takeIf { w > 0 }?.let { j -> runCatching { Overlay.parse(j) }.getOrNull() } ?: return score
-        val systems = ov.systems()
+        val (systems, newIndex) = com.nicedevelopments.vomblatt.model.SystemGeom.paired(score, ov.systems())
         score = com.nicedevelopments.vomblatt.model.HeadMatch.place(score, ov.notes, systems, rest = snapToHeads(score, ov.notes, w))
         if (pedalsJson != null) {
             val marks = pedalsToMarks(score, withoutDenied(pedalsJson, text), ov.staffBoxes, w)
@@ -315,10 +356,10 @@ class Library(context: Context) {
         }
         // Streifen um die Systeme vergrößert nachlesen – findet einzelne Akkordbuchstaben zuverlässiger
         val allText = if (text.isNotEmpty()) text.map { if (SED.matches(it.text.trim())) it.copy(text = it.text.trim().substringBefore(" ") + " Ped.") else it } else photoBmp?.let { bmp ->
-            runCatching { com.nicedevelopments.vomblatt.recognize.TitleReader.let { r -> r.linesWithBands(bmp, w.toFloat() / bmp.width, Overlay.bands(systems)).let { it + r.lyrics(bmp, w.toFloat() / bmp.width, systems, it) } } }
+            runCatching { com.nicedevelopments.vomblatt.recognize.TitleReader.let { r -> r.linesWithBands(bmp, w.toFloat() / bmp.width, Overlay.bands(ov.systems())).let { it + r.lyrics(bmp, w.toFloat() / bmp.width, ov.systems(), it) } } }
                 .onFailure { android.util.Log.w("VomBlatt", "Text", it) }.getOrNull()
         } ?: text
-        score = com.nicedevelopments.vomblatt.model.PhotoMarks.place(score, allText, parseHairpins(hairpinsJson), systems, hasSheetTempo = tempo != null)
+        score = com.nicedevelopments.vomblatt.model.PhotoMarks.place(score, allText, parseHairpins(hairpinsJson).map { p -> newIndex.getOrNull(p.system)?.let { p.copy(system = it) } ?: p }, systems, hasSheetTempo = tempo != null)
         score = com.nicedevelopments.vomblatt.model.PartNames.assume(score, allText, systems, mine)
         // Bögen, die homr aus Bleistiftkreisen gelesen hat (dort liegt Notiz-Tinte), sind kein Druck
         if (notesPng != null && notesPng.exists()) runCatching {
@@ -338,7 +379,10 @@ class Library(context: Context) {
     }
 
     /** Fingersätze und Notizen, die nach dem Öffnen dazukamen: Stand davor und danach (siehe [com.nicedevelopments.vomblatt.model.LateMarks]). */
-    class Completed(val info: PieceInfo, val early: Score, val full: Score)
+    class Completed(val info: PieceInfo, val early: Score, val full: Score, private val whole: Boolean = false) {
+        /** Der Nachtrag, in den Stand [now] übernommen. Ist seither nichts geändert ([whole]), gilt die nachgelesene Fassung ganz. */
+        fun into(now: Score): Score = if (whole && now == early) full else com.nicedevelopments.vomblatt.model.LateMarks.merge(early, full, now)
+    }
 
     /** Der letzte Nachtrag – ein gerade offenes Stück übernimmt ihn in seinen eigenen Stand. */
     val completed = kotlinx.coroutines.flow.MutableStateFlow<Completed?>(null)
@@ -634,27 +678,54 @@ class Library(context: Context) {
 
     /**
      * Stücke aus älteren App-Fassungen: Akkordsymbole und Spielanweisungen einmalig aus dem gespeicherten
-     * Foto nachlesen (Gabeln brauchen die volle Erkennung und kommen nur bei neuen Fotos).
+     * Foto nachlesen (Gabeln brauchen die volle Erkennung und kommen nur bei neuen Fotos). Auf langen Blättern dauert das bis zu zwanzig
+     * Sekunden; deshalb läuft es neben dem schon geöffneten Stück und kommt über [completed] dazu. Vorher blieb der Bildschirm so lange
+     * leer (Gideon 01.01.2027: „ich dachte, das Programm sei kaputt“).
      */
-    private fun readTextLater(info: PieceInfo, score: Score): Score {
-        val metaFile = File(info.dir, "meta.json")
-        val meta = runCatching { JSONObject(metaFile.readText()) }.getOrNull() ?: return score
+    fun readTextLater(info: PieceInfo) {
+        if (!reading.add(info.id)) return
+        reader.launch {
+            try {
+                val early = loadStored(info)
+                val full = readText(info, early) ?: return@launch
+                kotlinx.coroutines.withContext(saver.coroutineContext.minusKey(kotlinx.coroutines.Job)) {
+                    synchronized(writing) {
+                        if (!info.dir.exists()) return@synchronized null
+                        val now = loadStored(info)
+                        val c = Completed(info, early, full, whole = true)
+                        val merged = c.into(now)
+                        if (merged != now) File(info.dir, "score.json").put(ScoreJson.write(merged))
+                        // auch im Ausgangsstand, sonst gälte der nachgelesene Text als Korrektur
+                        File(info.dir, RECOGNIZED).let { f -> if (f.exists()) runCatching { f.put(ScoreJson.write(c.into(ScoreJson.read(f.readText())))) } }
+                        val i = readInfo(info.dir) ?: info
+                        Completed(writeMeta(info.dir, merged, i.created, i.sourceW, i.sourceH, textRead = true), early, full, whole = true)
+                    }
+                }?.let { completed.value = it }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { android.util.Log.e("VomBlatt", "Text nachlesen", e)
+            } finally { reading.remove(info.id) }
+        }
+    }
+
+    /** Ein Stück nach dem anderen, und keins zweimal zugleich. */
+    private val reader = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO.limitedParallelism(1))
+    private val reading: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** [score] samt nachgelesenem Text; null, wenn es nichts nachzulesen gibt. */
+    private fun readText(info: PieceInfo, score: Score): Score? {
+        val meta = runCatching { JSONObject(File(info.dir, "meta.json").readText()) }.getOrNull() ?: return null
         // Stand 2: mit Fingersätzen, 3: mit Liedtext
         val stand = meta.optInt("textReadV")
-        if (stand >= TEXT_READ || !info.photo.exists() || !info.layout.exists() || info.sourceW <= 0) return score
-        val result = runCatching {
+        if (stand >= TEXT_READ || !info.photo.exists() || !info.layout.exists() || info.sourceW <= 0) return null
+        return runCatching {
             val ov = Overlay.parse(info.layout.readText())
-            val bmp = BitmapFactory.decodeFile(info.photo.absolutePath) ?: return score
+            val bmp = BitmapFactory.decodeFile(info.photo.absolutePath) ?: return null
             val lines = com.nicedevelopments.vomblatt.recognize.TitleReader.linesWithBands(bmp, info.sourceW.toFloat() / bmp.width, Overlay.bands(ov.systems()))
                 .let { it + com.nicedevelopments.vomblatt.recognize.TitleReader.lyrics(bmp, info.sourceW.toFloat() / bmp.width, ov.systems(), it) }
             // ab Stand 2 fehlt nur der Liedtext; Akkorde und Fingersätze bleiben, wie sie (auch korrigiert) sind
             if (stand >= 2) score.copy(lyrics = com.nicedevelopments.vomblatt.model.PhotoLyrics.place(score, lines, ov.systems()))
             else com.nicedevelopments.vomblatt.model.PhotoMarks.place(score, lines, emptyList(), ov.systems(), hasSheetTempo = true)
-        }.onFailure { android.util.Log.w("VomBlatt", "Text nachlesen", it) }.getOrNull() ?: score
-        meta.put("textRead", true).put("textReadV", TEXT_READ)
-        metaFile.put(meta.toString())
-        if (result != score) File(info.dir, "score.json").put(ScoreJson.write(result))
-        return result
+        }.onFailure { android.util.Log.w("VomBlatt", "Text nachlesen", it) }.getOrDefault(score)
     }
 
     private fun writeMeta(dir: File, score: Score, created: Long, w: Int, h: Int, textRead: Boolean? = null, notesScale: Float? = null): PieceInfo {
@@ -673,6 +744,7 @@ class Library(context: Context) {
         (notesScale?.toDouble() ?: old?.optDouble("notesScale")?.takeIf { !it.isNaN() })?.let { o.put("notesScale", it) }
         // neue Stücke sind schon geprüft (beim Anlegen), ältere behalten ihren Stand
         if (notesScale != null || old?.optInt("ornCheck") == 1) o.put("ornCheck", 1)
+        if (textRead != null || old?.optInt("pairCheck", 0)?.let { it >= 2 } == true) o.put("pairCheck", 2)
         File(dir, "meta.json").put(o.toString())
         return readInfo(dir)!!
     }

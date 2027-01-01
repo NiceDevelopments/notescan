@@ -34,6 +34,9 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -68,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import com.nicedevelopments.vomblatt.data.PieceInfo
 import com.nicedevelopments.vomblatt.ui.theme.LocalInk
 import com.nicedevelopments.vomblatt.ui.theme.Type
+import com.nicedevelopments.vomblatt.ui.theme.capped
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.nicedevelopments.vomblatt.R
@@ -109,14 +113,16 @@ fun LibraryScreen(
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     androidx.activity.compose.BackHandler(sel == null && searchable && query.isNotEmpty()) { query = ""; focus.clearFocus() }
     androidx.activity.compose.BackHandler(sel != null) { selection = null }
-    Box(Modifier.fillMaxSize().background(ink.bg)) {
+    // Kleines Handy quer: Kopf und Fuß niedriger, sonst bliebe für die Stücke kein Platz
+    val low = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 420
+    Box(Modifier.fillMaxSize().background(ink.bg).clearSides()) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 140.dp),
         ) {
             item {
                 if (sel != null) Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(top = 28.dp, bottom = 6.dp).height(80.dp),
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(top = if (low) 4.dp else 28.dp, bottom = 6.dp).height(if (low) 60.dp else 80.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconAction(Icons.Outlined.Close, stringResource(R.string.cancel), { selection = null }, Modifier.offset(x = (-12).dp))
@@ -128,21 +134,14 @@ fun LibraryScreen(
                         Text(stringResource(R.string.select_all), style = Type.label)
                     }
                 } else Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(top = 28.dp, bottom = 6.dp),
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(top = if (low) 12.dp else 28.dp, bottom = if (low) 0.dp else 6.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        // Logo-Ränder oben/links ausgleichen, damit die Schrift bündig mit den Karten steht
-                        NoteScanLogo(62.dp, Modifier.offset(x = (-2).dp, y = (-8).dp))
-                        Spacer(Modifier.height(0.dp))
-                        Text(
-                            if (pieces.isEmpty()) stringResource(R.string.library_empty_count) else pluralStringResource(R.plurals.pieces, pieces.size, pieces.size),
-                            style = Type.label, color = ink.ink2,
-                        )
-                    }
+                    // Logo-Ränder oben/links ausgleichen, damit die Schrift bündig mit den Karten steht. Keine Stückzahl darunter (Gideon 01.01.2027)
+                    Box(Modifier.weight(1f)) { NoteScanLogo(if (low) 44.dp else 62.dp, Modifier.offset(x = (-2).dp, y = (-8).dp)) }
                     Box {
                         IconAction(Icons.Outlined.MoreVert, stringResource(R.string.more_actions), { menu = true })
-                        DropdownMenu(menu, { menu = false }) {
+                        DropdownMenu(menu, { menu = false }, shadowElevation = MENU_RISE) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.menu_open_pdf), style = Type.body) },
                                 leadingIcon = { Icon(Icons.Outlined.PictureAsPdf, null) },
@@ -167,7 +166,7 @@ fun LibraryScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(if (low) 8.dp else 20.dp))
             }
             if (searchable && sel == null) item(key = "search") { SearchField(query, { query = it }) { focus.clearFocus() } }
             if (pieces.isEmpty()) item { EmptyState() }
@@ -184,6 +183,9 @@ fun LibraryScreen(
             }
         }
 
+        // Beim Rollen laufen die Stücke nicht durch Uhrzeit und Akkuanzeige
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(ink.bg.copy(alpha = 0.92f)).windowInsetsTopHeight(WindowInsets.statusBars))
+
         // Aktionen unten, mit dem Daumen erreichbar
         Row(
             Modifier
@@ -192,7 +194,7 @@ fun LibraryScreen(
                 .fadeAbove(ink.bg)
                 .background(ink.bg)
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = if (low) 6.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -317,10 +319,10 @@ private fun PieceRow(p: PieceInfo, modifier: Modifier, selecting: Boolean, check
 internal fun SettingsSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val ink = LocalInk.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = Type.body, color = ink.ink, modifier = Modifier.weight(1f))
+        Text(label, style = Type.body.capped(1.2f), color = ink.ink, modifier = Modifier.weight(1f).padding(end = 12.dp))
         Switch(
             on, null,
             colors = SwitchDefaults.colors(

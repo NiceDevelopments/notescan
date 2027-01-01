@@ -69,6 +69,7 @@ class BenchActivity : Activity() {
                         cacheDir.listFiles { f -> f.name.startsWith("bench_") || f.name.startsWith("pages_") }?.forEach { it.delete() }
                     }
                 }
+                intent.getStringExtra("bild")?.split(",")?.forEach { runCatching { bild(it, out) }.onFailure { e -> Log.e("Bench", "Bild $it", e) } }
                 intent.getStringExtra("gold")?.let { gold(File(dir, "g"), it) }
                 if (intent.hasExtra("bands")) bands(File(dir, "b"))
                 intent.getStringExtra("ocr")?.let { ocr(File(dir, it)) }
@@ -154,5 +155,38 @@ class BenchActivity : Activity() {
         for (y in listOf(300, 700, 1100)) { read("Streifen 160 ×2", cut(y, 160, 2f)); read("Streifen 160 ×1", cut(y, 160, 1f)); read("Streifen 66 ×2", cut(y, 66, 2f)) }
         read("Streifen 480 ×2", cut(300, 480, 2f)); read("Streifen 960 ×2", cut(300, 960, 2f)); read("Seite ×2", cut(0, 2600, 2f))
         c.close()
+    }
+
+    /** Ganzes Notenbild eines gespeicherten Stücks samt Zeichnungen nach out/<id>_*.png, dazu die Zahl der Zeichnungen, die in die Nachbarzeile ragen. */
+    private fun bild(id: String, out: File) {
+        val info = com.nicedevelopments.vomblatt.data.Library(this).list().first { it.id == id }
+        val lib = com.nicedevelopments.vomblatt.data.Library(this)
+        val s = lib.loadScore(info)
+        val raw = if (info.layout.exists()) com.nicedevelopments.vomblatt.recognize.Overlay.parse(info.layout.readText()).systems() else null
+        val photo = raw?.let { com.nicedevelopments.vomblatt.model.SystemGeom.paired(s, it).first }
+        val density = 2.625f; val w = 1080f
+        val font = com.nicedevelopments.vomblatt.ui.MusicFont(android.graphics.Typeface.createFromAsset(assets, "fonts/Bravura.otf"))
+        val ui = androidx.core.content.res.ResourcesCompat.getFont(this, com.nicedevelopments.vomblatt.R.font.instrument_sans)
+        val marks = if (photo != null && info.notes.exists()) com.nicedevelopments.vomblatt.ui.noteMarks(android.graphics.BitmapFactory.decodeFile(info.notes.path), info.notesScale, photo, s) else emptyList()
+        for (names in listOf(false, true)) {
+            val l = com.nicedevelopments.vomblatt.ui.engrave(s, w, density, font, ui, com.nicedevelopments.vomblatt.ui.keepTogether(marks), com.nicedevelopments.vomblatt.ui.pictureRoom(marks, photo, s), photo,
+                nameOf = if (names) ({ com.nicedevelopments.vomblatt.ui.MusicNames.above(it, "de", false) }) else null, reach = com.nicedevelopments.vomblatt.ui.notesReach(marks, photo, s))
+            val bmp = android.graphics.Bitmap.createBitmap(w.toInt(), l.height.toInt().coerceIn(1, 16000), android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bmp); c.drawColor(android.graphics.Color.WHITE)
+            val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+            var out1 = 0
+            for (p in if (photo == null) emptyList() else com.nicedevelopments.vomblatt.ui.notesPieces(marks, photo, s, l)) {
+                pt.colorFilter = android.graphics.PorterDuffColorFilter(if (p.print) android.graphics.Color.rgb(200, 0, 0) else android.graphics.Color.rgb(0, 130, 60), android.graphics.PorterDuff.Mode.SRC_IN)
+                val v = p.verts
+                val r = android.graphics.RectF(0f, 0f, p.bitmap.width.toFloat(), p.bitmap.height.toFloat())
+                if (v != null) { c.save(); p.clip?.let { c.clipRect(it) }; c.drawBitmapMesh(p.bitmap, p.meshW, p.meshH, v, 0, null, 0, pt); c.restore()
+                    r.top = v.filterIndexed { i, _ -> i % 2 == 1 }.min(); r.bottom = v.filterIndexed { i, _ -> i % 2 == 1 }.max()
+                } else { c.drawBitmap(p.bitmap, p.matrix, pt); p.matrix.mapRect(r) }
+                if (l.systems.none { r.top >= it.top - 1 && r.bottom <= it.bottom + 1 }) out1++
+            }
+            com.nicedevelopments.vomblatt.ui.OpPainter(font.typeface, ui).draw(c, l.ops, l.sp, android.graphics.Color.GRAY) { android.graphics.Color.BLACK }
+            File(out, "${id}_${if (names) "n" else "o"}.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            Log.i("Bench", "Bild $id ${info.title} Namen=$names Höhe ${l.height.toInt()} Zeichnungen ${marks.size}, über die Zeile hinaus $out1, Foto-Layout ${l.photoFrame != null}")
+        }
     }
 }

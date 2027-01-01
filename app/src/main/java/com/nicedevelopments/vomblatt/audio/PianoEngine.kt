@@ -52,6 +52,8 @@ class PianoEngine private constructor(context: Context, val bank: SampleBank, li
     /** Lautstärke der Begleitung: Akkorde, Bass ([Sounds.bandMix]). */
     private var bandMix = 0.35f to 0.6f
     private var nextBand = 0
+    /** Nur beim Aufzeichnen ([record]): meldet jeden Anschlag (Ton, klingende Tonhöhe, Verzug in ms). */
+    private var struck: ((PlayNote, Int, Int) -> Unit)? = null
     private var nextPedal = 0
     private var pedalDown = false
     private var nextBeat = 0.0
@@ -197,7 +199,7 @@ class PianoEngine private constructor(context: Context, val bank: SampleBank, li
     /** Einzelnen Ton sofort anspielen, z. B. beim Antippen einer Note. */
     fun preview(note: com.nicedevelopments.vomblatt.model.Note, staff: Int = 0, part: Int = 0, velocity: Int = 80, seconds: Double = 0.9) = post {
         val inst = if (note.drum > 0) Instrument.DRUMS else sounds.of(staff, part)
-        startNote(inst, if (note.drum > 0) note.drum else Sounds.fit(note.key, inst), velocity, endTick = Double.NaN, staff = -1, releaseAfterFrames = (seconds * sr).toInt(), cents = note.micro * 50)
+        startNote(inst, if (note.drum > 0) note.drum else Sounds.fit(note.key - (if (sounds.low(staff, part)) 12 else 0), inst), velocity, endTick = Double.NaN, staff = -1, releaseAfterFrames = (seconds * sr).toInt(), cents = note.micro * 50)
     }
 
     /** Lädt die Aufnahme für [referenceTone] – sonst bliebe der erste Vergleichston stumm. Nicht im Audio-Thread aufrufen. */
@@ -212,10 +214,11 @@ class PianoEngine private constructor(context: Context, val bank: SampleBank, li
     /**
      * Rechnet, was gerade zu hören wäre – Stimmen, Instrumente, Begleitung, Tempo, Feinstimmung, Metronom, Vorzählen, bei gesetzter Schleife diese
      * einmal –, in [sink] statt an den Lautsprecher: 44,1 kHz, Stereo, verschränkt; der Puffer gilt nur während des Aufrufs. Die Wiedergabe bleibt
-     * unberührt. Blockiert; bricht ab, sobald [go] falsch liefert. [progress]: 0–1.
+     * unberührt. Blockiert; bricht ab, sobald [go] falsch liefert. [progress]: 0–1. Liefert, welche Töne wann angeschlagen wurden.
      */
-    fun record(context: Context, go: () -> Boolean, progress: (Float) -> Unit, sink: (FloatArray) -> Unit) {
-        val p = perf ?: return
+    fun record(context: Context, go: () -> Boolean, progress: (Float) -> Unit, sink: (FloatArray) -> Unit): List<Tone> {
+        val tones = ArrayList<Tone>()
+        val p = perf ?: return tones
         val e = PianoEngine(context, bank, live = false)
         e.perf = p; e.sounds = sounds; e.played = played; e.voicing = voicing; e.band = band; e.bandMix = bandMix
         e.bpm = bpm; e.playRight = playRight; e.playLeft = playLeft; e.playVoice = playVoice; e.muted = muted
@@ -231,14 +234,21 @@ class PianoEngine private constructor(context: Context, val bank: SampleBank, li
         val out = FloatArray(chunk * 2)
         var tail = 0; val most = 6 * sr / chunk
         var n = 0
+        val perTick = 60.0 / (bpm * TPQ)
+        e.struck = { t, midi, late ->
+            val at = n * chunk / sr.toDouble() + late / 1000.0
+            val length = minOf(t.length * perTick, (to - t.tick) * perTick)
+            if (!t.drum) tones.add(Tone(midi, at, at + length, t.staff == 1 || t.part == Divisi.LOWER, t.staff >= Sounds.BAND_CHORDS))
+        }
         while (tail < most && (e.playingFlag || e.silentChunks < sr / chunk / 4)) {
-            if (!go()) return
+            if (!go()) return tones
             e.sequence(); e.render(out)
             // Nach dem letzten Ton klingt es aus; spätestens nach sechs Sekunden wird weich ausgeblendet
             if (!e.playingFlag) { tail++; val left = most - tail; val fade = sr / chunk; if (left < fade) for (i in out.indices) out[i] *= left / fade.toFloat() }
             sink(out)
             if (n++ % 64 == 0) progress(((e.tick - from) / (to - from).coerceAtLeast(1)).toFloat().coerceIn(0f, 1f))
         }
+        return tones
     }
 
     private fun post(cmd: () -> Unit) {
@@ -373,11 +383,13 @@ class PianoEngine private constructor(context: Context, val bank: SampleBank, li
                 val n = notes[i]
                 if ((n.staff == 0 && !playRight) || (n.staff == 1 && !playLeft) || (n.staff >= 2 && !playVoice) || n.silent(muted)) continue
                 val midi = voicing[i]
+                if (midi != Sounds.SILENT) struck?.invoke(n, midi, 0)
                 if (midi != Sounds.SILENT) startNote(sounds.of(n), midi, n.velocity, (n.tick + n.length).toDouble(), n.staff, 0, cents = n.cents)
             }
             while (nextBand < band.size && band[nextBand].tick < edge) {
                 val n = band[nextBand++]
                 val inst = sounds.of(n.staff)
+                struck?.invoke(n, n.midi, n.delayMs)
                 startNote(inst, n.midi, n.velocity, (n.tick + n.length).toDouble(), n.staff, 0,
                     if (n.staff == Sounds.BAND_BASS) bandMix.second else bandMix.first, n.delayMs * sr / 1000)
             }

@@ -182,7 +182,7 @@ fun ProSheet(pro: ProBilling, activity: Activity) {
                 Spacer(Modifier.height(10.dp))
                 Text(stringResource(R.string.pro_lead), style = Type.body, color = ink.ink2)
                 Spacer(Modifier.height(12.dp))
-                for (f in listOf(R.string.pro_f_pages, R.string.pro_f_hands, R.string.pro_f_loop, R.string.pro_f_tempo, R.string.pro_f_transpose, R.string.pro_f_sound, R.string.pro_f_midi, R.string.pro_f_chords)) {
+                for (f in listOf(R.string.pro_f_pages, R.string.pro_f_hands, R.string.pro_f_loop, R.string.pro_f_tempo, R.string.pro_f_transpose, R.string.pro_f_sound, R.string.pro_f_midi, R.string.pro_f_chords, R.string.send_listen)) {
                     Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Check, null, tint = ink.accent, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))

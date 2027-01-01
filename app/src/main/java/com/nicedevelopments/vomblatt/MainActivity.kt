@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.nicedevelopments.vomblatt.ui.MusicNames.load(this)
         if (savedInstanceState == null) takeFiles(intent)
         // Testfassung: mit „--ez wach true“ per adb gestartet auch bei gesperrtem Handy zu sehen
         if (BuildConfig.DEBUG && intent.getBooleanExtra("wach", false)) { setShowWhenLocked(true); setTurnScreenOn(true) }

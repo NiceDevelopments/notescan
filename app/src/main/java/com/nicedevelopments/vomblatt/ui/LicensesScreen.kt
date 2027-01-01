@@ -51,7 +51,7 @@ const val SOURCE_URL = "https://github.com/NiceDevelopments/notescan"
 fun LicensesScreen(onBack: () -> Unit) {
     val ink = LocalInk.current
     Column(
-        Modifier.fillMaxSize().background(ink.bg).statusBarsPadding().navigationBarsPadding()
+        Modifier.fillMaxSize().background(ink.bg).clearSides().statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
     ) {
         IconAction(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onBack, modifier = Modifier.padding(top = 8.dp))

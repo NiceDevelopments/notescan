@@ -16,11 +16,6 @@
     <string name="see_in_store">View on Google Play</string>
 
     <!-- Bibliothek -->
-    <string name="library_empty_count">No pieces yet</string>
-    <plurals name="pieces">
-        <item quantity="one">%d piece</item>
-        <item quantity="other">%d pieces</item>
-    </plurals>
     <string name="menu_open_pdf">Open PDF file</string>
     <string name="menu_open_musicxml">Open MusicXML file</string>
     <string name="take_photo">Photograph sheet music</string>
@@ -61,10 +56,10 @@
     <string name="discard_edits">Discard corrections</string>
     <string name="discard_body">All corrections to this piece will be undone. The recognized notes, fingerings and chord symbols return as they were after scanning.</string>
     <string name="discard">Discard</string>
-    <string name="show_original_photo">Show original photo</string>
-    <string name="brighten_photo">Brighten photo</string>
-    <string name="hide_annotations">Hide annotations</string>
-    <string name="show_annotations">Show annotations</string>
+    <string name="save_changes">Save changes?</string>
+    <string name="save_changes_note">If you choose No, the piece goes back to how it was before the corrections you just made.</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
     <string name="delete_piece">Delete piece</string>
     <string name="loop_pick_first">Tap the first bar of the loop.</string>
     <string name="loop_pick_last">Now tap the last bar.</string>
@@ -104,10 +99,6 @@
     <string name="note_64th">64th note</string>
     <string name="note_128th">128th note</string>
     <string name="note_breve">double whole note</string>
-    <plurals name="chord_notes">
-        <item quantity="one">chord with %d note</item>
-        <item quantity="other">chord with %d notes</item>
-    </plurals>
     <string name="right_hand_lower">right hand</string>
     <string name="left_hand_lower">left hand</string>
     <string name="step_up">One step higher</string>
@@ -118,21 +109,20 @@
     <string name="dotted">Dotted</string>
     <string name="insert_note">Insert note</string>
     <string name="add_note">Add note</string>
-    <string name="remove_note">Remove note</string>
-    <string name="make_rest">Turn into rest</string>
     <string name="accent">Accent</string>
     <string name="tie">Tie</string>
     <string name="undo">Undo</string>
     <string name="octave_up">One octave higher</string>
     <string name="octave_down">One octave lower</string>
-    <string name="move_earlier">Earlier</string>
-    <string name="move_later">Later</string>
+    <string name="move_earlier">Swap with previous</string>
+    <string name="move_later">Swap with next</string>
     <string name="other_hand">Other hand</string>
     <string name="other_staff">Other staff</string>
-    <string name="edit_hint">Hold a note and slide up or down to change its pitch. Hold an empty spot on the staff to add a note there.</string>
+    <string name="edit_hint">To change another note, just tap it. Hold a note and slide up or down to change its pitch. Hold an empty spot on the staff to add a note there. Tap an empty spot to start listening from there.</string>
     <string name="redo">Redo</string>
     <string name="measure_missing">%1$s: %2$s missing</string>
     <string name="measure_extra">%1$s: %2$s too much</string>
+    <string name="measure_fits">The measure adds up</string>
     <string name="pedal_down">Pedal down</string>
     <string name="pedal_up">Pedal up</string>
 
@@ -178,7 +168,7 @@
     <string name="pro_title" translatable="false">NoteScan Pro</string>
     <string name="pro_lead">One-time purchase, no subscription. Scanning, playback and corrections stay free.</string>
     <string name="pro_f_pages">Several pages in a row and PDF files</string>
-    <string name="pro_f_hands">Mute one hand</string>
+    <string name="pro_f_hands">Mute single hands or parts</string>
     <string name="pro_f_loop">Loop bars</string>
     <string name="pro_f_tempo">Change the tempo, use the metronome</string>
     <string name="export_midi_desc">A MIDI file (.mid) for music software: one track per hand, in the tempo you have set.</string>
@@ -229,6 +219,7 @@
     <string name="transpose">Transpose</string>
     <string name="written_for">Written for …</string>
     <string name="written_for_key">Written for %1$s</string>
+    <string name="sounds_as">%1$s sounds as %2$s</string>
     <string name="as_written">Sounds as written</string>
     <string name="written_for_desc">The notes stay as they are, only the sound changes: a written C sounds like the note you choose.</string>
     <string name="all_voices">All parts</string>
@@ -313,7 +304,7 @@
     <string name="accompaniment_broken">Broken chords</string>
     <string name="accompaniment_full">Full chords</string>
     <string name="accompaniment_desc">The chosen instrument and a bass play along with the chords printed on the page. If there are none, the app takes suitable ones from the notes.</string>
-    <string name="pro_f_sound">26 instruments, accompaniment from the chords</string>
+    <string name="pro_f_sound">28 instruments, accompaniment from the chords</string>
     <string name="pro_f_chords">Lyrics with chords as a chord sheet</string>
     <string name="lic_guitar_title">Guitar and bass sound</string>
     <string name="lic_guitar">Meta-open-sound by Meta, CC0 1.0. Selected, shortened and matched in level for the app.</string>
@@ -335,15 +326,54 @@
     <!-- Sprache dieser Texte, danach richten sich Ton- und Tonartnamen -->
     <string name="ui_language">en</string>
     <string name="note_names">Note names</string>
-    <string name="show_note_names">Show note names</string>
-    <string name="hide_note_names">Hide note names</string>
+    <string name="h_or_b">H or B</string>
+    <string name="h_local">H (German)</string>
+    <string name="b_world">B (international)</string>
+    <string name="photo_brighten">Brighten photo</string>
     <string name="send_listen">Send as audio</string>
     <string name="send_listen_desc">Sends the piece just as you hear it now: with your parts, instruments and tempo.</string>
     <string name="kind_video">Video</string>
     <string name="kind_audio">Audio only</string>
-    <string name="kind_video_desc">For WhatsApp and other messengers: plays right in the chat. It shows a card with the title.</string>
+    <string name="kind_video_desc">For WhatsApp and other messengers: plays right in the chat. It shows the notes falling onto a keyboard.</string>
     <string name="kind_audio_desc">Audio file (M4A) for practice or music apps.</string>
     <string name="made_with">Made with NoteScan for Android: %1$s</string>
     <string name="bar_n">Bar %1$d</string>
     <string name="bars_from_to">Bars %1$d–%2$d</string>
+    <string name="play_octave_lower">Play one octave lower</string>
+    <string name="annotations">Annotations</string>
+    <string name="edit_notes">Correct notes</string>
+    <string name="edit_tip">A note is wrong? Press and hold it, then you can change it.</string>
+    <string name="all_tones">All</string>
+    <string name="delete_rest">Delete rest</string>
+    <string name="delete_chord">Delete chord</string>
+    <string name="delete_tone">Delete %1$s</string>
+    <string name="sec_pitch">Pitch</string>
+    <string name="octave">Octave</string>
+    <string name="sec_value">Note value</string>
+    <string name="sec_value_rest">Rest value</string>
+    <string name="triplet">Triplet</string>
+    <string name="triplet_no">A triplet needs three notes in a row with the same note value.</string>
+    <string name="sec_ties">Ties and slurs</string>
+    <string name="tie_next">Tie to next</string>
+    <string name="tie_prev">Tie to previous</string>
+    <string name="tie_no">The next note is not the same pitch, so there is nothing to tie to.</string>
+    <string name="slur">Slur</string>
+    <string name="slur_pick">Now tap the last note of the slur.</string>
+    <string name="sec_marks">Signs</string>
+    <string name="staccato">Staccato</string>
+    <string name="tenuto">Tenuto</string>
+    <string name="fermata">Fermata</string>
+    <string name="trill">Trill</string>
+    <string name="arpeggio">Arpeggio</string>
+    <string name="sec_finger">Fingering</string>
+    <string name="sec_pedal">Sustain pedal</string>
+    <string name="sec_place">Order and staff</string>
+    <string name="note_after">Note after this</string>
+    <string name="keys_hint">Tap the keys: each tap adds a note or removes it.</string>
+    <string name="acc_double_flat">Double flat</string>
+    <string name="acc_double_sharp">Double sharp</string>
+    <string name="note_prev">Previous note</string>
+    <string name="note_next">Next note</string>
+    <string name="sec_value_chord">Note value (whole chord)</string>
+    <string name="pedal_no">The sustain pedal is not down here.</string>
 </resources>

@@ -19,17 +19,21 @@ object HeadMatch {
         // mehrere eigenständige Systeme je Zeile: Hier wird nur nach rechter und linker Hand unterschieden
         if (heads.isEmpty() || systems.isEmpty() || score.ensemble != null) return rest
         val at = HashMap<Triple<Int, Int, Int>, Pair<Float, Float>>()
-        val sysOf = score.measures.map { m -> systemOf(m, systems) }
+        // Zwei einzelne Systeme statt eines Klaviersystems (Chorsatz ohne Klammer): Jede Hand sucht in ihrem eigenen
+        val sysOf = score.measures.map { m ->
+            val all = systemOf(m, systems)
+            IntArray(2) { staff -> if (all < 0 || systems[all].grand) all else systemOf(m, systems, staff) }
+        }
+        // Stelle je Zeitpunkt und Einsätze ohne Kopf – für den Abgleich zwischen den beiden Händen
+        val columns = HashMap<Pair<Int, Int>, Float>()
+        val open = ArrayList<Pair<Event, SystemGeom>>()
         for ((si, g) in systems.withIndex()) {
-            // Stelle je Zeitpunkt und Einsätze ohne Kopf – für den Abgleich zwischen den beiden Händen
-            val columns = HashMap<Pair<Int, Int>, Float>()
-            val open = ArrayList<Event>()
             for (staff in 0..1) {
                 if (g.ls <= 0f) continue
-                val events = score.measures.indices.filter { sysOf[it] == si }.flatMap { mi -> eventsOf(score.measures[mi], mi, staff, g) }
+                val events = score.measures.indices.filter { sysOf[it][staff] == si }.flatMap { mi -> eventsOf(score.measures[mi], mi, staff, g) }
                 if (events.isEmpty()) continue
                 // Köpfe dieses Systems: Höhe ohne Neigung der Zeile
-                val top = if (staff == 0) g.top0 else g.top1
+                val top = if (staff == 0 || !g.grand) g.top0 else g.top1
                 val near = heads.indices.step(2).filter { i ->
                     val x = heads[i]; val y = heads[i + 1] - g.shiftAt(x)
                     x in g.left - 2 * g.ls..g.right + 2 * g.ls && y in top - 7 * g.ls..top + 11 * g.ls
@@ -38,7 +42,7 @@ object HeadMatch {
                 val all = near.map { heads[it] to heads[it + 1] - g.shiftAt(heads[it]) }
                 if (all.isEmpty()) continue
                 solve(events, all, g.ls).forEachIndexed { i, col ->
-                    if (col < 0) { open += events[i]; return@forEachIndexed }
+                    if (col < 0) { open += events[i] to g; return@forEachIndexed }
                     columns.putIfAbsent(events[i].time, all[col].first)
                     for (p in events[i].places) {
                         val h = nearest(all, all[col].first, p.y, g.ls)
@@ -48,11 +52,11 @@ object HeadMatch {
                     }
                 }
             }
-            // kein passender Kopf (etwa falsch gelesene Tonhöhe): dort, wo die andere Hand zur selben Zeit steht
-            for (e in open) {
-                val x = columns[e.time] ?: continue
-                for (p in e.places) at[Triple(p.measure, p.chord, p.note)] = x to p.y + g.shiftAt(x)
-            }
+        }
+        // kein passender Kopf (etwa falsch gelesene Tonhöhe): dort, wo die andere Hand zur selben Zeit steht
+        for ((e, g) in open) {
+            val x = columns[e.time] ?: continue
+            for (p in e.places) at[Triple(p.measure, p.chord, p.note)] = x to p.y + g.shiftAt(x)
         }
         if (at.isEmpty()) return rest
         return rest.copy(measures = rest.measures.mapIndexed { mi, m ->
@@ -62,8 +66,8 @@ object HeadMatch {
         })
     }
 
-    private fun systemOf(m: Measure, systems: List<SystemGeom>): Int {
-        val votes = m.chords.flatMap { it.notes }.mapNotNull { n ->
+    private fun systemOf(m: Measure, systems: List<SystemGeom>, staff: Int = -1): Int {
+        val votes = m.chords.filter { staff < 0 || it.staff == staff }.flatMap { it.notes }.mapNotNull { n ->
             val x = n.imgX ?: return@mapNotNull null; val y = (n.imgY ?: return@mapNotNull null)
             systems.indices.minByOrNull { val s = systems[it]; val v = y - s.shiftAt(x); if (v in s.top0..s.bot1) 0f else minOf(abs(v - s.top0), abs(v - s.bot1)) }
         }
@@ -71,7 +75,7 @@ object HeadMatch {
     }
 
     private fun eventsOf(m: Measure, mi: Int, staff: Int, g: SystemGeom): List<Event> {
-        val top = if (staff == 0) g.top0 else g.top1
+        val top = if (staff == 0 || !g.grand) g.top0 else g.top1
         return m.chords.withIndex().filter { (_, c) -> c.staff == staff && c.notes.isNotEmpty() }.groupBy { it.value.start }.toSortedMap().values.mapNotNull { cs ->
             val places = cs.flatMap { (ci, c) ->
                 val bottomLine = m.clefAt(staff, c.start).bottom

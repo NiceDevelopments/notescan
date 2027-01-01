@@ -183,6 +183,24 @@ fun pictureRoom(marks: List<NoteMark>, systems: List<SystemGeom>?, score: Score)
 }
 
 /**
+ * Takt → wie weit Zeichnungen über sein oberstes und unter sein unterstes System ragen, in Linienabständen: So viel Platz behalten
+ * sie, wenn der Notensatz die Zeilen zusammenrückt. Auch bei ausgeblendeten Notizen, sonst sprängen die Zeilen beim Umschalten.
+ */
+fun notesReach(marks: List<NoteMark>, systems: List<SystemGeom>?, score: Score): Map<Int, Pair<Float, Float>> {
+    if (systems.isNullOrEmpty()) return emptyMap()
+    val out = HashMap<Int, Pair<Float, Float>>()
+    for (mk in marks) {
+        val g = systems[mk.system]
+        // Steht mehr als das Klavier auf dem Blatt, gehört die Zeichnung zu irgendeiner Stimme: Platz lassen wie bisher
+        val many = score.staves.any { it >= 2 }
+        val up = if (many) 99f else (g.top0 - listOf(mk.l, mk.r).minOf { mk.t - g.shiftAt(it) }) / g.ls
+        val down = if (many) 99f else (listOf(mk.l, mk.r).maxOf { mk.b - g.shiftAt(it) } - g.bot1) / g.ls
+        for (m in mk.first..mk.last) out[m] = (out[m] ?: (0f to 0f)).let { maxOf(it.first, up) to maxOf(it.second, down) }
+    }
+    return out
+}
+
+/**
  * Notizen ins Notenbild setzen – jede als unverändertes Bild, nichts geschnitten, nichts verzerrt: gleiche Größe im
  * Verhältnis zu den Notenlinien (Foto-Linienabstand → Notenbild-Linienabstand), gerade gerückt wie die Notenzeile,
  * und mit ihrer Mitte an dieselbe musikalische Stelle (waagrecht über Notenspalten und Taktstriche, senkrecht über
