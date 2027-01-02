@@ -1,0 +1,4 @@
+• Partituren met veel stemmen: nauwkeuriger gelezen, meer ruimte voor de noten.
+• Houd de knop van een stem ingedrukt: alleen die stem speelt.
+• Letters in een kader (A, B, C) en codatekens staan op de juiste plek.
+• Notenbalken schuiven soepel. Zeldzame crash bij het openen verholpen.

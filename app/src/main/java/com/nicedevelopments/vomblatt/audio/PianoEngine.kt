@@ -115,7 +115,6 @@ class PianoEngine private constructor(context: Context, val bank: SampleBank, li
     init {
         track = if (live) speaker() else null
         latencyFrames = track?.bufferSizeInFrames ?: 0
-        if (live) Thread(::run, "piano-audio").apply { priority = Thread.MAX_PRIORITY; isDaemon = true; start() }
     }
 
     private fun speaker(): AudioTrack {
@@ -652,4 +651,8 @@ class PianoEngine private constructor(context: Context, val bank: SampleBank, li
         /** Gesamtpegel eines Tons; vor der weichen Begrenzung bleibt Platz für volle Akkorde. */
         const val MASTER = 0.7
     }
+
+    // Ganz zuletzt: Der Audio-Faden rechnet sofort los und braucht alle Felder dieser Klasse. Stand der Start weiter oben, war er
+    // manchmal schneller als deren Anlegen (Absturz beim Öffnen eines Stücks, gefunden 02.01.2027)
+    init { if (live) Thread(::run, "piano-audio").apply { priority = Thread.MAX_PRIORITY; isDaemon = true; start() } }
 }

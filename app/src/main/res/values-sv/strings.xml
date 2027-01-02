@@ -359,4 +359,7 @@
     <string name="note_next">Nästa not</string>
     <string name="sec_value_chord">Notvärde (hela ackordet)</string>
     <string name="pedal_no">Pedalen är inte nedtryckt här.</string>
+    <string name="keyboard_hide">Dölj klaviaturen</string>
+    <string name="keyboard_show">Visa klaviaturen</string>
+    <string name="solo_voice">Bara den här stämman</string>
 </resources>

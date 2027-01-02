@@ -170,15 +170,17 @@ fun Modifier.fit(min: Float = 0.6f) = layout { m, c ->
     }
 }
 
+/** Läge ein Zeilenende an der Stelle [end] mitten in einem Wort? Thailändisch, Chinesisch, Japanisch, Koreanisch trennen ohne Leerzeichen. */
+internal fun splitsWord(text: String, end: Int): Boolean =
+    end in 1 until text.length && text[end - 1].isLetter() && text[end].isLetter() && text.none { it.code >= 0x0E00 && it.isLetter() && it.code !in 0x1E00..0x1FFF }
+
 /** Knopftext, der auf schmalen Bildschirmen umbricht, aber nie mitten im Wort: Passt ein Wort nicht, wird die Schrift kleiner. */
 @Composable
 private fun WholeWords(text: String, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color) {
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     var k by remember(text, cfg.screenWidthDp, cfg.fontScale) { androidx.compose.runtime.mutableFloatStateOf(1f) }
-    // Thailändisch, Chinesisch, Japanisch, Koreanisch trennen ohne Leerzeichen
-    val spaced = remember(text) { text.none { it.code >= 0x0E00 && it.isLetter() && it.code !in 0x1E00..0x1FFF } }
     Text(text, style = style.copy(fontSize = style.fontSize * k, lineHeight = style.lineHeight * k), color = color, onTextLayout = { l ->
-        if (spaced && k > 0.66f && (0 until l.lineCount - 1).any { i -> l.getLineEnd(i).let { e -> e in 1 until text.length && text[e - 1].isLetter() && text[e].isLetter() } }) k -= 0.07f
+        if (k > 0.66f && (0 until l.lineCount - 1).any { i -> splitsWord(text, l.getLineEnd(i)) }) k -= 0.07f
     })
 }
 

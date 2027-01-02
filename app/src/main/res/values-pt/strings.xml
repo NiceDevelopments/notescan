@@ -363,4 +363,7 @@
     <string name="note_next">Próxima nota</string>
     <string name="sec_value_chord">Figura (acorde inteiro)</string>
     <string name="pedal_no">O pedal não está pressionado aqui.</string>
+    <string name="keyboard_hide">Ocultar teclado</string>
+    <string name="keyboard_show">Mostrar teclado</string>
+    <string name="solo_voice">Só esta voz</string>
 </resources>

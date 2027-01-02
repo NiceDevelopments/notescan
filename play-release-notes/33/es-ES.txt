@@ -1,0 +1,4 @@
+• Partituras con muchas voces: lectura más precisa y más espacio para las notas.
+• Mantén pulsado el botón de una voz: solo suena esa voz.
+• Las letras en recuadro (A, B, C) y los signos de coda están en su sitio.
+• Los pentagramas se mueven con suavidad. Corregido un cierre poco frecuente al abrir.

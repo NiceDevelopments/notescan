@@ -359,4 +359,7 @@
     <string name="note_next">Volgende noot</string>
     <string name="sec_value_chord">Nootwaarde (hele akkoord)</string>
     <string name="pedal_no">Het pedaal is hier niet ingedrukt.</string>
+    <string name="keyboard_hide">Klavier verbergen</string>
+    <string name="keyboard_show">Klavier tonen</string>
+    <string name="solo_voice">Alleen deze stem</string>
 </resources>

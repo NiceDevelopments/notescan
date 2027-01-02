@@ -353,4 +353,7 @@
     <string name="note_next">다음 음표</string>
     <string name="sec_value_chord">음표 길이(화음 전체)</string>
     <string name="pedal_no">여기서는 페달이 밟혀 있지 않습니다.</string>
+    <string name="keyboard_hide">건반 숨기기</string>
+    <string name="keyboard_show">건반 표시</string>
+    <string name="solo_voice">이 성부만</string>
 </resources>

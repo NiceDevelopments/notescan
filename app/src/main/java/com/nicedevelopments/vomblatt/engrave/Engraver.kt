@@ -590,7 +590,9 @@ class Engraver(
                     val before = score.rows.getOrNull(i - 1)
                     val piano = before == 0 && st == 1
                     staffTop[st] = if (before == null) y + above
-                        else end + tail + nameDown(before) + nameUp(st) + maxOf(sp * if (piano) 6.5f else 5.2f, half(-exBottom[before]) + half(exTop[st] - 8) + sp * if (piano) 4.5f else 3.4f, crowd(before, st)) + if (before == 0 && !piano && marks) sp * 2.2f else 0f
+                        else end + tail + nameDown(before) + nameUp(st) + maxOf(sp * if (piano) 6.5f else 5.2f, half(-exBottom[before]) + half(exTop[st] - 8) + sp * if (piano) 4.5f else 3.4f, crowd(before, st)) + (if (before == 0 && !piano && marks) sp * 2.2f else 0f) +
+                            // „Holzblock (hoch und tief)“ über dieser Stimme
+                            (if (score.words.any { it.measure in firstIdx..lastIdx && it.staff == st && it.kind == com.nicedevelopments.vomblatt.model.WordKind.TECHNIQUE }) sp * 2.2f else 0f)
                     end = staffTop[st] + 4 * sp; tail = if (st == sung) textRoom else 0f
                     if (st == 0 && 1 !in staves) mid = end + tail + max(sp * 3.0f, half(-exBottom[0]) + sp * 2.4f)
                 }
@@ -1984,10 +1986,13 @@ class Engraver(
             // Spielweisen in Sätzen („pizz.“ im Cello) stehen über ihrer eigenen Stimme
             val own = if (score.ensemble == null) emptyList() else score.words.filter { it.measure in range && it.kind == com.nicedevelopments.vomblatt.model.WordKind.TECHNIQUE && it.staff in staves && it.staff != textStaff }
             for (w in own) {
-                val x = (xAt(slotMap, w.measure, w.tick) ?: continue) - sp * 0.2f
-                val end = x + measureText(w.text, wordSize, TextStyle.PLAIN)
+                // lange Anweisungen („Becken 1. x tacet!“) enden spätestens mit der Zeile und werden zur Not kleiner
+                val full = measureText(w.text, wordSize, TextStyle.PLAIN); val room = ms.last().rect.right - sys.x0
+                val size = if (full > room) wordSize * room / full else wordSize
+                val x = ((xAt(slotMap, w.measure, w.tick) ?: continue) - sp * 0.2f).coerceAtMost(ms.last().rect.right - min(full, room))
+                val end = x + min(full, room)
                 val under = info.values.filter { it.measure in range && it.staff == w.staff && it.x + headW > x && it.x < end }.minOfOrNull { it.outerTop } ?: Float.MAX_VALUE
-                ops.add(Op.Label(w.text, x, min(sys.staffTops[w.staff] - sp * 0.9f, under - sp * 0.7f), wordSize, style = TextStyle.PLAIN))
+                ops.add(Op.Label(w.text, x, min(sys.staffTops[w.staff] - sp * 0.9f, under - sp * 0.7f), size, style = TextStyle.PLAIN))
             }
             val above = (score.words.filter { it.measure in range && it.above && !it.hidden && it !in own } + times).sortedBy { it.measure * 100_000L + it.tick }
             if (above.isNotEmpty()) {
@@ -2021,6 +2026,8 @@ class Engraver(
                         val g = if (w.kind == com.nicedevelopments.vomblatt.model.WordKind.CODA) G.CODA else if (no == 2) G.SEGNO_SNAKE else G.SEGNO
                         // Absprung zur Coda und Segno am selben Taktstrich: Die Coda gehört davor
                         val follow = above.getOrNull(k + 1)?.takeIf { w.kind == com.nicedevelopments.vomblatt.model.WordKind.CODA && it.kind == com.nicedevelopments.vomblatt.model.WordKind.SEGNO }?.let { xAt(slotMap, it.measure, it.tick) }
+                        // am Taktende (Absprung zur Coda): dicht vor dem Taktstrich, wie gedruckt
+                        if (w.kind == com.nicedevelopments.vomblatt.model.WordKind.CODA && w.tick >= score.measures[w.measure].length) x = (ms.firstOrNull { it.index == w.measure }?.rect?.right ?: x) - sp * (if (no != null) 5.2f else 3.9f)
                         if (follow != null) x = min(x, follow - sp * (if (no != null) 5.6f else 4.4f))
                         ops.add(Op.Glyph(g, x - sp * 0.2f, base, 1.0f))
                         if (no != null && w.kind == com.nicedevelopments.vomblatt.model.WordKind.CODA) ops.add(Op.Label("$no", x + sp * 3.7f, base, wordSize, style = TextStyle.BOLD))

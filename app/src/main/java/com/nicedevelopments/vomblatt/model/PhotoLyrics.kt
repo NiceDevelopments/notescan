@@ -22,11 +22,17 @@ object PhotoLyrics {
         val order = systems.indices.sortedBy { systems[it].top0 }
         val found = order.mapIndexed { k, si -> si to rows(words, systems[si], order.getOrNull(k + 1)?.let { systems[it] }) }
         if (found.sumOf { (_, rows) -> rows.sumOf { it.words.count { w -> w.text.count(Char::isLetter) >= 2 } } } < MIN_WORDS) return emptyList()
+        // Partitur: „subito p“ und Spielanweisungen stehen an einzelnen Stellen. Liedtext zieht sich durch die Zeile, wenigstens in einer Stimme
+        // (Waldpolka 01.01.2027: Wurden sie für Liedtext gehalten, gingen die Lautstärken verloren)
+        if (systems.size >= 4 && found.count { (si, rows) -> rows.any { runs(it, systems[si]) } } * 12 < systems.size) return emptyList()
         // Klaviersatz mit einzelnen Wörtern zwischen den Systemen ist kein Lied
         val grand = found.filter { (si, _) -> isGrand(systems[si]) }
         val skipGrand = grand.count { it.second.isNotEmpty() } * 2 < grand.size
         return found.filter { (si, rows) -> rows.isNotEmpty() && !(skipGrand && isGrand(systems[si])) }
     }
+
+    private fun runs(row: Row, g: SystemGeom): Boolean =
+        row.words.count { it.text.any(Char::isLetter) } >= 6 && row.words.maxOf { it.r } - row.words.minOf { it.l } > 0.4f * (g.right - g.left)
 
     fun place(score: Score, texts: List<OcrText>, systems: List<SystemGeom>): List<Lyric> {
         if (systems.isEmpty()) return emptyList()
@@ -65,7 +71,7 @@ object PhotoLyrics {
 
     private fun isGrand(g: SystemGeom) = g.top1 - g.bot0 > 0.5f * g.ls
 
-    private val CREDIT = Regex("""©|\(c\)|copyright|http|www\.""", RegexOption.IGNORE_CASE)
+    internal val CREDIT = Regex("""©|\(c\)|copyright|http|www\.""", RegexOption.IGNORE_CASE)
 
     /** Textzeilen eines Systems, von oben nach unten = Strophen. */
     private fun rows(found: List<OcrText>, g: SystemGeom, next: SystemGeom?): List<Row> {

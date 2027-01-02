@@ -1,5 +1,8 @@
 package com.nicedevelopments.vomblatt.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import com.nicedevelopments.vomblatt.engrave.Layout
 import com.nicedevelopments.vomblatt.model.Performance
 import com.nicedevelopments.vomblatt.model.Score
@@ -28,6 +31,8 @@ class Jump(
     companion object {
         /** Gleitzeit des Bildausschnitts in Millisekunden. */
         const val VIEW_MS = 260.0
+        /** In Partituren füllt eine Zeile das ganze Bild, ein Sprung geht über mehrere davon: In 260 ms war das ein harter Wisch (Gideon 02.01.2027). */
+        const val FAR_MS = 640.0
 
         fun ease(u: Double): Float { val x = u.coerceIn(0.0, 1.0); return ((1 - cos(PI * x)) / 2).toFloat() }
 
@@ -35,14 +40,14 @@ class Jump(
          * Sprung am Ende des Takts, der bei [pos] klingt – null, wenn es normal weitergeht. [loop]: Schleife in Ticks der
          * Aufführung. [ticksPerMs] nach dem eingestellten Tempo.
          */
-        fun next(perf: Performance, pos: Double, loop: IntRange?, ticksPerMs: Double): Jump? {
+        fun next(perf: Performance, pos: Double, loop: IntRange?, ticksPerMs: Double, viewMs: Double = VIEW_MS): Jump? {
             val i = perf.playedIndexAt(pos.toInt()); if (i < 0) return null
             val pm = perf.timeline[i]
             val end = pm.tick + pm.length
             val target = if (loop != null && end >= loop.last && pos < loop.last) perf.playedAt(loop.first) else perf.timeline.getOrNull(i + 1)
             if (target == null || (target.measureIndex == pm.measureIndex + 1)) return null
             return Jump(end, pm.measureIndex, target.measureIndex,
-                viewTicks = minOf(VIEW_MS * ticksPerMs, pm.length * 0.4).coerceAtLeast(0.5))
+                viewTicks = minOf(viewMs * ticksPerMs, pm.length * if (viewMs > VIEW_MS) 0.5 else 0.4).coerceAtLeast(0.5))
         }
     }
 }
@@ -258,6 +263,43 @@ class FollowView {
         const val BACK_MS = Jump.VIEW_MS
         const val BACK_FAR_MS = 450.0
     }
+}
+
+/**
+ * Notenzeilen gleiten an ihre neue Stelle, jede ihren eigenen Weg (Gideon 01.01.2027: nicht „hart nach unten gebeamt“), wenn nachgelieferte
+ * Zeichnungen Platz brauchen. [from]: je Zeile des neuen Notensatzes, wie weit sie anfangs noch an ihrer alten Stelle hängt.
+ * [top]: Scrollstelle zu Beginn, [anchor]: Weg der obersten sichtbaren Zeile.
+ */
+class RowGlide(private val from: FloatArray, val top: Float = 0f, val anchor: Float = 0f) {
+    /** 1 = alte Lage, 0 = angekommen; erst beim Zeichnen gelesen. */
+    var rest by mutableFloatStateOf(1f)
+    /** So weit ist die Ansicht seitdem mitgegangen. */
+    var scrolled by mutableFloatStateOf(0f)
+    fun at(row: Int): Float = ((from.getOrNull(row) ?: 0f) + scrolled) * rest
+
+    companion object {
+        const val MS = 750
+
+        /** [running]: noch laufende Bewegung des alten Notensatzes, es geht von dort weiter. Null, wenn sich keine Zeile verschiebt. */
+        fun between(old: Layout, new: Layout, running: RowGlide?, top: Float): RowGlide? {
+            val before = old.measures.associateBy { it.index }
+            val first = new.measures.groupBy { it.system }.mapValues { (_, ms) -> ms.minOf { it.index } }
+            val from = FloatArray(new.systems.size) { i ->
+                val m = first[i]?.let { before[it] }
+                if (m == null) Float.NaN else old.systems[m.system].staffTops[0] + (running?.at(m.system) ?: 0f) - new.systems[i].staffTops[0]
+            }
+            // Zeilen ohne Gegenstück gehen mit ihrer Nachbarin
+            for (i in from.indices) if (from[i].isNaN()) from[i] = if (i > 0) from[i - 1] else 0f
+            return if (from.all { kotlin.math.abs(it) < 1f }) null else RowGlide(from, top, movedBy(old, new, top))
+        }
+    }
+}
+
+/** Notenzeile, zu der die Höhe [y] gehört. */
+internal fun Layout.rowAt(y: Float): Int {
+    var i = 0
+    while (i < systems.lastIndex && y > (systems[i].bottom + systems[i + 1].top) / 2) i++
+    return i
 }
 
 /** Um wie viel ist die oberste sichtbare Notenzeile ([top] = Oberkante des Ausschnitts) im neuen Notensatz nach unten gerückt? */

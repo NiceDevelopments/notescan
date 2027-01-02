@@ -371,4 +371,7 @@
     <string name="note_next">Следующая нота</string>
     <string name="sec_value_chord">Длительность (весь аккорд)</string>
     <string name="pedal_no">Здесь педаль не нажата.</string>
+    <string name="keyboard_hide">Скрыть клавиатуру</string>
+    <string name="keyboard_show">Показать клавиатуру</string>
+    <string name="solo_voice">Только этот голос</string>
 </resources>

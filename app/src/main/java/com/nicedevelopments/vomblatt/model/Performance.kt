@@ -172,12 +172,21 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
             var active: Jump? = null        // Sprung, dessen Ende (Fine, Coda) noch aussteht
             // Klammergruppe, deren Wiederholung vor dem Sprung schon gespielt wurde
             fun oldVolta(i: Int) = old.any { r -> score.measures[r].volta != 0 && kotlin.math.abs(r - i) < 8 }
+            /** Steht Takt [i] in einem Abschnitt, der noch einmal kommt? */
+            fun again(i: Int, pass: Int): Boolean {
+                val e = (i until n).firstOrNull { it > i && score.measures[it].repeatStart || score.measures[it].repeatEnd } ?: return false
+                return score.measures[e].repeatEnd && (e == i || !score.measures[e].repeatStart) && pass < passes(e)
+            }
             while (i < n) {
                 val m = score.measures[i]
                 if (m.volta == 0 && i > passUntil) pass = 1
                 if (jumped && m.volta != 0 && oldVolta(i)) {
                     // nach D.C./D.S.: nur der letzte Schluss einer schon gespielten Klammergruppe
                     if ((i + 1 until minOf(n, i + 8)).any { score.measures[it].volta > m.volta }) { i++; continue }
+                    // Klammer „1.“ ohne erkannte „2.“: Dahinter geht es ohne sie weiter
+                    var e = i
+                    while (e + 1 < n && !score.measures[e].repeatEnd && score.measures[e + 1].volta == m.volta) e++
+                    if (score.measures[e].repeatEnd && m.volta == 1) { i++; continue }
                 } else if (useVolta && m.volta != 0 && pass !in m.voltas) {
                     if (m.repeatEnd && i in repeated && pass >= passes(i)) sectionStart = i + 1
                     i++; continue
@@ -188,7 +197,7 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 // Nach dem Sprung: bis Fine bzw. zur Coda
                 val back = active
                 if (back != null && !back.alCoda && fine != null && i == fine) break
-                if (back != null && back.alCoda && back.toCoda != null && back.coda != null && i == back.toCoda) {
+                if (back != null && back.alCoda && back.toCoda != null && back.coda != null && i == back.toCoda && !(back.repeats && again(i, pass))) {
                     active = null; i = back.coda; continue
                 }
                 // Schon gespielte Wiederholungen nach dem Sprung nicht noch einmal – neue (z. B. in der Coda, die erst nach dem
@@ -203,7 +212,8 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 val jump = jumps.getOrNull(next)
                 if (jump != null && i == jump.at) {
                     next++; active = jump; jumped = true
-                    old = repeated.toSet(); oldStarts = repeatedStarts.toSet()
+                    old = if (jump.repeats) emptySet() else repeated.toSet(); oldStarts = if (jump.repeats) emptySet() else repeatedStarts.toSet()
+                    if (jump.repeats) { repeated.clear(); repeatedStarts.clear(); sectionStart = jump.target }
                     pass = 1; passUntil = -1
                     i = jump.target
                     continue
@@ -214,7 +224,7 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
         }
 
         /** Sprung D.C./D.S. am Ende von Takt [at]; mit Coda geht es von [toCoda] nach [coda]. */
-        private class Jump(val at: Int, val target: Int, val alCoda: Boolean, val toCoda: Int?, val coda: Int?)
+        private class Jump(val at: Int, val target: Int, val alCoda: Boolean, val toCoda: Int?, val coda: Int?, val repeats: Boolean = false)
 
         /**
          * Die Sprünge eines Stücks der Reihe nach. Bei mehreren („D.S. al 𝄌1“, später „D.S. al 𝄌2“) gehört zu jedem sein eigenes Coda-Paar:
@@ -253,9 +263,9 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 // „D.C. al Coda“ und nur das Zeichen am Absprung gelesen: Was hinter der Anweisung kommt, ist die Coda
                 val before = codas.firstOrNull { endOf(it) in target..m.measure }
                 if (al && codas.none { it.measure > m.measure } && m.measure < score.measures.lastIndex && (toCoda != null || before != null)) {
-                    return listOf(Jump(m.measure, target, true, toCoda ?: endOf(before!!), m.measure + 1))
+                    return listOf(Jump(m.measure, target, true, toCoda ?: endOf(before!!), m.measure + 1, WordKind.withRepeats(m.text)))
                 }
-                return listOf(Jump(m.measure, target, al, toCoda, coda))
+                return listOf(Jump(m.measure, target, al, toCoda, coda, WordKind.withRepeats(m.text)))
             }
             val goals = marks.mapIndexed { k, m ->
                 val until = marks.getOrNull(k + 1)?.measure ?: Int.MAX_VALUE
@@ -270,7 +280,7 @@ class Performance(val notes: List<PlayNote>, val timeline: List<PlayedMeasure>, 
                 val open = leave.filter { it.measure >= target && it.measure <= marks[k].measure }
                 val from = open.firstOrNull { no != null && WordKind.jumpNumber(it.text) == no } ?: open.getOrNull(if (open.size >= marks.size) k else 0)
                 val al = marks[k].kind == WordKind.DS_AL_CODA || marks[k].kind == WordKind.DC_AL_CODA || fine == null && from != null && goal != null
-                Jump(marks[k].measure, target, al, from?.let { if (it.kind == WordKind.TO_CODA) it.measure else endOf(it) }, goal?.measure)
+                Jump(marks[k].measure, target, al, from?.let { if (it.kind == WordKind.TO_CODA) it.measure else endOf(it) }, goal?.measure, WordKind.withRepeats(marks[k].text))
             }
         }
 

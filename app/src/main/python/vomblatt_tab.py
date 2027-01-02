@@ -136,6 +136,20 @@ def _gitter(profil, mindestens, hoechstens):
     return best
 
 
+def _buchstabe(q, sp, ze):
+    """Ein D im Kasten hat in jeder Richtung vier Striche wie ein kleines Griffbild – seine inneren enden aber vor dem Rahmen"""
+    xs, ys = np.linspace(sp[1], sp[2], 4), np.linspace(ze[1], ze[2], 4)
+    r = max(1, int(min(xs[1] - xs[0], ys[1] - ys[0]) / 5))
+
+    def hell(x, y, quer):
+        # dunkelste Stelle quer zur Linie, gemittelt längs
+        k = q[max(0, int(y) - r):int(y) + r + 1, max(0, int(x) - r):int(x) + r + 1]
+        return float(k.max(axis=quer).mean()) if k.size else 0.0
+    innen = [hell(x, (ys[i] + ys[i + 1]) / 2, 1) for x in xs[1:3] for i in (0, 2)] + [hell((xs[i] + xs[i + 1]) / 2, y, 0) for y in ys[1:3] for i in (0, 2)]
+    rahmen = [hell(x, (ys[i] + ys[i + 1]) / 2, 1) for x in (xs[0], xs[3]) for i in range(3)] + [hell((xs[i] + xs[i + 1]) / 2, y, 0) for y in (ys[0], ys[3]) for i in range(3)]
+    return sum(v < 0.5 * float(np.median(rahmen)) for v in innen) >= 4
+
+
 def griffbilder(gray, staffs):
     """Akkord-Griffbilder (vier bis sieben Saiten, mindestens vier Bundstäbe) über den Notenzeilen: Kästen (l, t, r, b) samt o/x darüber"""
     import cv2
@@ -165,6 +179,8 @@ def griffbilder(gray, staffs):
                 for oben in (0, 0.2):   # hängen o und x am Gitter, gehört der oberste Streifen nicht dazu
                     q = m[int(oben * h):]
                     sp, ze = _gitter(np.quantile(q, 0.4, axis=0), 4, 7), _gitter(np.quantile(q, 0.4, axis=1), 4, 8)
+                    if sp and ze and sp[0] == 4 and ze[0] == 4 and _buchstabe(q, sp, ze):
+                        continue
                     best = max(best, bool(sp and sp[2] - sp[1] > 0.7 * w) + bool(ze and ze[2] - ze[1] > 0.55 * len(q)))
                 if best:
                     (voll if best == 2 else halb).append((float(l + x - 2), float(t + y - int(ls)), float(l + x + w + 2), float(t + y + h + 2)))

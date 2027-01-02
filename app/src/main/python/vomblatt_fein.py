@@ -1128,7 +1128,13 @@ def _debug():
 # --- Taktstriche und Taktzeichen ---------------------------------------------------------------------------------------------------------
 
 def _strichart(blatt, row, x):
-    """gestrichelter oder punktierter Taktstrich? Angesehen im Zwischenraum der Systeme, bei einem einzelnen System zwischen seinen Linien"""
+    """Strichart des Taktstrichs bei [x]. In einer Partitur ist er in allen Zwischenräumen gleich gedruckt: Klammern „1.“ und Staccatopunkte über einer Stimme
+    sehen in einem einzelnen Zwischenraum wie ein gestrichelter Strich aus (Waldpolka T. 18, 01.01.2027)"""
+    if len(row) > 2:
+        arten = [_strichart(blatt, row[k:k + 2], x) for k in range(len(row) - 1)]
+        gut = [q for q in arten if q]
+        return max(set(gut), key=gut.count) if 2 * len(gut) > len(arten) else None
+    # gestrichelter oder punktierter Taktstrich? Angesehen im Zwischenraum der Systeme, bei einem einzelnen System zwischen seinen Linien
     ls, lsx = blatt.ls, blatt.lsx
     oben, unten = (row[0].y(x, 4) + 0.25 * ls, row[1].y(x, 0) - 0.25 * ls) if len(row) > 1 else (row[0].y(x, 0), row[0].y(x, 4))
     y0, y1 = int(oben), int(unten)

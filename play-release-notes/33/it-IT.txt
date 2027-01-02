@@ -1,0 +1,4 @@
+• Partiture con molte voci: lettura più precisa e più spazio per le note.
+• Tieni premuto il pulsante di una voce: suona solo quella.
+• Lettere nel riquadro (A, B, C) e segni di coda al posto giusto.
+• I righi scorrono in modo fluido. Corretto un raro arresto all'apertura.

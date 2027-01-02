@@ -12,6 +12,8 @@ data class OcrText(
     val bassL: Float? = null, val look: ChordLook? = null,
     /** Tempoangabe „♩ = 72“: Notenwert vor dem „=“ in Vierteln. */
     val beat: Float? = null,
+    /** Buchstabe im Kästchen: ein Formteil, kein Akkord ([Frames]). */
+    val boxed: Boolean = false,
 ) {
     val cx: Float get() = (l + r) / 2
     val cy: Float get() = (t + b) / 2
@@ -90,6 +92,7 @@ object PhotoMarks {
      * das zählt nur, wenn im Bild wirklich eines steht ([OcrText.look]).
      */
     fun chordOf(w: OcrText): String? {
+        if (w.boxed) return null
         val txt = w.text.trim().trim('[', ']', '|', '(', ')')
         chordOf(txt)?.let { return it }
         val k = w.look ?: return null
@@ -312,6 +315,7 @@ object PhotoMarks {
                 val h = w.b - w.t
                 when {
                     txt.isEmpty() -> {}
+                    w.boxed -> add(w)
                     // Tempozahl, von der die Texterkennung nur „116“ gelesen hat: „♩ =“ steht links davor
                     s === systems.first() && above && h <= 4 * s.ls && line.words.size <= 1 && (txt.toIntOrNull() ?: 0) in 30..260 -> addChord(w.copy(l = w.l - 4 * s.ls), s.ls)
                     txt.all { it.isDigit() || it in "()[].," } && h <= 1.9f * s.ls -> add(w)          // Fingersatz, Takt-, Seitenzahl
@@ -462,6 +466,31 @@ object PhotoMarks {
     internal fun voltasOf(text: String): List<Int> = if (VOLTA.matches(text)) MusicXml.voltaNumbers(text.replace('–', '-')).filter { it in 1..9 } else emptyList()
 
     /**
+     * Anweisungen in Worten, die die App nicht kennt, aber zeigen soll: ganze Zeilen zwischen den Notenzeilen einer Partitur mit wenigstens einem richtigen Wort.
+     * Mehrzeiliges gehört zusammen; die Folgezeilen haben einen leeren Text.
+     */
+    internal fun remarks(texts: List<OcrText>, systems: List<SystemGeom>): Map<OcrText, String> {
+        val top = systems.minByOrNull { it.top0 } ?: return emptyMap(); val low = systems.maxBy { it.bot1 }
+        val lines = texts.filter { t ->
+            val ls = top.ls
+            val said = t.text.trim()
+            !t.checked && t.l > top.left + 3 * ls && t.r < systems.maxOf { it.right } + 6 * ls && t.b - t.t < 3 * ls && t.cy - top.shiftAt(t.cx) > top.bot1 && t.cy - low.shiftAt(t.cx) < low.bot1 + 7 * ls &&
+                '=' !in said && WordKind.phrase(said) == null && WordKind.dynamicOf(said) == null && !PhotoLyrics.CREDIT.containsMatchIn(said) &&
+                said.count { it.isLetter() || it.isWhitespace() } >= 0.7f * said.length &&
+                Regex("\\p{L}{4,}").findAll(said).any { w -> w.value.any { it.lowercaseChar() in "aeiouyäöüàèéìòùâêîôû" } && w.value.drop(2).none(Char::isUpperCase) }
+        }.sortedBy { it.t }
+        val groups = ArrayList<MutableList<OcrText>>()
+        for (t in lines) {
+            val g = groups.firstOrNull { g -> g.last().let { abs(it.l - t.l) < 1.2f * top.ls && t.cy - it.cy in 0.8f * top.ls..2.8f * top.ls } }
+            if (g != null) g.add(t) else groups.add(mutableListOf(t))
+        }
+        // „^Solo!“, „p Solo!“: das Zeichen davor hängt am Wort
+        return groups.flatMap { g -> g.mapIndexed { i, t -> t to if (i > 0) "" else g.joinToString(" ") { it.text.trim() }.replace(Regex("^[VvPp^]\\s?(?=[Ss]olo\\b)"), "").replaceFirstChar(Char::uppercase) } }.toMap()
+    }
+
+    private val JUMPS = setOf(WordKind.DC, WordKind.DC_AL_CODA, WordKind.DS, WordKind.DS_AL_CODA, WordKind.FINE)
+
+    /**
      * Klammern mit mehreren Nummern und „3×“ am Wiederholungsstrich. homr zählt Klammern nur durch (1, 2, 3 …); steht über dem Klammeranfang
      * „1., 2.“, gilt das, und die folgenden zählen von dort weiter. [at]: Takt und x der Notenanfänge je System.
      */
@@ -496,6 +525,12 @@ object PhotoMarks {
             val ns = read ?: if (next > 0 && v != 1) listOf(maxOf(v, next + 1)) else listOf(v)
             for (k in i..j) out[k] = out[k].copy(volta = ns[0], voltaMore = ns.drop(1))
             next = ns.last(); i = j + 1
+        }
+        // „2.“ hinter dem ersten Schluss übersehen (neue Seite, neue Zeile): Steht die Zahl über dem nächsten Takt, beginnt dort der zweite
+        for (k in 1 until ms.size) if (out[k].volta == 0 && out[k - 1].volta == 1 && out[k - 1].repeatEnd) for ((si, notes) in at) {
+            val x = notes.filter { it.first == k }.minOfOrNull { it.second } ?: continue
+            val s = systems[si]; val from = notes.filter { it.first == k - 1 }.maxOfOrNull { it.second } ?: (s.left - s.ls)
+            if (items.any { t -> voltasOf(t.text) == listOf(2) && above(si, t) in -0.5f..8f && t.l > from && t.l < x + 4 * s.ls }) { out[k] = out[k].copy(volta = 2, voltaClosed = true); break }
         }
         for (t in items) {
             val n = timesOf(t.text) ?: continue
@@ -559,6 +594,9 @@ object PhotoMarks {
             return best
         }
 
+        /** System, hinter dessen Ende [t] in Höhe seiner Notenlinien steht. */
+        fun beside(t: OcrText): Int? = systems.indices.firstOrNull { i -> val s = systems[i]; t.l > s.right - s.ls && t.cy - s.shiftAt(s.right) in s.top0 - s.ls..s.bot1 + s.ls }
+
         /** Strichelung rechts neben einer Anweisung: Takt und Tick, an denen sie endet; am Zeilenende geht sie in der nächsten Zeile weiter. */
         fun dashesAfter(t: OcrText, si: Int, zone: Int): Pair<Int, Int>? {
             val s = systems[si]
@@ -576,6 +614,7 @@ object PhotoMarks {
         }
 
         val lateSegnos = mutableListOf<WordMark>()
+        val atBar = java.util.IdentityHashMap<WordMark, Int>() // Coda-Zeichen → Takt, hinter dessen letzter Note es steht
         fun addWord(t: OcrText, kind: WordKind, si: Int, zone: Int) {
             val s = systems[si]
             val a = nearest(si, t.l + s.ls * 0.4f) ?: return
@@ -598,7 +637,12 @@ object PhotoMarks {
             // wie gedruckt über, zwischen oder unter den Systemen; Sprünge und Formteile stehen immer oben
             val place = if (kind in FIXED) -1 else zone
             val until = if (kind in DASHED) dashesAfter(t, si, zone) else null
-            words.add(WordMark(anchor.measure, anchor.tick, staff, WordKind.tidy(t.text.trim()), kind, place = place, untilMeasure = until?.first ?: -1, untilTick = until?.second ?: 0))
+            val mark = WordMark(anchor.measure, anchor.tick, staff, WordKind.tidy(t.text.trim()), kind, place = place, untilMeasure = until?.first ?: -1, untilTick = until?.second ?: 0)
+            words.add(mark)
+            if (kind == WordKind.CODA) {
+                val last = bySystem[si]?.filter { it.x < t.cx - s.ls * 0.5f }?.maxByOrNull { it.x }
+                if (last != null && bySystem[si]!!.none { it.measure == last.measure && it.x > last.x }) atBar[mark] = last.measure
+            }
         }
 
         /** „Allegro ♩ = 120“: Tempowort (falls eins davor steht), Notenwert und Zahl. */
@@ -628,7 +672,7 @@ object PhotoMarks {
         // Wörter des Liedtexts sind keine Akkorde („A“ am Zeilenanfang) und keine Anweisungen
         val sung = PhotoLyrics.lines(texts, systems)
         val sungWords = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<OcrText, Boolean>())
-        for ((_, rows) in sung) for (r in rows) sungWords.addAll(r.words)
+        for ((_, rows) in sung) for (r in rows) sungWords.addAll(r.words.filterNot { it.boxed })
 
         // Manche Ausgaben setzen Akkorde linksbündig zur Note, andere mittig darüber. Bei breiten („F/G“) macht das ein
         // Achtel aus – was hier gilt, zeigen die breiten Symbole der Seite selbst.
@@ -643,12 +687,15 @@ object PhotoMarks {
         val centred = wide.size >= 3 && wide.sumOf { it.second.toDouble() } < 0.6 * wide.sumOf { it.first.toDouble() }
 
         val row = inChordRow(texts, systems)
+        val remarks = if (score.ensemble != null && sung.isEmpty()) remarks(texts.filter { it.text.isNotBlank() }, systems) else emptyMap()
         for (line in texts) {
             if (line in sungWords || (line.words.isNotEmpty() && line.words.all { it in sungWords })) continue
             if ('=' in line.text) { addMetronome(line); continue }
             // „ten“ ist ohne Punkt eher eine Silbe des Liedtexts als „tenuto“
             val whole = WordKind.phrase(line.text, single = !line.text.trim().endsWith('.'))
             // über der ersten Zeile stehen Titel und Namen; ein bekanntes Tempowort als ganze Zeile darf auch weiter oben stehen
+            // „D.C. al Coda“ steht oft rechts neben dem letzten Takt, auf Höhe der Notenlinien
+            if (whole in JUMPS) beside(line)?.let { addWord(line, whole!!, it, 0); continue }
             val (si, zone) = locate(line, whole == WordKind.TEMPO) ?: continue
             val s = systems[si]
             if (whole != null && !(whole == WordKind.TEMPO && zone != 0)) { addWord(line, whole, si, zone); continue }
@@ -656,12 +703,25 @@ object PhotoMarks {
             val level = if (zone == 0) null else WordKind.dynamicOf(line.text)
             if (level != null) {
                 val a = nearest(si, line.cx) ?: continue
-                val staff = if (score.ensemble != null) a.staff else if (zone == 2 && s.top1 - s.bot0 > 0.5f * s.ls) 1 else 0
+                // im Satz steht die Lautstärke einmal unter der obersten Stimme, das Wort dazu gehört daneben
+                val staff = if (score.ensemble != null) score.rows.first() else if (zone == 2 && s.top1 - s.bot0 > 0.5f * s.ls) 1 else 0
                 if (level.first.isNotEmpty()) words.add(WordMark(a.measure, a.tick, staff, level.first, WordKind.EXPR, place = zone))
                 levels.add(DynamicMark(a.measure, a.tick, staff, level.second))
                 continue
             }
+            // Partitur: gedruckte Anweisungen einer Stimme („Triangel“, „Becken 1. x tacet!“) stehen über ihr
+            remarks[line]?.let { said ->
+                if (said.isNotEmpty()) nearest(si, line.l + s.ls * 0.4f)?.let { a -> words.add(WordMark(a.measure, a.tick, a.staff, said, WordKind.TECHNIQUE, place = 0)) }
+                continue
+            }
             for (w in line.words.ifEmpty { listOf(line) }) {
+                if (w.boxed) {
+                    // Der Kasten steht über dem Taktstrich oder der ersten Note: Näher an der letzten Note des Takts davor gehört er zum nächsten
+                    val a = nearest(si, w.cx) ?: continue
+                    val m = if (a.tick * 2 >= score.measures[a.measure].length && a.measure + 1 < score.measures.size) a.measure + 1 else a.measure
+                    words.add(WordMark(m, 0, 0, w.text, WordKind.REHEARSAL))
+                    continue
+                }
                 if (w in sungWords) continue
                 val txt = w.text.trim().trim('[', ']', '|', '(', ')')
                 if (txt.isEmpty() || txt.all { it.isDigit() || it in ".,()" }) continue // Fingersätze, Zahlen
@@ -741,6 +801,11 @@ object PhotoMarks {
             val coda = words.filter { it.kind == WordKind.CODA && it.measure > w.measure }.minByOrNull { it.measure }
             words.add(if (coda == null) w else w.copy(text = "D.S. al ${coda.text}", kind = WordKind.DS_AL_CODA))
         }
+        // Absprung zur Coda: Das Zeichen steht am Taktstrich und gehört ans Ende des Takts davor, nicht über die erste Note dahinter
+        for (i in words.indices) {
+            val c = words[i]; val m = atBar[c] ?: continue
+            if (words.any { it.kind in setOf(WordKind.DS_AL_CODA, WordKind.DC_AL_CODA) && it.measure > m } && words.none { it.kind in JUMPS && it.measure == m }) words[i] = c.copy(measure = m, tick = score.measures[m].length)
+        }
         // Die Coda beginnt oft mitten in der Zeile hinter dem „D.S. al Coda“: Ihr Zeichen steht vor dem neuen Schlüssel und damit näher am Takt davor
         for (i in words.indices) {
             val c = words[i]
@@ -754,7 +819,7 @@ object PhotoMarks {
             chordSymbols = chords.sortedWith(compareBy({ it.measure }, { it.tick })),
             hairpins = hairpins.distinct(),
             // die von homr gelesene Fassung desselben Zeichens weicht
-            dynamics = if (levels.isEmpty()) score.dynamics else (score.dynamics.filter { d -> levels.none { it.measure == d.measure && abs(it.tick - d.tick) <= TPQ && d.text.isNotEmpty() && d.text[0] in it.text } } + levels).sortedWith(compareBy({ it.measure }, { it.tick })),
+            dynamics = if (levels.isEmpty()) score.dynamics else (score.dynamics.filter { d -> levels.none { it.measure == d.measure && abs(it.tick - d.tick) <= TPQ && d.text.isNotEmpty() && d.text[0] in it.text } } + levels.distinct()).sortedWith(compareBy({ it.measure }, { it.tick })),
             lyrics = PhotoLyrics.place(score, texts, systems),
         ).let { repeats(it, texts, systems, bySystem.mapValues { (_, l) -> l.map { a -> a.measure to a.x } }) }.let { PartNames.place(it, texts, systems) }.let(::withoutVoltaDigits).let { sc -> if (tempoWord != null && !hasSheetTempo) (tempoWord.bpm?.takeIf { tempoWord.tick == 0 }?.let(Math::round) ?: WordKind.tempoOf(tempoWord.text))?.let { sc.copy(tempo = it) } ?: sc else sc }
     }

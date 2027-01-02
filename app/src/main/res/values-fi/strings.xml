@@ -359,4 +359,7 @@
     <string name="note_next">Seuraava nuotti</string>
     <string name="sec_value_chord">Aika-arvo (koko sointu)</string>
     <string name="pedal_no">Pedaali ei ole tässä alhaalla.</string>
+    <string name="keyboard_hide">Piilota koskettimisto</string>
+    <string name="keyboard_show">Näytä koskettimisto</string>
+    <string name="solo_voice">Vain tämä ääni</string>
 </resources>

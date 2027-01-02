@@ -53,6 +53,25 @@ class Stufe2Test {
         assertEquals(listOf(0, 1, 2, 0, 1, 3), Performance.order(sc))
     }
 
+    /** Waldpolka-Partitur: „D.C. al Coda (mit Wh.)“ spielt die Wiederholungen noch einmal und verlässt den Anfang erst im zweiten Durchgang. */
+    @Test fun dc_al_coda_mit_wiederholungen() {
+        val base = s.measures[0].copy(repeatStart = false, repeatEnd = false, volta = 0)
+        fun piece(second: Int, text: String) = s.copy(
+            measures = (0 until 10).map { i -> base.copy(repeatStart = i == 1 || i == 5, repeatEnd = i == 3 || i == 6, volta = when (i) { 3 -> 1; 4 -> second; else -> 0 }) },
+            words = listOf(WordMark(4, 48.t, 0, "Coda", WordKind.CODA), WordMark(6, 72.t, 0, text, WordKind.DC_AL_CODA), WordMark(7, 0, 0, "Coda", WordKind.CODA)),
+        )
+        val first = listOf(0, 1, 2, 3, 1, 2, 4, 5, 6, 5, 6)
+        for (second in listOf(2, 0)) {   // die Klammer „2.“ kann übersehen sein
+            assertEquals(first + listOf(0, 1, 2, 3, 1, 2, 4, 7, 8, 9), Performance.order(piece(second, "D.C. al Coda (mit Wh.)")))
+            assertEquals(first + listOf(0, 1, 2, 4, 7, 8, 9), Performance.order(piece(second, "D.C. al Coda")))
+        }
+        // Absprung mitten in der Wiederholung: erst im letzten Durchgang
+        val mid = piece(2, "D.C. al Coda con rep.").let { p -> p.copy(words = p.words.map { if (it.measure == 4) it.copy(measure = 2) else it }) }
+        assertEquals(first + listOf(0, 1, 2, 3, 1, 2, 7, 8, 9), Performance.order(mid))
+        for (x in listOf("mit Wh.", "m. Wdh.", "mit Wiederholungen", "con repetizione", "with repeats", "avec reprises")) assertTrue(x, WordKind.withRepeats("D.C. al Coda ($x)"))
+        for (x in listOf("D.C. al Coda", "D.C. al Fine", "D.C. senza rep.")) assertTrue(x, !WordKind.withRepeats(x))
+    }
+
     /** Summer Reggae (Pixel 29.11.): 1./2. Schluss, Wiederholung, D.C., danach Coda mit eigener Wiederholung. */
     @Test fun dc_ueberspringt_gespielte_wiederholungen_aber_nicht_die_der_coda() {
         val base = s.measures[0]

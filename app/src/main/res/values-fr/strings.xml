@@ -363,4 +363,7 @@
     <string name="note_next">Note suivante</string>
     <string name="sec_value_chord">Valeur (accord entier)</string>
     <string name="pedal_no">La pédale forte n’est pas enfoncée ici.</string>
+    <string name="keyboard_hide">Masquer le clavier</string>
+    <string name="keyboard_show">Afficher le clavier</string>
+    <string name="solo_voice">Seulement cette voix</string>
 </resources>

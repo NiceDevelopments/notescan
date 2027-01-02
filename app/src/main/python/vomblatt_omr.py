@@ -1571,6 +1571,8 @@ def _drop_cue_notes(voices, multi_staffs, to_input_image) -> int:
             out = set(best[1])
             if not out:
                 continue
+            if len(voices) >= 4 and best[0][0] >= abs(lengths[no] - want):   # Partitur: Ohne die kleinen Noten geht der Takt auch nicht besser auf
+                continue
             print(f"Stichnoten: Takt {no + 1}, {len(out)} weggelassen, Länge {lengths[no]} -> {_bar_length(rest_of(out))}", file=sys.stderr)
             changed.append((a, b, rest_of(out)))
         if solo >= 2:   # Blatt mit eigener kleiner Stimme: Nur Takte, die sonst nicht aufgehen, verlieren Noten
@@ -4229,6 +4231,9 @@ def _correct(result_staffs, multi_staffs, to_input_image, blatt=None, funde=None
     fein("Duolen", lambda: vomblatt_fein.duolen(result_staffs, feld))
     fein("Ganztaktpausen danach", lambda: vomblatt_takt.ganze_pausen(result_staffs, geerbt))
     fein("Takte nachgerechnet", lambda: vomblatt_takt.loesen(result_staffs, feld, geerbt, _geerbt.setdefault("figuren", set())))
+    import vomblatt_nachtrag
+
+    fein("Nach den anderen Stimmen ergänzt", lambda: vomblatt_nachtrag.partitur(result_staffs, vomblatt_fein.zeilen(result_staffs, feld), feld))
 
 
 def teilen(pfad, links, rechts) -> str:

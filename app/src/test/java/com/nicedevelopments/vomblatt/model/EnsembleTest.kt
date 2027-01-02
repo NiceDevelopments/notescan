@@ -202,6 +202,10 @@ class EnsembleTest {
         assertEquals(emptyList<String>(), marks("p", "p", "f", "p"))
         assertEquals(listOf("f"), marks("", "f", "f", ""))
         assertEquals(listOf("p"), marks("p", "p", "p"))
+        // Partitur: zwei übereinstimmende Stimmen genügen, eine einzelne oder ein Gleichstand nicht
+        assertEquals(listOf("mf"), marks("mf", "", "pp", "mf", "", "", "", "", ""))
+        assertEquals(emptyList<String>(), marks("", "", "p", "", "", "", "", "", ""))
+        assertEquals(emptyList<String>(), marks("p", "p", "f", "f", "", "", "", "", ""))
     }
 
     @Test fun erfundene_pause_am_taktanfang() {

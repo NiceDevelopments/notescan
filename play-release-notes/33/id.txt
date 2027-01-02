@@ -1,0 +1,4 @@
+• Partitur dengan banyak suara: dibaca lebih akurat, ruang not lebih luas.
+• Tahan tombol sebuah suara: hanya suara itu yang dimainkan.
+• Huruf bagian dalam kotak (A, B, C) dan tanda coda berada di tempat yang tepat.
+• Baris not bergerak mulus. Memperbaiki crash langka saat membuka lagu.

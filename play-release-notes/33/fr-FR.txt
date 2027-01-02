@@ -1,0 +1,4 @@
+• Partitions à plusieurs voix : lecture plus précise, plus de place pour les notes.
+• Maintiens le bouton d'une voix : seule cette voix joue.
+• Les lettres encadrées (A, B, C) et les signes de coda sont à la bonne place.
+• Les portées glissent en douceur. Rare plantage à l'ouverture corrigé.

@@ -353,4 +353,7 @@
     <string name="note_next">下一个音符</string>
     <string name="sec_value_chord">时值（整个和弦）</string>
     <string name="pedal_no">这里没有踩下踏板。</string>
+    <string name="keyboard_hide">隐藏琴键</string>
+    <string name="keyboard_show">显示琴键</string>
+    <string name="solo_voice">仅此声部</string>
 </resources>

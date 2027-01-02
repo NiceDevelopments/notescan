@@ -110,6 +110,8 @@ private fun engrave(
         for ((sys, boxes) in layout.measures.groupBy { it.system }) {
             val xs = boxes.sortedBy { it.index }.flatMap { mb -> (0 until score.measures[mb.index].length).mapNotNull { cursorX(layout, mb.index, it.toFloat()) } }
             val v = xs.zipWithNext { a, b -> b - a }
+            android.util.Log.d("VomBlatt", "Zeile ${sys + 1}: Takte ${boxes.minOf { it.index } + 1}–${boxes.maxOf { it.index } + 1}, Höhe ${layout.systems[sys].top.toInt()}–${layout.systems[sys].bottom.toInt()}, Noten ab " +
+                boxes.sortedBy { it.index }.joinToString { b -> layout.slotX[b.index]?.firstOrNull()?.second?.toInt().toString() + "/" + b.rect.right.toInt() })
             if (v.size > 2) android.util.Log.d("VomBlatt", "Zeitbalken-Tempo Zeile ${sys + 1}: %.2f–%.2f des Mittels, größter Wechsel %.2f".format(
                 v.min() / v.average(), v.max() / v.average(), v.zipWithNext { a, b -> abs(a - b) }.max() / v.average()))
         }
@@ -192,6 +194,8 @@ fun ScoreCanvas(
     onHold: (Hold) -> Unit,
     onTapMeasure: (measure: Int, tick: Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Zeilen, die gerade an ihre neue Stelle gleiten. */
+    glide: RowGlide? = null,
     /** Weiter gedrückt nach oben/unten gezogen: Stammtonschritte seit Beginn (+ = höher). */
     onHoldMove: (Int) -> Unit = {},
     /** Finger losgelassen. */
@@ -239,6 +243,14 @@ fun ScoreCanvas(
         ))
     }
     val printFilter = remember(ink) { android.graphics.PorterDuffColorFilter(ink.ink.toArgb(), android.graphics.PorterDuff.Mode.SRC_IN) }
+    val byRow = remember(layout, glide) {
+        if (glide == null) null else layout.ops.groupBy { op ->
+            layout.rowAt(when (op) {
+                is Op.Glyph -> op.y; is Op.Label -> op.y; is Op.Shape -> op.y
+                is Op.Line -> (op.y1 + op.y2) / 2; is Op.Curve -> (op.y1 + op.y2) / 2; is Op.Poly -> op.pts[1]
+            })
+        }
+    }
     val heightDp = with(LocalDensity.current) { layout.height.toDp() }
 
     Canvas(
@@ -309,12 +321,16 @@ fun ScoreCanvas(
         val sp = layout.sp
         val inkC = ink.ink.toArgb()
         val accentC = ink.accent.toArgb()
+        fun inRow(row: Int, draw: () -> Unit) {
+            val dy = glide?.at(row) ?: 0f
+            if (dy == 0f) draw() else { c.save(); c.translate(0f, dy); draw(); c.restore() }
+        }
 
         // Bleistift-Notizen vom Foto, leicht zurückgenommen; im Dunkelmodus hell statt dunkel
         if (notes.isNotEmpty()) {
             notePaint.alpha = (255 * notesAlpha()).toInt().coerceIn(0, 255)
             // unter allem anderen: die Zeichnung als unverändertes Bild (im Original-Layout nur gerade gezogen)
-            for (p in notes) {
+            for (p in notes) inRow(if (glide == null || glide.rest == 0f) 0 else layout.rowAt(p.middle)) {
                 val clip = p.clip
                 // unverstandener Druck steht so schwarz da wie die Noten
                 notePaint.colorFilter = if (p.print) printFilter else if (ink.dark) invertFilter else darkenFilter
@@ -325,7 +341,7 @@ fun ScoreCanvas(
         }
         // gewählter Ton: kräftige Hinterlegung, und nur er ist blau; ist der ganze Akkord gemeint, sind es alle Töne
         val chosen = if (selected == null) emptyList() else layout.heads.filter { it.chordId == selected && (selectedNote < 0 || it.noteIndex == selectedNote) }
-        for (h in chosen) {
+        for (h in chosen) inRow(layout.rowAt(h.y)) {
             fillPaint.color = ink.accent.copy(alpha = 0.24f).toArgb()
             val r = h.rect
             if (h.noteIndex < 0) c.drawRoundRect(r.left, r.top, r.right, r.bottom, sp * 0.5f, sp * 0.5f, fillPaint)
@@ -335,14 +351,14 @@ fun ScoreCanvas(
         // Schleifenbereich
         if (loop != null) {
             fillPaint.color = ink.accentSoft.toArgb()
-            for (mb in layout.measures) if (mb.index in loop) {
+            for (mb in layout.measures) if (mb.index in loop) inRow(mb.system) {
                 val s = layout.systems[mb.system]
                 c.drawRect(mb.rect.left, s.staffTops.min() - sp * 1.2f, mb.rect.right, s.staffTops.max() + sp * 5.2f, fillPaint)
             }
         }
         // Cursor
         if (cursor != null) {
-            layout.measures.firstOrNull { it.index == cursor.measure }?.let { mb ->
+            layout.measures.firstOrNull { it.index == cursor.measure }?.let { mb -> inRow(mb.system) {
                 val s = layout.systems[mb.system]
                 // Zeitbalken: eine feine Linie mit leichtem Schein, über das ganze Klaviersystem
                 val x = cursor.x + sp * 0.6f
@@ -352,24 +368,26 @@ fun ScoreCanvas(
                 c.drawRect(x - sp * 0.45f, t - sp * 1.5f, x + sp * 0.45f, b + sp * 5.5f, fillPaint)
                 fillPaint.color = ink.accent.toArgb()
                 c.drawRect(x - sp * 0.09f, t - sp * 1.5f, x + sp * 0.09f, b + sp * 5.5f, fillPaint)
-            }
+            } }
         }
         // Hinweis auf Takte, deren Notenwerte nicht aufgehen
         if (suspicious.isNotEmpty()) {
             fillPaint.color = ink.warn.toArgb()
-            for (mb in layout.measures) if (mb.index in suspicious) {
+            for (mb in layout.measures) if (mb.index in suspicious) inRow(mb.system) {
                 val s = layout.systems[mb.system]
                 c.drawCircle(mb.rect.right - sp * 0.9f, s.staffTops.min() - sp * 1.6f, sp * 0.42f, fillPaint)
             }
         }
 
         val nameC = ink.ink2.toArgb()
-        painter.draw(c, layout.ops, sp, ink.ink3.toArgb()) { op ->
+        val colour = { op: Op ->
             val lit = op.chordId >= 0 && (op.chordId in active || op.chordId == selected && (single == null ||
                 // Kopf und sein Vorzeichen links davon
                 op is Op.Glyph && abs(op.y - single.y) < sp * 0.3f && op.x > single.rect.left - sp * 2.5f && op.x < single.rect.right))
             if (lit) accentC else if (op is Op.Label && op.style == TextStyle.NAME) nameC else inkC
         }
+        if (glide == null || byRow == null || glide.rest == 0f) painter.draw(c, layout.ops, sp, ink.ink3.toArgb(), colour)
+        else for ((row, ops) in byRow) inRow(row) { painter.draw(c, ops, sp, ink.ink3.toArgb(), colour) }
     }
 }
 

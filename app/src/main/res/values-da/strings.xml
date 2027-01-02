@@ -359,4 +359,7 @@
     <string name="note_next">Næste node</string>
     <string name="sec_value_chord">Nodeværdi (hele akkorden)</string>
     <string name="pedal_no">Pedalen er ikke trådt ned her.</string>
+    <string name="keyboard_hide">Skjul klaviaturet</string>
+    <string name="keyboard_show">Vis klaviaturet</string>
+    <string name="solo_voice">Kun denne stemme</string>
 </resources>

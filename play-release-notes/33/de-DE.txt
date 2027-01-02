@@ -1,0 +1,4 @@
+• Partituren mit vielen Stimmen: genauer gelesen, mehr Platz für die Noten.
+• Stimmenknopf gedrückt halten: nur diese Stimme spielt.
+• Formteile im Kästchen (A, B, C) und Coda-Zeichen sitzen an der richtigen Stelle.
+• Notenzeilen gleiten weich nach. Seltener Absturz beim Öffnen behoben.

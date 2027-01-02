@@ -359,4 +359,7 @@
     <string name="note_next">अगला नोट</string>
     <string name="sec_value_chord">स्वर की अवधि (पूरा कॉर्ड)</string>
     <string name="pedal_no">यहाँ पेडल दबा हुआ नहीं है।</string>
+    <string name="keyboard_hide">कीबोर्ड छिपाएँ</string>
+    <string name="keyboard_show">कीबोर्ड दिखाएँ</string>
+    <string name="solo_voice">केवल यह स्वर</string>
 </resources>

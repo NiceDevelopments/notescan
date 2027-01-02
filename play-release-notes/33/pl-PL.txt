@@ -1,0 +1,4 @@
+• Partytury z wieloma głosami: dokładniejszy odczyt i więcej miejsca na nuty.
+• Przytrzymaj przycisk głosu: gra tylko ten głos.
+• Litery w ramkach (A, B, C) i znaki cody są na właściwym miejscu.
+• Pięciolinie przesuwają się płynnie. Naprawiono rzadką awarię przy otwieraniu.

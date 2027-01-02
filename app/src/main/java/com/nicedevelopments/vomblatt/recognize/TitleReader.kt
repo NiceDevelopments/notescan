@@ -224,6 +224,12 @@ object TitleReader {
         return lines.map { see(it) }
     }
 
+    /** Grauwerte des Bilds für [com.nicedevelopments.vomblatt.model.Frames]. */
+    fun gray(bmp: android.graphics.Bitmap) = com.nicedevelopments.vomblatt.model.Frames.Gray(bmp.width, bmp.height) { x, y, n, m ->
+        val px = IntArray(n * m); bmp.getPixels(px, 0, n, x, y, n, m)
+        IntArray(px.size) { val p = px[it]; ((p shr 16 and 255) * 299 + (p shr 8 and 255) * 587 + (p and 255) * 114 + 500) / 1000 }
+    }
+
     private fun lookAt(bmp: android.graphics.Bitmap, scale: Float, w: com.nicedevelopments.vomblatt.model.OcrText, eye: com.nicedevelopments.vomblatt.model.ChordEye): com.nicedevelopments.vomblatt.model.ChordLook? {
         fun look(l: Float, r: Float, slash: Boolean) = eye.look(bmp.width, bmp.height, l / scale, w.t / scale, r / scale, w.b / scale, slash) { x, y, n, m ->
             val px = IntArray(n * m); bmp.getPixels(px, 0, n, x, y, n, m)

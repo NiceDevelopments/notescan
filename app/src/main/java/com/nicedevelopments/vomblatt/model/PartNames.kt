@@ -378,7 +378,11 @@ object PartNames {
      * Namen links neben den Systemen der ersten Zeile lesen; sagt ein Name, dass das Instrument transponiert, und passen die
      * Vorzeichen dazu, klingt die Stimme entsprechend.
      */
-    fun place(score: Score, texts: List<OcrText>, systems: List<SystemGeom>): Score {
+    fun place(score: Score, texts: List<OcrText>, systems: List<SystemGeom>): Score = placed(score, texts, systems).let { out ->
+        out.copy(ensemble = out.ensemble?.let { en -> en.copy(lines = en.lines.map { it.copy(name = flatted(it.name, it.shift)) }) })
+    }
+
+    private fun placed(score: Score, texts: List<OcrText>, systems: List<SystemGeom>): Score {
         val e = score.ensemble ?: return single(score, texts, systems)
         if (e.lines.any { it.name.isNotEmpty() }) return score
         val heads = e.lines.filter { it.staff != 1 }
@@ -412,6 +416,20 @@ object PartNames {
             else return out
         out = reshift(out, shifts + e.lines.filter { it.staff == 1 }.associate { it.staff to it.shift })
         return out
+    }
+
+    /**
+     * Das ♭ der Stimmung geht beim Lesen verloren oder wird zu einem Haken („E, Horn“, „EL Bass-Trompete“, „C Flutes“). Steht durch die Vorzeichen fest,
+     * dass es ein Es- oder Ces-Instrument ist, kommt es wieder hinein.
+     */
+    internal fun flatted(name: String, shift: Shift?): String {
+        val tone = shift?.takeIf { it.chromatic % 12 != 0 }?.tone ?: return name
+        if (tone.alter != -1) return name
+        val m = Regex("^([A-H])([,.;:'’LlIbh>»°]?)[ -]+(?=\\p{L}{3})").find(name) ?: return name
+        if ("CDEFGAB"[tone.step].toString() != m.groupValues[1]) return name
+        // „B-Trompete“ ist schon richtig geschrieben
+        if (m.groupValues[1] == "B" && m.groupValues[2].isEmpty()) return name
+        return m.groupValues[1] + "♭ " + name.substring(m.value.length)
     }
 
     /** Zusätze, die in einer Stimmbezeichnung stehen dürfen, ohne dass daraus ein Titel wird. */

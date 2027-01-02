@@ -4,6 +4,7 @@ Note gehören, sind es genau die – aber nur, wenn ihre gemessenen Notenwerte d
 Größe: Das sind gewöhnliche Noten.
 """
 import copy
+import sys
 
 import numpy as np
 
@@ -72,8 +73,8 @@ def _x(s, feld):
     return l.x if l is not None else feld.arbeit(s.image_coordinates)[0] if s.image_coordinates is not None else None
 
 
-def _hand_fuellen(teil, fehlt, feld, tonart):
-    """neue Gruppen dieser Hand mit den nachgetragenen Noten oder None; [fehlt] = so viel fehlt dem Takt"""
+def _hand_fuellen(teil, fehlt, feld, tonart, spalten=None):
+    """neue Gruppen dieser Hand mit den nachgetragenen Noten oder None; [fehlt] = so viel fehlt dem Takt; [spalten] = x der Noten in den anderen Stimmen einer Partitur"""
     from vomblatt_fein import ALTER, Lage, _stufe, _ton, _vor_sehen
     from vomblatt_omr import _ALTER_LIFT, _key_alter
     from vomblatt_takt import _dauer
@@ -105,7 +106,7 @@ def _hand_fuellen(teil, fehlt, feld, tonart):
             neu.append(g)
         return neu, "Halbe statt Viertel"
     sicher = [s for s in klang if s.lage.sicher]
-    if len(sicher) < 2:
+    if len(sicher) < (1 if spalten else 2):
         return None
     systeme = [s.lage.system for s in sicher]
     sy = max(systeme, key=lambda q: sum(q is t for t in systeme))
@@ -127,6 +128,8 @@ def _hand_fuellen(teil, fehlt, feld, tonart):
         if not links + 0.6 * lsx < x < rechts - 0.6 * lsx and not x0 < x < x1 or any(l.sicher and abs(l.x - x) < 0.8 * lsx for l in feld.lagen if l.system is sy):
             continue
         if any(l.sicher and abs(l.x - x) < 0.8 * lsx and abs(l.y - y) < 0.55 * ls for l in feld.lagen):   # gehört schon der anderen Hand
+            continue
+        if spalten and all(abs(x - q) > 0.65 * lsx for q in spalten):
             continue
         weg = max(sy.y(x, 0) - y, y - sy.y(x, 4), 0)
         if weg > 5 * ls or any(max(q.y(x, 0) - y, y - q.y(x, 4), 0) < weg for q in andere):
@@ -205,6 +208,55 @@ def _pause_fuellt(teil, soll, feld):
             neu.rhythm, neu._duration = "rest_" + wert, None
             return [[neu if s is p else s for s in g] for g in teil], "Pause füllt den Takt"
     return None
+
+
+def partitur(voices, zeilen, feld):
+    """
+    Fehlt in einer Partitur einer einzelnen Stimme eine Note, sagen die übrigen, wie lang der Takt ist und wo seine Schläge stehen. Das gilt auch in
+    Takten, die für sich wie ein Auftakt aussehen (vor einer Wiederholung), und bei nur einer gelesenen Note. Liefert, wie viele Takte.
+    """
+    from collections import Counter
+
+    from vomblatt_fein import _gruppen, _takte_der_zeile
+    from vomblatt_takt import _echte_laenge, _neu
+
+    if len(voices) < 4:
+        return 0
+    schlag = getattr(feld, "schlag", None) or {}
+    toene = [z for z in zeilen if z.systeme[1] is None and z.systeme[0] is not None and id(z.systeme[0]) not in schlag]
+    ersatz, zahl = {}, 0
+    for row in {z.systeme[0].row for z in toene}:
+        reihe = [(z, _takte_der_zeile(voices[z.vi], z.a, z.e)) for z in toene if z.systeme[0].row == row]
+        if len(reihe) < 4 or len({len(t) for _, t in reihe}) != 1:
+            continue
+        for k in range(len(reihe[0][1])):
+            takte = [(z, t[k][0], [[voices[z.vi][i] for i in g] for g in t[k][0]]) for z, t in reihe]
+            laengen = [_echte_laenge(g) for _, _, g in takte]
+            soll, oft = Counter(laengen).most_common(1)[0]
+            if oft < 3 or oft * 3 < 2 * len(reihe):
+                continue
+            orte = [s.lage.x for (_, _, gr), l in zip(takte, laengen) if l == soll for g in gr for s in g
+                    if s.rhythm.startswith("note") and getattr(s, "lage", None) is not None and s.lage.sicher]
+            for (z, stellen, gr), l in zip(takte, laengen):
+                if not 0 < l < soll or not orte or len({s.position for g in gr for s in g if s.rhythm.startswith(("note", "rest"))}) > 1:
+                    continue
+                vorher = voices[z.vi][:stellen[0][0]]
+                fund = _hand_fuellen(gr, soll - l, feld, _tonart([[s] for s in vorher], len(vorher)), orte)
+                if fund is not None and _echte_laenge(fund[0]) == soll:
+                    print(f"Stimme {z.vi + 1}, nach den anderen Stimmen: {fund[1]}", file=sys.stderr)
+                    ersatz.setdefault(z.vi, []).append((stellen[0][0], stellen[-1][-1], fund[0])); zahl += 1
+    for vi, liste in ersatz.items():
+        seq = voices[vi]
+        anfang = {a: (e, neu) for a, e, neu in liste}
+        out, bis = [], -1
+        for g in _gruppen(seq):
+            if g[0] in anfang:
+                bis, neu = anfang[g[0]]
+                out += neu
+            elif g[0] > bis:
+                out.append([seq[i] for i in g])
+        _neu(seq, out)
+    return zahl
 
 
 def nachtragen(gruppen, soll, feld, tonart):

@@ -89,6 +89,7 @@ private fun clearTone(s: Shift?): String = if (s?.tone?.let { it.step == 6 && it
 internal fun WrittenForChip(score: Score, modifier: Modifier = Modifier, mine: Boolean = false, onClick: () -> Unit) {
     val ink = LocalInk.current
     val lines = score.ensemble?.lines.orEmpty().filter { !score.drumStaff(it.staff) }
+    if (lines.size > 1) return   // steht dort in der Kopfzeile ([writtenForShort])
     val tuned = lines.mapNotNull { it.shift }.filter { it.chromatic % 12 != 0 }
     val name = lines.singleOrNull()?.name.orEmpty()
     val off = tuned.isEmpty() && remember(name) { com.nicedevelopments.vomblatt.model.PartNames.known(name)?.shift?.let { it.chromatic % 12 != 0 } == true } ||
@@ -108,6 +109,18 @@ internal fun WrittenForChip(score: Score, modifier: Modifier = Modifier, mine: B
         Text(if (name.isEmpty()) what else "${MusicNames.instrument(name)} · $what", style = Type.label, color = ink.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Icon(Icons.Outlined.KeyboardArrowDown, null, tint = ink.ink2, modifier = Modifier.padding(start = 4.dp).size(20.dp))
     }
+}
+
+/**
+ * In Partituren braucht das Notenbild jede Zeile Platz: „Notiert für C♭, E♭, B♭“ steht dort klein unter dem Titel statt in einer eigenen Zeile
+ * (Gideon 01.01.2027). Ausgeschrieben, weil bloße Tonnamen neben der Tonart wie eine weitere Tonart aussehen; die Tonnamen allein (zweiter Wert) nur, wenn sonst nichts hineinpasst. Null, wenn alle Stimmen klingend notiert sind.
+ */
+@Composable
+internal fun writtenForShort(score: Score): Pair<String, String>? {
+    val lines = score.ensemble?.lines.orEmpty().filter { !score.drumStaff(it.staff) }
+    if (lines.size < 2 || !com.nicedevelopments.vomblatt.model.PartNames.tunable(score)) return null
+    val tones = lines.mapNotNull { it.shift }.filter { it.chromatic % 12 != 0 }.map { clearTone(it) }.distinct()
+    return if (tones.isEmpty()) null else tones.joinToString(", ").let { stringResource(R.string.written_for_key, it) to it }
 }
 
 /**

@@ -92,6 +92,11 @@ def suchen(blatt, erklaert, druck, texte=()):
         fest[np.unique(lab[:e.shape[0], :e.shape[1]][e])] = True
     gross = (st[:, 2] > 12 * lsx) | (st[:, 3] > 7 * ls)
     fest |= gross; fest[0] = True
+    # Kästchen um einen gelesenen Buchstaben (Formteil): das zeichnet die App selbst
+    for i in np.flatnonzero(~fest & (st[:, 2] < 5 * lsx) & (st[:, 2] > 1.2 * lsx) & (st[:, 3] < 4 * ls) & (st[:, 3] > 1.2 * ls)):
+        l, t, w, h = st[i, :4]
+        if any(l - 1 <= q[0] and q[2] <= l + w + 1 and t - 1 <= q[1] and q[3] <= t + h + 1 and (q[2] - q[0]) < 0.9 * w and (q[3] - q[1]) < 0.95 * h for q in erklaert):
+            fest[i] = True
     frei[fest[lab]] = 0
     maske = np.zeros_like(ink); kaesten = []
     # Druckerschwärze dieser Seite: die Notenköpfe

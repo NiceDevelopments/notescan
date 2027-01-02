@@ -366,4 +366,7 @@
     <string name="note_next">Nächste Note</string>
     <string name="sec_value_chord">Notenwert (ganzer Akkord)</string>
     <string name="pedal_no">Das Haltepedal ist hier nicht getreten.</string>
+    <string name="keyboard_hide">Klaviatur ausblenden</string>
+    <string name="keyboard_show">Klaviatur einblenden</string>
+    <string name="solo_voice">Nur diese Stimme</string>
 </resources>

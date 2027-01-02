@@ -1,0 +1,4 @@
+• Partitury s mnoha hlasy: přesnější čtení a více místa pro noty.
+• Podržte tlačítko hlasu: hraje jen tento hlas.
+• Písmena v rámečku (A, B, C) a znaky cody jsou na správném místě.
+• Notové řádky se posouvají plynule. Opraven vzácný pád při otevírání.

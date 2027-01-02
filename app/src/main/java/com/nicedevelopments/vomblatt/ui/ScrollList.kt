@@ -64,3 +64,18 @@ internal fun ScrollList(modifier: Modifier = Modifier, scroll: ScrollState = rem
         }
     }
 }
+
+/** Seitlich schiebbare Reihe: Wo noch etwas kommt, läuft der Rand aus, statt dass ein Knopf „einfach nur sinnlos abgeschnitten“ aussieht (Gideon 02.01.2027). Vor `horizontalScroll` setzen. */
+@Composable
+internal fun Modifier.fadeSides(scroll: ScrollState, reach: androidx.compose.ui.unit.Dp = 44.dp): Modifier {
+    val start by animateFloatAsState(if (scroll.canScrollBackward) 1f else 0f, label = "Auslauf links")
+    val end by animateFloatAsState(if (scroll.canScrollForward) 1f else 0f, label = "Auslauf rechts")
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val w = reach.toPx()
+        // Arabisch läuft von rechts: dort ist „zurück“ der rechte Rand
+        val (left, right) = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) end to start else start to end
+        if (left > 0f) drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 1f - left), Color.Black), 0f, w), blendMode = BlendMode.DstIn)
+        if (right > 0f) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Black.copy(alpha = 1f - right)), size.width - w, size.width), blendMode = BlendMode.DstIn)
+    }
+}

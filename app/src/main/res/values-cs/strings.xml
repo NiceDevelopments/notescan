@@ -371,4 +371,7 @@
     <string name="note_next">Další nota</string>
     <string name="sec_value_chord">Délka (celý akord)</string>
     <string name="pedal_no">Pedál tu není sešlápnutý.</string>
+    <string name="keyboard_hide">Skrýt klaviaturu</string>
+    <string name="keyboard_show">Zobrazit klaviaturu</string>
+    <string name="solo_voice">Jen tento hlas</string>
 </resources>

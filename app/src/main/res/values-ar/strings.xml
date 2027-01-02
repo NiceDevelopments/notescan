@@ -383,4 +383,7 @@
     <string name="note_next">النوتة التالية</string>
     <string name="sec_value_chord">قيمة النوتة (التآلف كله)</string>
     <string name="pedal_no">الدواسة غير مضغوطة هنا.</string>
+    <string name="keyboard_hide">إخفاء لوحة المفاتيح</string>
+    <string name="keyboard_show">إظهار لوحة المفاتيح</string>
+    <string name="solo_voice">هذا الصوت فقط</string>
 </resources>

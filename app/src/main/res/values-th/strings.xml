@@ -353,4 +353,7 @@
     <string name="note_next">โน้ตถัดไป</string>
     <string name="sec_value_chord">ค่าตัวโน้ต (ทั้งคอร์ด)</string>
     <string name="pedal_no">ตรงนี้ไม่ได้เหยียบเพดัลอยู่</string>
+    <string name="keyboard_hide">ซ่อนคีย์บอร์ด</string>
+    <string name="keyboard_show">แสดงคีย์บอร์ด</string>
+    <string name="solo_voice">เฉพาะแนวเสียงนี้</string>
 </resources>

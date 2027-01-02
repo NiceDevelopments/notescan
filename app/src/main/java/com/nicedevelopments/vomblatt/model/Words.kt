@@ -34,6 +34,9 @@ enum class WordKind {
         /** Nummer eines Sprungzeichens („Coda 2“, „D.S. al Coda 2“); null = keine. */
         fun jumpNumber(text: String): Int? = Regex("(?:coda|segno|al)[^a-z1-9]*([1-9])$").find(norm(text))?.groupValues?.get(1)?.toInt()
 
+        /** „D.C. al Coda (mit Wh.)“: Nach dem Sprung werden auch die Wiederholungen noch einmal gespielt. */
+        fun withRepeats(text: String): Boolean = Regex("(^| )((mit|m) (den )?(wh|wdh|wdhl|wiederh)[a-z]*|con (le )?(rep|ritornell)[a-z]*|with (all )?rep[a-z]*|avec (les )?rep[a-z]*|con (las )?repeticion[a-z]*)( |$)").containsMatchIn(norm(text).replace('é', 'e'))
+
         private fun norm(s: String) = s.lowercase().replace(CRESC_MISREAD, "cresc").replace(ZERO, "o").replace('ß', 's').replace("ss", "s").replace(Regex("[\\s.,:;()\\-–—_…]+"), " ").trim()
         private fun words(s: String) = s.split('|').map { norm(it) }.filter { it.isNotEmpty() }
 

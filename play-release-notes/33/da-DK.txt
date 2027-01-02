@@ -1,0 +1,4 @@
+• Partiturer med mange stemmer: læses mere præcist, mere plads til noderne.
+• Hold en stemmes knap nede: kun den stemme spiller.
+• Bogstaver i ramme (A, B, C) og codategn sidder det rigtige sted.
+• Nodelinjerne glider blødt. Et sjældent nedbrud ved åbning er rettet.

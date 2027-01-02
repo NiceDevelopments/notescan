@@ -105,8 +105,10 @@ class ScorePath(layout: Layout) {
             for (mb in boxes.sortedBy { it.index }) {
                 val slots = layout.slotX[mb.index] ?: continue
                 before.add(mb.index to total)
-                for ((t, x) in if (slots.size > 1) slots.dropLast(1) else slots) pts.add((total + t).toFloat() to x)
-                total += slots.last().first.coerceAtLeast(1)
+                val len = slots.last().first.coerceAtLeast(1)
+                // Überzählige Noten hinter dem Taktende zählen nicht: Sonst raste der Balken dort auf das Sechsfache (Partitur, 02.01.2027)
+                for ((t, x) in if (slots.size > 1) slots.dropLast(1) else slots) if (t < len) pts.add((total + t).toFloat() to x)
+                total += len
             }
             if (pts.isEmpty()) continue
             val line = layout.systems[sys]

@@ -353,4 +353,7 @@
     <string name="note_next">Not berikutnya</string>
     <string name="sec_value_chord">Nilai not (seluruh akor)</string>
     <string name="pedal_no">Pedal tidak sedang ditekan di sini.</string>
+    <string name="keyboard_hide">Sembunyikan tuts</string>
+    <string name="keyboard_show">Tampilkan tuts</string>
+    <string name="solo_voice">Hanya suara ini</string>
 </resources>

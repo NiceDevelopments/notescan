@@ -251,8 +251,207 @@ def _koepfe(feld, sy, ab):
                 continue
             for q in nah:
                 out.remove(q)
-            out.append([x, y, art, False, False, min((q[1] for q in nah), key=lambda v: abs(v - y), default=y)])
+            out.append([x, y, art, False, False, min((q[1] for q in nah), key=lambda v: abs(v - y), default=y)] + ([] if nah else [True]))
+    return _hohle_dreiecke(b, sy, ab, _kreis_kreuze(b, sy, _ohne_fahnen(b, sy, out)))
+
+
+def _ohne_fahnen(b, sy, koepfe):
+    """Ein Kreuz, das die Segmentierung nicht kennt, dicht rechts über einem anderen Kopf ist dessen Fähnchen"""
+    def fahne(k):
+        return len(k) > 6 and any(q is not k and 0.4 * b.lsx < k[0] - q[0] < 1.1 * b.lsx and 1.2 * b.ls < q[1] - k[1] < 4 * b.ls for q in koepfe)
+
+    def schrift(k):
+        """weit über oder unter dem System, aber ohne Hilfslinie: ein Buchstabe"""
+        stufe = 2 * (sy.y(k[0], 2) - k[1]) / sy.gap(k[0])
+        if k[2] is None or abs(stufe) < 7.6:
+            return False
+        m, y = masse(b), sy.y(k[0], 2) - np.sign(stufe) * 3 * sy.gap(k[0])
+        streifen = m[max(0, int(y - 0.2 * b.ls)):int(y + 0.2 * b.ls) + 2, max(0, int(k[0] - 0.7 * b.lsx)):int(k[0] + 0.7 * b.lsx) + 1]
+        return streifen.size > 0 and float((streifen > 0.15).mean(axis=1).max()) < 0.75
+    return [k for k in koepfe if not fahne(k) and not schrift(k)]
+
+
+def _kreis_kreuze(b, sy, koepfe):
+    """Ein großes eingekreistes Kreuz zerfällt in zwei Sonderköpfe übereinander: Sieht das Netz dazwischen den Kreis, ist es einer"""
+    for o in sorted((k for k in koepfe if k[2]), key=lambda k: k[1]):
+        u = next((k for k in koepfe if k is not o and k[2] and abs(k[0] - o[0]) < 0.35 * b.lsx and 0.7 * b.ls < k[1] - o[1] < 1.3 * b.ls), None)
+        if u is None or not any(k is o for k in koepfe):
+            continue
+        x, y = (o[0] + u[0]) / 2, (o[1] + u[1]) / 2
+        nah = [(x + dx * b.lsx, y + dy * b.ls, sy) for dx in (-0.25, 0, 0.25) for dy in (-0.2, 0, 0.2)]
+        stufe = 2 * (sy.y(x, 2) - y) / sy.gap(x)
+        # dieselbe Stelle im System, an der die Seite sonst eingekreiste Kreuze hat
+        bekannt = sum(k[2] == "circle-x" and abs(2 * (sy.y(k[0], 2) - k[1]) / sy.gap(k[0]) - stufe) < 0.6 for k in koepfe)
+        if bekannt and o[2] == u[2] == "diamond" or any(art == "circle-x" and p > 0.8 for art, p in (_ansehen(b, [n])[0] for n in nah)) or _im_kreis(b, x, y):
+            koepfe = [k for k in koepfe if k is not o and k is not u] + [[x, y, "circle-x", False, False, y]]
+    return koepfe
+
+
+def _im_kreis(b, x, y):
+    """Liegt um die Stelle ringsum ein dünner Kreis und in der Mitte eine Kreuzung?"""
+    m = masse(b)
+    H, W = m.shape
+    w = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+
+    def ring(r):
+        yy, xx = np.rint(y + r * b.ls * np.sin(w)).astype(int), np.rint(x + r * b.lsx * np.cos(w)).astype(int)
+        return m[np.clip(yy, 0, H - 1), np.clip(xx, 0, W - 1)]
+    rund = max(float((np.maximum(ring(r), ring(r + 0.07)) > 0.25).mean()) for r in (0.6, 0.67, 0.74, 0.81))
+    mitte = m[max(0, int(y) - 1):int(y) + 2, max(0, int(x) - 1):int(x) + 2]
+    return rund > 0.9 and mitte.size > 0 and float(mitte.max()) > 0.35 and float((ring(0.42) > 0.25).mean()) < 0.6
+
+
+def _hohle_dreiecke(b, sy, ab, koepfe):
+    """
+    Triangel-Halbe (hohles Dreieck, meist mit Tremolo): Weder Segmentierung noch Netz kennen sie. Steht in der Zeile schon ein gefülltes, wird auf
+    derselben Höhe nach seinem Umriss gesucht – Rand dunkel, innen leer.
+    """
+    import cv2
+
+    voll = [k for k in koepfe if k[2] == "triangle"] or getattr(b, "_dreiecke", {}).get("koepfe", [])
+    if not voll:
+        return koepfe
+    if not hasattr(b, "_dreiecke"):
+        b._dreiecke = {}
+    m, ls, lsx = masse(b), b.ls, b.lsx
+    H, W = m.shape
+    if any(k[2] == "triangle" for k in koepfe):   # Höhe im System und Umriss gelten auch für die übrigen Zeilen der Seite
+        rx, ry = int(round(0.8 * lsx)), int(round(0.7 * ls))
+        bilder = [m[int(k[1]) - ry:int(k[1]) + ry + 1, int(k[0]) - rx:int(k[0]) + rx + 1] for k in voll if ry < k[1] < H - ry - 1 and rx < k[0] < W - rx - 1]
+        if not bilder:
+            return koepfe
+        form = (np.median(bilder, axis=0) > 0.5).astype(np.uint8)
+        stufe = float(np.median([2 * (sy.y(k[0], 2) - k[1]) / sy.gap(k[0]) for k in voll]))
+        b._dreiecke = {"koepfe": voll, "form": form, "stufe": stufe, "rx": rx, "ry": ry}
+    d = b._dreiecke
+    form, rx, ry = d["form"], d["rx"], d["ry"]
+    # Hals (rechts) und Hilfslinie (Mitte) gehören nicht zum Dreieck
+    kern = cv2.morphologyEx(form, cv2.MORPH_OPEN, np.ones((3, max(3, int(0.3 * lsx)) | 1), np.uint8))
+    innen = cv2.erode(kern, np.ones((max(3, int(0.28 * ls)) | 1, max(3, int(0.28 * lsx)) | 1), np.uint8)) > 0
+    rand = (kern > 0) & ~(cv2.erode(kern, np.ones((3, 3), np.uint8)) > 0)
+    zeilen = np.flatnonzero(innen.any(axis=1))
+    if innen.sum() < 4 or rand.sum() < 8:
+        return koepfe
+    linie = int(round(ry))
+    for y in zeilen:   # die Hilfslinie läuft auch durch das hohle Dreieck
+        if abs(y - linie) <= max(1, int(0.12 * ls)) + 1 and innen.sum() - innen[y].sum() >= 4:
+            innen[y] = False
+    funde = []
+    for x in range(int(ab + rx), int(min(W - rx - 1, sy.xs[-1] - lsx))):
+        y0 = sy.y(x, 2) - d["stufe"] * sy.gap(x) / 2
+        for dy in range(-int(0.25 * ls), int(0.25 * ls) + 1):
+            y = int(round(y0)) + dy
+            if y - ry < 0 or y + ry >= H:
+                continue
+            q = m[y - ry:y + ry + 1, x - rx:x + rx + 1]
+            aussen = float((q[rand] > 0.25).mean())
+            if aussen > 0.7:
+                g = aussen - float(q[innen].mean())
+                if g > 0.55:
+                    funde.append((g, x, y))
+    neu = []
+    for g, x, y in sorted(funde, reverse=True):
+        # dicht daneben über dem Kopf stehen am Hals die Tremolostriche, die manchmal als Kopf gelten
+        tremolo = [k for k in koepfe if k[2] != "triangle" and 0.3 * lsx < k[0] - x < 1.3 * lsx and 0.8 * ls < y - k[1] < 4 * ls]
+        if all(abs(x - k[0]) > 1.2 * lsx or any(k is q for q in tremolo) for k in koepfe + neu):
+            koepfe = [k for k in koepfe if not any(k is q for q in tremolo)]
+            neu.append([float(x), float(y), "triangle", True, False, float(y)])
+    return koepfe + neu
+
+
+def _spaltenkarte(voices, toene, row, feld):
+    """
+    Was in einer Partitur untereinander steht, erklingt zugleich: [(Länge, [(x, Zeit)])] der Takte aller übrigen Stimmen neben dieser Zeile, in Ticks.
+    """
+    from homr.music_xml_generator import GroupClock, group_into_chords, split_mixed_chords
+    from vomblatt_fein import _ort, _takte_der_zeile
+
+    out = []
+    for z in toene:
+        if not any(s is not None and s.row == row for s in z.systeme):
+            continue
+        seq = voices[z.vi]
+        for gruppen, _ in _takte_der_zeile(seq, z.a, z.e):
+            uhr, ende, orte = GroupClock(), 0, []
+            for g in split_mixed_chords(group_into_chords([seq[i] for i in _mit_verbindung(seq, [i for q in gruppen for i in q])])):
+                if not g.symbols or not g.symbols[0].rhythm.startswith(("note", "rest")) or g.symbols[0].rhythm.endswith("m") or "G" in g.symbols[0].rhythm:
+                    continue
+                uhr.wait_for_voices(g)
+                t = uhr.time
+                ende = max([ende] + [t + s.get_duration().fraction for s in uhr._timed(g)])
+                xs = [x for s in g.symbols if s.rhythm.startswith("note") for x in [_ort(s, feld)] if x is not None]
+                if xs:
+                    orte.append((float(np.median(xs)), float(t * VOLL)))
+                uhr.advance(g)
+            if orte:
+                out.append((float(ende * VOLL), orte))
     return out
+
+
+def _karte_im_takt(karte, x0, x1, soll, lsx):
+    """[(x, Zeit)] aufsteigend: nur Zeiten, über die sich die Stimmen einig sind"""
+    je = {}
+    stimmen = 0
+    for laenge, orte in karte:
+        if abs(laenge - soll) > 1 or sum(x0 < x < x1 for x, _ in orte) * 2 <= len(orte):
+            continue
+        stimmen += 1
+        for x, t in orte:
+            je.setdefault(t, []).append(x)
+    if stimmen < 2:
+        return []
+    punkte = sorted((float(np.median(v)), t, len(v)) for t, v in je.items())
+    while True:   # wo x und Zeit nicht zusammen wachsen, hat sich die kleinere Zahl der Stimmen geirrt
+        i = next((i for i, (a, b) in enumerate(zip(punkte, punkte[1:])) if b[1] <= a[1] or b[0] - a[0] < 0.8 * lsx), None)
+        if i is None:
+            return [(x, t) for x, t, _ in punkte]
+        del punkte[i if punkte[i][2] < punkte[i + 1][2] else i + 1]
+
+
+def _zeit_in(karte, x, lsx):
+    return next((t for z, t in karte if abs(z - x) < 0.65 * lsx), None)
+
+
+def _passt(plan, karte, lsx):
+    """Widerspricht die Einteilung dem, was die anderen Stimmen an denselben Stellen spielen?"""
+    return all(z is None or abs(z - t) <= 1 for t, _, kk, _ in plan if kk for z in [_zeit_in(karte, float(np.mean([k["x"] for k in kk])), lsx)])
+
+
+def _nach_karte(spalten, soll, karte, lsx):
+    """Einteilung nach den Spalten der anderen Stimmen; die Lücken sind Pausen. None, wenn die gemessenen Notenwerte nicht dazu passen."""
+    beide = any(len({r for k in sp for r in k["h"]}) == 2 for sp in spalten)
+    plan = []
+    for nr, r in enumerate(("auf", "ab") if beide else (None,)):
+        folge = [q for q in _stimme(spalten, [], r) if q[2]]
+        zeiten, jetzt = [], 0
+        for x, w, _ in folge:
+            t = _zeit_in(karte, x, lsx)
+            if t is None:   # feinerer Rhythmus als in den anderen Stimmen: schließt an die vorige Note an
+                if not zeiten or min(abs(z - x) for z, _ in karte) < 0.8 * lsx:
+                    return None
+                t = jetzt
+            if t < (zeiten[-1] + 1 if zeiten else 0) or abs(t - round(t)) > 0.01:
+                return None
+            zeiten.append(int(round(t))); jetzt = int(round(t)) + _ticks(w)
+        jetzt = 0
+        for (x, w, kk), t, danach in zip(folge, zeiten, zeiten[1:] + [soll]):
+            for v in _werte(t - jetzt) or ([] if t == jetzt else [None]):
+                if v is None:
+                    return None
+                plan.append((jetzt, v, [], nr)); jetzt += _ticks(v)
+            platz = danach - t
+            if _ticks(w) > platz:   # länger gemessen, als Platz ist: ein Balken wurde übersehen
+                v = _werte(platz)
+                if not v or len(v) > 1:
+                    return None
+                w = v[0]
+            plan.append((t, w, kk, nr)); jetzt = t + _ticks(w)
+        rest = _werte(soll - jetzt)
+        if rest is None:
+            return None
+        for v in rest:
+            plan.append((jetzt, v, [], nr)); jetzt += _ticks(v)
+    return plan
 
 
 def _haelse_erben(satt, koepfe, lsx):
@@ -323,7 +522,7 @@ def _stimme(spalten, pausen, richtung):
         zahl = [n for k in eigene for r, n in k["h"].items() if n is not None and (richtung is None or r == richtung)]
         n = max(set(zahl), key=lambda v: (zahl.count(v), v)) if zahl else 0
         hohl = n == 0 and any(k["hohl"] for k in kk)
-        w = str(4 << min(n, 4)) if n else ("2" if any(k["h"] for k in kk) else "1") if hohl else "4"
+        w = str(4 << min(n, 4)) if n else ("2" if any(k["h"] or k.get("halbe") for k in kk) else "1") if hohl else "4"
         out.append([float(np.mean([k["x"] for k in kk])), w + ("." if any(k["punkt"] for k in kk) else ""), kk])
     for x, _, w, wo in pausen:
         if richtung is None or wo in (None, richtung):
@@ -548,6 +747,7 @@ def lesen(voices, zeilen, feld, balken, geerbt=None):
     from vomblatt_fein import _takte_der_zeile
     from vomblatt_omr import _bar_length
     toene = [z for z in zeilen if not any(s is not None and id(s) in feld.schlag for s in z.systeme)]
+    karten = {row: _spaltenkarte(voices, toene, row, feld) for row in {s.row for z in zeilen for s in z.systeme if s is not None and id(s) in feld.schlag}}
     andere = {id(z): nachbarstriche(voices, toene + [z], feld, z) for z in zeilen if z.systeme[0] is not None and id(z.systeme[0]) in feld.schlag}
     # Fehlt der Schlagzeugzeile die Taktart, gilt, wie lang die Takte der übrigen Stimmen sind
     laengen = Counter(_bar_length([voices[z.vi][i] for g in gruppen for i in _mit_verbindung(voices[z.vi], g)]) for z in toene for gruppen, _ in _takte_der_zeile(voices[z.vi], z.a, z.e))
@@ -636,12 +836,21 @@ def lesen(voices, zeilen, feld, balken, geerbt=None):
                     s.schlag = True
                     s.image_coordinates = ((x if x is not None else (x0 + x1) / 2) * feld.sx + feld.ox, sy.y(x0, 2) * feld.sy + feld.oy)
                     return s
-                def bauen(jetzt, spalten=spalten, pausen=pausen, gross=gross, klein=klein, homr=homr, zeichen=zeichen, pause=pause, alt=alt, x1=x1, nummer=takte + 1):
+                def bauen(jetzt, spalten=spalten, pausen=pausen, gross=gross, klein=klein, homr=homr, zeichen=zeichen, pause=pause, alt=alt, x0=x0, x1=x1, karte=karten.get(sy.row, []), nummer=takte + 1):
                     gruppen = None
+                    spalten_hier = _karte_im_takt(karte, x0, x1, jetzt, lsx) if jetzt else []
+                    if spalten_hier and spalten_hier[0][1] == 0:   # was deutlich vor der Eins steht, ist Schrift oder ein Lautstärkezeichen
+                        gross = [k for k in gross if k["x"] > spalten_hier[0][0] - 1.1 * lsx]
+                        spalten = _spalten(gross, lsx)
                     if not gross and not pausen:
                         gruppen = [[pause(w, 0)] for w in _werte(jetzt or VOLL) or ["1"]]
                     elif jetzt:
-                        plan = _einteilen(spalten, pausen, jetzt, lsx) or _berichtigt(spalten, pausen, jetzt, lsx, homr, x1)
+                        for k in gross:   # so kurze Takte fassen keine Ganze: Der Hals eines hohlen Kopfs ging im Tremolo unter
+                            k["halbe"] = jetzt < VOLL
+                        plan = _einteilen(spalten, pausen, jetzt, lsx)
+                        if gross and spalten_hier and (plan is None or not _passt(plan, spalten_hier, lsx)):
+                            plan = _nach_karte(spalten, jetzt, spalten_hier, lsx) or plan
+                        plan = plan or _berichtigt(spalten, pausen, jetzt, lsx, homr, x1)
                         if plan is not None:
                             je = {}
                             for t, w, kk, stimme in plan:

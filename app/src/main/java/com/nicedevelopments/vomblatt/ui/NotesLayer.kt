@@ -8,7 +8,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Eine eingepasste Notiz: das unveränderte Bild der Zeichnung und wohin es im Notenbild kommt. */
-class NotesPiece(val bitmap: Bitmap, val matrix: android.graphics.Matrix, val clip: android.graphics.RectF? = null, val print: Boolean = false)
+class NotesPiece(val bitmap: Bitmap, val matrix: android.graphics.Matrix, val clip: android.graphics.RectF? = null, val print: Boolean = false) {
+    /** Mitte der Zeichnung im Notenbild. */
+    val middle: Float by lazy { android.graphics.RectF(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat()).let { matrix.mapRect(it); it.centerY() } }
+}
 
 /**
  * Eine Zeichnung als Ganzes (Kreis, Pfeil, Wort): alle Striche, die nah beieinander liegen. [bitmap] sind genau ihre

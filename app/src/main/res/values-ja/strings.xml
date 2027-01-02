@@ -353,4 +353,7 @@
     <string name="note_next">次の音符</string>
     <string name="sec_value_chord">音価（和音全体）</string>
     <string name="pedal_no">ここではペダルが踏まれていません。</string>
+    <string name="keyboard_hide">鍵盤を隠す</string>
+    <string name="keyboard_show">鍵盤を表示</string>
+    <string name="solo_voice">このパートだけ</string>
 </resources>

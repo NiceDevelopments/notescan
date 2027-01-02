@@ -352,12 +352,19 @@ object MusicXml {
     /**
      * Lautstärkezeichen in einem mehrstimmigen Satz vom Foto: Die Erkennung erfindet einzelne f und p. Gedruckt stehen sie unter (fast) jeder
      * Stimme – es gilt nur, was mindestens die Hälfte der Stimmen im selben Takt zeigt und keine andere widerlegt.
+     * Partitur ab sechs Stimmen: Das Schlagzeug meldet gar nichts, „mf“ und „mp“ sieht homr oft nur in zwei oder drei Zeilen. Erfundenes stand immer
+     * nur bei einer einzigen Stimme (Waldpolka 01.01.2027), deshalb genügen zwei, wenn keine andere Lesung ebenso oft vorkommt.
      */
     private fun confirmed(all: List<Score>, arr: Arrangement): List<DynamicMark> {
         val voices = arr.systems.map { it.first }.distinct().mapNotNull { all.getOrNull(it) }
         val out = ArrayList<DynamicMark>()
         for (m in voices.flatMap { v -> v.dynamics.map { it.measure } }.distinct().sorted()) {
             val here = voices.map { v -> v.dynamics.filter { it.measure == m } }.filter { it.isNotEmpty() }
+            if (voices.size >= 6) {
+                val votes = here.flatMap { v -> v.map { it.text }.distinct() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+                val top = votes.first()
+                if (top.value >= 2 && top.value > (votes.getOrNull(1)?.value ?: 0)) { here.firstNotNullOf { v -> v.firstOrNull { it.text == top.key } }.let(out::add); continue }
+            }
             if (here.size * 2 < voices.size) continue
             here.first().distinctBy { it.text }.filterTo(out) { d -> here.all { v -> v.any { it.text == d.text } } }
         }
@@ -605,7 +612,11 @@ object MusicXml {
                             val nums = voltaNumbers(e.getAttribute("number")).ifEmpty { voltaNumbers(e.text()) }.ifEmpty { listOf(1) }
                             when (e.getAttribute("type")) {
                                 "start" -> { volta = nums[0]; voltaMore = nums.drop(1); measureVolta = volta; measureMore = voltaMore }
-                                "stop" -> { volta = 0; voltaClosed = true }
+                                "stop" -> {
+                                    // vom Foto geht der Anfang der Klammer manchmal verloren: Ende der „1.“ am Wiederholungsstrich = wenigstens dieser Takt
+                                    if (measureVolta == 0 && nums[0] == 1 && repeatEnd) { measureVolta = 1; measureMore = nums.drop(1) }
+                                    volta = 0; voltaClosed = true
+                                }
                                 "discontinue" -> volta = 0
                             }
                         }

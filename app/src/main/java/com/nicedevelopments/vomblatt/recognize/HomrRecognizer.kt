@@ -254,6 +254,7 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
                 lines = lines + TitleReader.lyrics(b, 1f, systems, lines)
                 val eye = runCatching { ChordEye(context.assets.open("chords.bin").use { it.readBytes() }) }.onFailure { android.util.Log.w("VomBlatt", "Akkordbild", it) }.getOrNull()
                 if (eye != null) lines = TitleReader.looks(b, 1f, lines, eye)
+                lines = com.nicedevelopments.vomblatt.model.Frames.mark(lines, systems, TitleReader.gray(b))
                 lines = lines + TitleReader.chords(b, 1f, systems, lines, eye)
                 lines = TitleReader.beats(b, lines)
                 if (ov.blank.isNotEmpty()) lines = lines.filterNot { ov.inBlank(it.cx, it.cy) }
@@ -362,7 +363,10 @@ class HomrRecognizer private constructor(private val context: Context) : Recogni
                     val e = o.getJSONArray("mitte").let { q -> (q.getDouble(0) + q.getDouble(2)).toFloat() / 2 to (q.getDouble(1) + q.getDouble(3)).toFloat() / 2 }
                     if (l == null || r == null || lines.any { PhotoMarks.metronome(it.text) != null && e.first in it.l..it.r && e.second in it.t..it.b }) return@mapNotNull null
                     beat = l
-                    PhotoMarks.EQUATION + r
+                    // die Texterkennung lässt „♩ =“ manchmal weg und liest nur „ca. 94“
+                    val size = (o.getDouble("b") - o.getDouble("t")).toFloat()
+                    val number = lines.firstNotNullOfOrNull { t -> if (e.second in t.t - 0.2f * size..t.b + 0.2f * size && t.l > e.first && t.l < o.getDouble("r").toFloat()) PhotoMarks.metronome("= " + t.text.trim()) else null }
+                    if (number != null) "= " + number.toInt() else PhotoMarks.EQUATION + r
                 }
                 else -> return@mapNotNull null
             }

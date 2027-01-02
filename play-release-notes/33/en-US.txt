@@ -1,0 +1,4 @@
+• Scores with many parts: read more accurately, more room for the music.
+• Hold a part's button: only that part plays.
+• Boxed section letters (A, B, C) and coda signs sit in the right place.
+• Staff lines move smoothly. Fixed a rare crash when opening a piece.

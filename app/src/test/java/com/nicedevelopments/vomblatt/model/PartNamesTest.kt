@@ -2,6 +2,7 @@ package com.nicedevelopments.vomblatt.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Schreibweisen von Instrumenten und Stimmungen in vielen Sprachen (Auftrag 31.12.2026, Quellen in docs/instrumentnamen.md). */
@@ -146,5 +147,37 @@ class PartNamesTest {
         // auch die geschriebene Datei steht notiert da und kommt gleich zurück
         val file = MusicXml.parse(MusicXmlWriter.write(b).byteInputStream())
         assertEquals(b.chordSymbols.map { it.text }, file.chordSymbols.map { it.text }); assertEquals(58, low(file))
+    }
+
+    /** Verlorenes ♭ der Stimmung (Waldpolka-Partitur 01.01.2027): Die Vorzeichen sagen, dass es eins ist. */
+    @Test fun verlorenesB() {
+        val es = Shift(-9, -5)
+        for ((a, b) in listOf("E, Horn 1+2" to "E♭ Horn 1+2", "E Trompete 1+2" to "E♭ Trompete 1+2", "EL Bass-Trompete (ad lib.)" to "E♭ Bass-Trompete (ad lib.)")) assertEquals(b, PartNames.flatted(a, es))
+        assertEquals("C♭ Flutes 1+2", PartNames.flatted("C Flutes 1+2", Shift(-1, 0)))
+        // schon richtig oder gar nicht gemeint
+        for (n in listOf("Es-Horn", "E♭ Horn", "English Horn", "Horn in E", "Euphonium")) assertEquals(n, PartNames.flatted(n, es))
+        assertEquals("B-Trompete", PartNames.flatted("B-Trompete", Shift(-2, -1)))
+        assertEquals("C Flutes", PartNames.flatted("C Flutes", null))
+    }
+
+    /** Spielanweisungen in einer Partitur sind kein Liedtext, eine gesungene Stimme schon. */
+    @Test fun partiturOhneLiedtext() {
+        val sys = List(9) { SystemGeom(200f * it + 100, 200f * it + 140, 200f * it + 100, 200f * it + 140, 100f, 1100f, 10f) }
+        fun w(t: String, x: Float, i: Int) = OcrText(t, x, 200f * i + 165, x + 12 * t.length, 200f * i + 185)
+        val words = (0..8).flatMap { listOf(w("subito", 300f, it), w("p", 400f, it)) } + listOf(w("Holzblock", 600f, 6), w("hoch", 720f, 6))
+        assertTrue(PhotoLyrics.lines(words, sys).isEmpty())
+        val song = List(10) { w("la", 120f + 95 * it, 0) }
+        assertEquals(10, PhotoLyrics.lines(words.drop(2) + song, sys).first { it.first == 0 }.second.first().words.count { it.text == "la" })
+    }
+
+    /** Gedruckte Anweisungen in einer Partitur bleiben stehen, Überschrift, Rechtezeile, Lautstärken und Lesereste nicht. */
+    @Test fun anweisungenInDerPartitur() {
+        val sys = List(9) { SystemGeom(200f * it + 100, 200f * it + 140, 200f * it + 100, 200f * it + 140, 100f, 1100f, 10f) }
+        fun w(t: String, x: Float, y: Float) = OcrText(t, x, y, x + 9 * t.length, y + 14)
+        val said = PhotoMarks.remarks(listOf(
+            w("Wald-Polka - Partitur", 400f, 40f), w("Triangel", 300f, 270f), w("VSolo!", 700f, 560f), w("subito p", 300f, 760f), w("(ad lib.)", 20f, 760f), w("nf", 500f, 760f),
+            w("Bei Wh. spielt die Hälfte der", 300f, 950f), w("Spieler die Noten auf dem Rand", 302f, 968f), w("© Musikverlag Alle Rechte vorbehalten", 300f, 1790f), w("Cresc.", 800f, 1160f), w("?", 300f, 1160f),
+        ), sys).values.filter { it.isNotEmpty() }
+        assertEquals(listOf("Triangel", "Solo!", "Bei Wh. spielt die Hälfte der Spieler die Noten auf dem Rand"), said)
     }
 }

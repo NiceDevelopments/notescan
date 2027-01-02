@@ -371,4 +371,7 @@
     <string name="note_next">Następna nuta</string>
     <string name="sec_value_chord">Wartość (cały akord)</string>
     <string name="pedal_no">W tym miejscu pedał nie jest wciśnięty.</string>
+    <string name="keyboard_hide">Ukryj klawiaturę</string>
+    <string name="keyboard_show">Pokaż klawiaturę</string>
+    <string name="solo_voice">Tylko ten głos</string>
 </resources>

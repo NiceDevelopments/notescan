@@ -377,4 +377,7 @@
     <string name="note_next">Next note</string>
     <string name="sec_value_chord">Note value (whole chord)</string>
     <string name="pedal_no">The sustain pedal is not down here.</string>
+    <string name="keyboard_hide">Hide keyboard</string>
+    <string name="keyboard_show">Show keyboard</string>
+    <string name="solo_voice">Only this part</string>
 </resources>
